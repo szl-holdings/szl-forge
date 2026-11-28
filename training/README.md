@@ -88,3 +88,5 @@ The records pin the transformers 5.22.2 image shared with
 `kallpa/nemotron-h-trainer` and reject the TRL 0.23.1 Unsloth path. They do
 not start training. `training/q5_q8_lanes.py` is the offline gate, and
 `training/q5_q8_dry_run.py` takes two CPU steps on a tiny random config.
+
+undefined
