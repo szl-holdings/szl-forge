@@ -34,7 +34,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 DEFAULT_MODEL = "kimi-estate-ops:latest"
 EXPECTED_DIGEST_PREFIX = "ca1b2de39499"
 DEFAULT_HOST = "http://127.0.0.1:11434"
-DEFAULT_TIMEOUT_S = 30.0
+DEFAULT_TIMEOUT_S = 240.0  # measured 2026-11-28: kimi-estate-ops (11B fp16) took 153.7s warm on a 1-finding opinion prompt; kimi-estate-ops-q4 also exceeded 30s warm. 240s covers cold load (~24-35s) plus the think preamble. Local-only; the reviewer fails open either way.
 
 # Transport(method, url, body) -> parsed JSON object.
 Transport = Callable[[str, str, Optional[Dict[str, Any]]], Any]
@@ -509,7 +509,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--timeout",
         type=float,
         default=DEFAULT_TIMEOUT_S,
-        help="Seconds to wait for the local model; the 11B estate model emits think preambles that can exceed the 30s default.",
+        help="Seconds to wait for the local model (default 240: the estate kimi model emits long think preambles before the JSON).",
     )
     a = ap.parse_args(argv)
     lint_result = json.load(open(a.lint_json, encoding="utf-8")) if a.lint_json else None
