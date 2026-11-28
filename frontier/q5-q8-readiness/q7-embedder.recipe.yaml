@@ -1,0 +1,70 @@
+# Q7 embedder readiness recipe. The JSON manifest is the checked record.
+# This file does not launch training. The dry-run is contrastive, not causal SFT.
+
+family: embedder
+lane: Q7
+approval_date: "2026-11-27"
+status: READY_NOT_LAUNCHED
+launch_authorized: false
+
+base:
+  repo: Qwen/Qwen3-Embedding-0.6B
+  revision: 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3
+  license: apache-2.0
+  license_verification: HF_API
+  pipeline_tag: feature-extraction
+
+data:
+  embedding_pairs: SZLHOLDINGS/rikchaq-embed-pairs-v1-private@a02974ba8a04efcbcc05d7df5da7042123386bbe
+  train_rows: 3504
+  train_sha256: 04192ebcfb7a0b5eedd369c247708eadb9f54eef4c0802d68c4d812723a6ecb9
+  heldout_eval_only: SZLHOLDINGS/rikchaq-embed-pairs-v1-private/data/heldout.jsonl
+  heldout_rows: 534
+  heldout_sha256: 542c47c55629b33280b942a91865bb58c892d020070c9ea4e42eec7061495029
+  sha256_source: SHA256SUMS
+  api_sha: UNKNOWN
+  lfs_oid: UNKNOWN
+  sources:
+    - SZLHOLDINGS/szl-estate-graph@8262675ce6550c0bb180f54139c34ccd03ec5e77
+    - SZLHOLDINGS/rag-corpus-v2@4d830f3214d5895c61c1eb1bf4793eba3dcbd2e9
+    - SZLHOLDINGS/doctrine-corpus-v2@19d37224e77bd5f41eb5722c6b40fa35e38982bc
+  attribution: CC BY 4.0 per doctrine row, declared on the card; row verification UNKNOWN
+  heldout_independence: UNKNOWN
+  data_status: PASS_WITH_CONDITIONS
+  embedding_similarity: UNAVAILABLE
+  contamination_not_run:
+    - GPQA
+    - szl-chaski/rotation heldouts
+    - AbstentionBench
+    - SimpleQA
+    - LiveCodeBench
+    - MTEB
+  refused: SZLHOLDINGS/verticals-sft-v1@ddcf2907b6faad01ab56993a03b5d1bb44465c70
+
+runtime:
+  image: ghcr.io/szl-holdings/szl-train-pinned@sha256:8eb919654e0da406d41a2e307e7705cce8f6b79ad0be9556d74d4c4640e63235
+  transformers: "5.22.2"
+  peft: "0.21.2"
+  trl: "1.17.1"
+  rejected_trainer: trl-0.23.1-unsloth
+  nemotron_lane: kallpa/nemotron-h-trainer
+  duplicates_nemotron_trainer: false
+
+gpu_hours:
+  estimate: 4
+  approved_combined_with: Q8
+  approved_combined: 12
+
+spend_caps:
+  per_run_usd: "100"
+  per_day_usd: "500"
+  per_month_usd: "5000"
+  allowed_providers: [salad, massed]
+  selected_provider: UNKNOWN
+
+publish:
+  target_repo: SZLHOLDINGS/embedder-q7-r1
+  target_existence: UNKNOWN
+  overwrite_existing: false
+
+blocker: null

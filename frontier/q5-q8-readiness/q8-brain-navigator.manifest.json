@@ -1,0 +1,138 @@
+{
+  "schema": "szl.forge.q5-q8-lane/v1",
+  "id": "Q8",
+  "name": "brain-navigator",
+  "status": "READY_NOT_LAUNCHED",
+  "approval_date": "2026-11-27",
+  "launch_authorized": false,
+  "hub_write": false,
+  "image_push": false,
+  "provider_call": false,
+  "train_image": "ghcr.io/szl-holdings/szl-train-pinned@sha256:8eb919654e0da406d41a2e307e7705cce8f6b79ad0be9556d74d4c4640e63235",
+  "runtime": {
+    "image": "ghcr.io/szl-holdings/szl-train-pinned@sha256:8eb919654e0da406d41a2e307e7705cce8f6b79ad0be9556d74d4c4640e63235",
+    "transformers": "5.22.2",
+    "peft": "0.21.2",
+    "trl": "1.17.1",
+    "rejected_trainer": "trl-0.23.1-unsloth",
+    "nemotron_lane": "kallpa/nemotron-h-trainer",
+    "duplicates_nemotron_trainer": false
+  },
+  "base": {
+    "repo": "Qwen/Qwen3-1.7B",
+    "revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+    "license": "apache-2.0",
+    "license_name": null,
+    "license_verification": "HF_API",
+    "evidence_id": "qwen3-1-7b",
+    "pipeline_tag": "text-generation"
+  },
+  "replaced_base": null,
+  "datasets": [
+    {
+      "role": "train",
+      "source": "SZLHOLDINGS/nan-navigator-sft-v1-private/data/train.jsonl",
+      "path": "data/train.jsonl",
+      "rows": 4231,
+      "sha256": "7d92e0ea2e284174b0de53cbb5a44ab9f3f8de6fb4e5d8e31628b9700c5a4fb9",
+      "sha256_source": "SHA256SUMS",
+      "lfs_oid": "UNKNOWN",
+      "training_eligible": true,
+      "eval_only": false,
+      "hub_repo": "SZLHOLDINGS/nan-navigator-sft-v1-private",
+      "hub_revision": "584109f0c256ba8ae6f31a63dc9623326ac0a79b",
+      "api_sha": "UNKNOWN",
+      "license": "apache-2.0",
+      "evidence_id": "nan-navigator-sft-v1-private",
+      "rights_admission": "UNKNOWN"
+    },
+    {
+      "role": "heldout",
+      "source": "SZLHOLDINGS/nan-navigator-sft-v1-private/data/heldout.jsonl",
+      "path": "data/heldout.jsonl",
+      "rows": 485,
+      "sha256": "8292d80ec1349c6e27c48d539d3d2e4b1781fc3f7b733423afebaf3176fc5270",
+      "sha256_source": "SHA256SUMS",
+      "lfs_oid": "UNKNOWN",
+      "training_eligible": false,
+      "eval_only": true,
+      "hub_repo": "SZLHOLDINGS/nan-navigator-sft-v1-private",
+      "hub_revision": "584109f0c256ba8ae6f31a63dc9623326ac0a79b",
+      "api_sha": "UNKNOWN",
+      "license": "apache-2.0",
+      "evidence_id": "nan-navigator-sft-v1-private",
+      "rights_admission": "UNKNOWN"
+    },
+    {
+      "role": "heldout_abstain",
+      "source": "SZLHOLDINGS/nan-navigator-sft-v1-private/data/heldout_abstain.jsonl",
+      "path": "data/heldout_abstain.jsonl",
+      "rows": 54,
+      "sha256": "ceb8a24616064e603ac13249f1870c5fad44fdb39711c8925be240e9e2cb2e95",
+      "sha256_source": "SHA256SUMS",
+      "lfs_oid": "UNKNOWN",
+      "training_eligible": false,
+      "eval_only": true,
+      "hub_repo": "SZLHOLDINGS/nan-navigator-sft-v1-private",
+      "hub_revision": "584109f0c256ba8ae6f31a63dc9623326ac0a79b",
+      "api_sha": "UNKNOWN",
+      "license": "apache-2.0",
+      "evidence_id": "nan-navigator-sft-v1-private",
+      "rights_admission": "UNKNOWN"
+    }
+  ],
+  "heldout": {
+    "status": "PRESENT",
+    "eval_only": true,
+    "independence": "UNKNOWN",
+    "source": "SZLHOLDINGS/nan-navigator-sft-v1-private/data/heldout.jsonl"
+  },
+  "refused_corpora": [
+    {
+      "hub_repo": "SZLHOLDINGS/brain-navigator-r2",
+      "reason": "Existing repository. This lane must not overwrite it, and no eval-only training split was observed for a new run."
+    }
+  ],
+  "target_repo": "SZLHOLDINGS/brain-navigator-q8-r1",
+  "target_existence": "UNKNOWN",
+  "gpu_hours": {
+    "estimate": 6,
+    "approved": null,
+    "approved_combined": 12,
+    "approved_scope": "Q7+Q8",
+    "measured": "UNKNOWN",
+    "basis": "Planning share of the 12 GPU-hour combined approval with Q7. Six hours is the larger share because the base is a 1.7B causal model. Measured throughput is UNKNOWN. Four plus six is ten, inside the combined twelve."
+  },
+  "spend_caps": {
+    "currency": "USD",
+    "per_run_usd": "100",
+    "per_day_usd": "500",
+    "per_month_usd": "5000",
+    "allowed_providers": ["salad", "massed"],
+    "selected_provider": "UNKNOWN"
+  },
+  "dry_run": {
+    "kind": "causal",
+    "device": "cpu",
+    "seed": 29,
+    "steps": 2,
+    "width": 8,
+    "vocab": 16,
+    "seq": 4,
+    "lr_milli": 50
+  },
+  "data_check": {
+    "status": "PASS_WITH_CONDITIONS",
+    "embedding_similarity": "UNAVAILABLE",
+    "contamination_not_run": [
+      "GPQA",
+      "szl-chaski/rotation heldouts",
+      "AbstentionBench",
+      "SimpleQA",
+      "LiveCodeBench",
+      "MTEB"
+    ]
+  },
+  "blocker": null,
+  "launch_note": "Launch unauthorized. Data status is PASS_WITH_CONDITIONS. Embedding-similarity is UNAVAILABLE. Contamination checks were not run against GPQA, the szl-chaski/rotation heldouts, AbstentionBench, SimpleQA, LiveCodeBench, and MTEB. heldout_abstain is eval-only. The base stays Qwen/Qwen3-1.7B. Operator admission is UNKNOWN. The datasets API commit sha is UNKNOWN."
+}
