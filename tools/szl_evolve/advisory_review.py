@@ -505,10 +505,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--model", default=DEFAULT_MODEL)
     ap.add_argument("--receipt", help="Write the receipt JSON to this path")
     ap.add_argument("--host", default=None)
+    ap.add_argument(
+        "--timeout",
+        type=float,
+        default=DEFAULT_TIMEOUT_S,
+        help="Seconds to wait for the local model; the 11B estate model emits think preambles that can exceed the 30s default.",
+    )
     a = ap.parse_args(argv)
     lint_result = json.load(open(a.lint_json, encoding="utf-8")) if a.lint_json else None
     pairs = json.load(open(a.near_dup_json, encoding="utf-8")) if a.near_dup_json else None
-    out = review(lint_result, pairs, model=a.model, host=a.host, receipt_path=a.receipt)
+    out = review(lint_result, pairs, model=a.model, host=a.host, timeout=a.timeout, receipt_path=a.receipt)
     # Print advisory + receipt only; the lint/near-dup bytes are echoed as
     # structured fields but this CLI does not re-score them.
     print(json.dumps({"advisory": out["advisory"], "receipt": out["receipt"],
