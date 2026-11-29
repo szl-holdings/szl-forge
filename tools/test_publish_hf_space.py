@@ -282,7 +282,7 @@ class StaticEntryPointTests(unittest.TestCase):
                 self.session.get.side_effect = [self._response(), self._response(200)]
                 with patch("huggingface_hub.HfApi", return_value=api), \
                         patch("huggingface_hub.hf_hub_download", return_value=str(remote)) as download, \
-                        patch.object(publisher, "ensure_space_repository", return_value={}), \
+                        patch.object(publisher, "ensure_space_repository", return_value={"parent_revision": REVISION}), \
                         patch.object(publisher, "wait_for_exact_running_space", return_value=info), \
                         patch("requests.Session", return_value=self.session), \
                         patch.object(publisher.time, "monotonic", return_value=0):
@@ -304,6 +304,8 @@ class StaticEntryPointTests(unittest.TestCase):
                         self.assertEqual("EXACT_HF_COMMIT_PLUS_BYTE_PARITY",
                                          result["live"]["source_revision_evidence"])
                     self.assertEqual("b" * 40, download.call_args.kwargs["revision"])
+                    api.list_repo_files.assert_any_call(repo_id="owner/space", repo_type="space", revision=REVISION)
+                    self.assertEqual(REVISION, api.create_commit.call_args.kwargs["parent_commit"])
                     api.add_space_variable.assert_not_called()
 
     def test_static_workflow_is_dispatch_only_and_runs_the_static_publisher(self):
@@ -437,7 +439,7 @@ class SpacePublicationPlanTests(unittest.TestCase):
         api.space_info.side_effect = [
             self._missing_space(),
             SimpleNamespace(
-                id="owner/space",
+                id="owner/space", sdk="static", sha=REVISION,
                 runtime=SimpleNamespace(volumes=[]),
             ),
         ]
@@ -456,6 +458,48 @@ class SpacePublicationPlanTests(unittest.TestCase):
             private=False,
             exist_ok=True,
         )
+
+    def test_static_mode_rejects_unknown_or_docker_topology_before_writes(self) -> None:
+        cases = [
+            ("docker", REVISION, {"Dockerfile", "default.conf"}, "static SDK"),
+            (None, REVISION, set(), "static SDK"),
+            ("static", "main", set(), "exact Hub parent"),
+            ("static", REVISION, {"Dockerfile"}, "Docker runtime files"),
+            ("static", REVISION, {"default.conf"}, "Docker runtime files"),
+        ]
+        for sdk, revision, remote_files, error in cases:
+            with self.subTest(sdk=sdk, revision=revision, remote_files=remote_files):
+                api = Mock()
+                api.space_info.return_value = SimpleNamespace(id="owner/space", sdk=sdk, sha=revision)
+                api.list_repo_files.return_value = list(remote_files)
+                with patch("huggingface_hub.HfApi", return_value=api), self.assertRaisesRegex(
+                    publisher.PublishError, error
+                ):
+                    publisher.publish_and_verify(
+                        {"repo_id": "owner/space", "files": {"index.html": {}}},
+                        token="test", source_dir=publisher.ROOT, smoke_paths=["/"],
+                        wait_seconds=6, static=True, clear_space_volumes=True,
+                    )
+                api.create_repo.assert_not_called()
+                api.create_commit.assert_not_called()
+                api.delete_space_volumes.assert_not_called()
+                api.add_space_variable.assert_not_called()
+                if sdk == "static" and revision == REVISION:
+                    api.list_repo_files.assert_called_once_with(
+                        repo_id="owner/space", repo_type="space", revision=REVISION
+                    )
+                else:
+                    api.list_repo_files.assert_not_called()
+
+    def test_static_unauthorized_lookup_cannot_create_a_space(self) -> None:
+        api = Mock()
+        req = httpx.Request("GET", "https://huggingface.co/api/spaces/owner/space")
+        api.space_info.side_effect = RepositoryNotFoundError(
+            "denied", response=httpx.Response(401, request=req)
+        )
+        with self.assertRaisesRegex(publisher.PublishError, "lookup denied"):
+            publisher.ensure_space_repository(api, "owner/space", static=True)
+        api.create_repo.assert_not_called()
 
     def test_legacy_volume_removal_is_observed(self) -> None:
         api = Mock()
