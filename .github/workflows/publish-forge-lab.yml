@@ -5,7 +5,16 @@ name: Publish SZL Forge Lab
 # pull request and push. Push-triggered runs of this publisher failed closed on
 # Hub-side state with no regression signal.
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      publication_scope:
+        description: Select the approved source and existing runtime topology
+        type: choice
+        options:
+          - docker-console
+          - full-static
+        required: true
+        default: docker-console
 
 permissions:
   contents: read
@@ -16,7 +25,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Publish exact static source and verify bytes
+    name: Publish exact source and verify live bytes
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Per-asset Hub write lock (HF upgrade plan D3), never keyed by event.
@@ -72,7 +81,21 @@ jobs:
           --github-env "${GITHUB_ENV}"
           --report reports/szl-forge-lab-credential.json
 
+      - name: Refresh curated assets within the existing nginx Space
+        if: inputs.publication_scope == 'docker-console'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+          git diff --exit-code
+          python -m unittest discover -s tools -p 'test_publish_forge_console.py' -v
+          python -m unittest discover -s spaces/szl-forge-lab/tests -p 'test_static_contract.py' -v
+          python tools/publish_forge_console.py \
+            --repo-id SZLHOLDINGS/szl-forge-lab \
+            --source-revision "${GITHUB_SHA}" --publish \
+            --report reports/szl-forge-lab-publication.json
+
       - name: Publish and independently verify
+        if: inputs.publication_scope == 'full-static'
         # The static host may return only 302 / -> /index.html. The publisher
         # validates that exact relative Location and still probes /index.html
         # independently with redirects disabled; byte/source gates stay exact.
