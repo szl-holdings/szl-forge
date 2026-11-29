@@ -536,7 +536,9 @@ def source_map(rid, name, kind, status, ev, llm_ok=True, llm_why=""):
             sm["skip"].append(p)
         if b == "load.py":
             sm["reference"].append(p)
-    if kind == "SOFTWARE" or portfolio_kind == "software_kernel":
+    if portfolio_kind == "adapter_candidate":
+        sm["plan"] = "ADAPTER_QUALIFICATION_REVIEW"
+    elif kind == "SOFTWARE" or portfolio_kind == "software_kernel":
         sm["plan"] = "SOFTWARE_NO_SFT"
     elif name.lower() == HF_ORG.lower():
         sm["plan"] = "ORG_PROFILE_NOT_A_MODEL"
@@ -670,6 +672,7 @@ def analyze(est):
                "SKIPPED_BY_RECEIPT": "HONESTLY_SKIPPED_KEEP_RECEIPT",
                "REFERENCE_ARTIFACT_NO_SFT": "RUN_LOAD_CONTRACT_NOT_SFT",
                "QUANT_DERIVATIVE_PARITY_ONLY": "TRACE_PARENT_AND_PARITY_RECEIPT",
+               "ADAPTER_QUALIFICATION_REVIEW": "VERIFY_ADAPTER_PROVENANCE_AND_COMPATIBILITY",
                "SOFTWARE_NO_SFT": "RELABEL_AS_SOFTWARE_AND_TEST",
                "ORG_PROFILE_NOT_A_MODEL": "KEEP_AS_ORG_STUB",
                "NON_LLM_OR_UNDEFINED_ARTIFACT": "DEFINE_ARTIFACT_CONTRACT_OR_RETIRE"}[sm["plan"]]

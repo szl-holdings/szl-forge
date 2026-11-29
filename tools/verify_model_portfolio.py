@@ -12,7 +12,7 @@ import re
 import subprocess
 import sys
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -154,7 +154,7 @@ def validate_portfolio(document: dict[str, Any]) -> list[str]:
         raise PortfolioError("every artifact requires a namespace/repository repo_id")
     if len(repo_ids) != len(set(repo_ids)):
         raise PortfolioError("duplicate repo_id in portfolio")
-    allowed = {"trained_model", "quantized_model", "learned_kernel", "software_kernel"}
+    allowed = {"trained_model", "quantized_model", "learned_kernel", "software_kernel", "adapter_candidate"}
     for artifact in artifacts:
         if artifact.get("kind") not in allowed:
             raise PortfolioError(f"{artifact['repo_id']}: unsupported kind")
@@ -185,6 +185,19 @@ def validate_portfolio(document: dict[str, Any]) -> list[str]:
                 raise PortfolioError(
                     f"{artifact['repo_id']}: invalid expected weight digest"
                 )
+        if artifact["kind"] == "adapter_candidate":
+            if artifact.get("maturity") != "UNQUALIFIED" or artifact.get("publication_eligible") is not False:
+                raise PortfolioError(f"{artifact['repo_id']}: adapter candidate must remain unqualified and ineligible for publication")
+            if not revision or not expected_weights:
+                raise PortfolioError(f"{artifact['repo_id']}: adapter candidate requires a revision and weight digests")
+            required = artifact.get("required_files", [])
+            for filename in expected_weights:
+                weight = PurePosixPath(filename)
+                if weight.name not in {"adapter_model.safetensors", "adapter_model.bin"}:
+                    raise PortfolioError(f"{artifact['repo_id']}: expected a PEFT adapter weight file")
+                config = str(weight.with_name("adapter_config.json"))
+                if filename not in required or config not in required:
+                    raise PortfolioError(f"{artifact['repo_id']}: adapter weights and sibling configuration must be required")
     return repo_ids
 
 
@@ -762,13 +775,17 @@ def audit_live_artifact(
     if str(license_name).lower() != "apache-2.0":
         errors.append(f"license is {license_name!r}, expected 'apache-2.0'")
     kind = artifact["kind"]
-    if kind in {"trained_model", "quantized_model", "learned_kernel"} and not weight_files:
+    if kind in {"trained_model", "quantized_model", "learned_kernel", "adapter_candidate"} and not weight_files:
         errors.append(f"{kind} has no weight artifact")
     if kind == "software_kernel" and weight_files:
         errors.append(
             "software_kernel unexpectedly contains model weight files: "
             + ", ".join(item["path"] for item in weight_files)
         )
+    if kind == "adapter_candidate":
+        unpinned = sorted({item["path"] for item in weight_files} - set(artifact.get("expected_weight_sha256", {})))
+        if unpinned:
+            errors.append(f"adapter candidate has unpinned weight files: {unpinned}")
     known_weight_bytes = 0
     weight_sizes_known = True
     for item in weight_files:
@@ -913,6 +930,9 @@ def build_report(document: dict[str, Any], *, live: bool) -> dict[str, Any]:
         ),
         "learned_kernels": sum(
             item["kind"] == "learned_kernel" for item in document["artifacts"]
+        ),
+        "adapter_candidates": sum(
+            item["kind"] == "adapter_candidate" for item in document["artifacts"]
         ),
         "software_kernels": sum(
             item["kind"] == "software_kernel" for item in document["artifacts"]

@@ -66,6 +66,8 @@ def test_source_map_prefers_repo_evidence(op):
     assert op.source_map("SZLHOLDINGS/Moons-Nano", "Moons-Nano", "MODEL", "WEIGHTED", ev)["plan"] == "REFERENCE_ARTIFACT_NO_SFT"
     assert op.source_map("SZLHOLDINGS/szl-kernels", "szl-kernels", "MODEL", "WEIGHTED", ev)["plan"] == "SOFTWARE_NO_SFT"
     assert op.source_map("SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2", "szl-receiptagent-qwen35-0.8b-v2", "MODEL", "ADAPTER", ev)["plan"] == "FRONTIER_CANDIDATE_EXISTS"
+    candidate = dict(ev, portfolio={"artifacts": [{"repo_id": "SZLHOLDINGS/WILLAY", "kind": "adapter_candidate"}]})
+    assert op.source_map("SZLHOLDINGS/WILLAY", "WILLAY", "MODEL", "ADAPTER", candidate)["plan"] == "ADAPTER_QUALIFICATION_REVIEW"
     managed = dict(ev, paths=ev["paths"] + ["frontier/willay-candidate-20261001/candidate.json", "frontier/willay-candidate-20261001/train_candidate.py"],
                    candidates={**ev["candidates"], "frontier/willay-candidate-20261001/candidate.json": {
                        "generated_by": "szl-payload/4.0.0", "predecessor": {"repo_id": "SZLHOLDINGS/WILLAY"}, "target_repo_id": "SZLHOLDINGS/willay-candidate-20261001"}})

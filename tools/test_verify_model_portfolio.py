@@ -88,9 +88,21 @@ class PortfolioContractTests(unittest.TestCase):
                 "SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2",
                 "SZLHOLDINGS/SZL-Khipu-1.5B",
                 "SZLHOLDINGS/SZL-Khipu-1.5B-GGUF",
+                "SZLHOLDINGS/a11oy-v19-substrate",
             },
             weighted,
         )
+
+    def test_adapter_candidate_requires_pins_and_cannot_promote(self) -> None:
+        candidate = next(item for item in self.document["artifacts"] if item["kind"] == "adapter_candidate")
+        self.assertEqual("SZLHOLDINGS/a11oy-v19-substrate", candidate["repo_id"])
+        for invalid in (
+            {"hub_revision": None}, {"expected_weight_sha256": {}}, {"publication_eligible": True},
+            {"autonomy_eligible": True}, {"maturity": "MEASURED_LIMITED"}, {"required_files": []},
+            {"expected_weight_sha256": {"model.safetensors": "a" * 64}},
+        ):
+            with self.subTest(invalid=invalid), self.assertRaises(verifier.PortfolioError):
+                verifier.validate_portfolio({**self.document, "artifacts": [{**candidate, **invalid}]})
 
     def test_qwen35_release_pins_hub_revision_and_weight_digest(self) -> None:
         item = next(
@@ -634,6 +646,13 @@ class PortfolioArtifactMetadataTests(unittest.TestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(1, result["total_weight_bytes"])
         self.assertEqual([], result["warnings"])
+
+    def test_adapter_candidate_refuses_missing_or_unpinned_payloads(self):
+        missing = self.audit_sizes([], kind="adapter_candidate")
+        self.assertFalse(missing["ok"])
+        extra = self.audit_sizes([10], kind="adapter_candidate")
+        self.assertFalse(extra["ok"])
+        self.assertTrue(any("unpinned weight" in message for message in extra["errors"]))
 
     def test_software_kernel_classification_is_unchanged(self):
         empty = self.audit_sizes([], kind="software_kernel")
