@@ -256,6 +256,7 @@ jobs:
         run: |
           set -euo pipefail
           python tools/acquire_hf_publisher_token.py \
+            --read-only \
             --target-repo SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent \
             --target-type model \
             --github-env "${GITHUB_ENV}" \

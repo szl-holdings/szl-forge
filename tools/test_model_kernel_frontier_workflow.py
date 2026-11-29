@@ -39,6 +39,8 @@ class ModelKernelFrontierWorkflowTests(unittest.TestCase):
             "if: github.event_name == 'push' && github.ref == 'refs/heads/main'"
         )
         self.assertGreaterEqual(self.live_region.count(required_guard), 2)
+        self.assertIn("--read-only", self.live_region)
+        self.assertNotIn("--publish", self.live_region)
         self.assertIn(
             "HF_ORG_TOKEN_CANDIDATE: ${{ secrets.HF_ORG_TOKEN }}",
             self.live_region,

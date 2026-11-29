@@ -159,6 +159,50 @@ class PublisherCredentialSelectionTests(unittest.TestCase):
                     allow_create=False,
                 )
 
+    def test_audit_checks_read_access_and_publishers_still_require_write(self) -> None:
+        from unittest.mock import Mock
+
+        api = Mock()
+        api.whoami.return_value = {"name": "synthetic-reader"}
+        hub = types.ModuleType("huggingface_hub")
+        hub.HfApi = lambda token: api
+        utils = types.ModuleType("huggingface_hub.utils")
+        utils.RepositoryNotFoundError = KeyError
+        target = {"target_repo": "SZLHOLDINGS/example", "target_type": "model"}
+        candidate = {"HF_TOKEN_CANDIDATE": "hf_synthetic_reader"}
+        with patch.dict(sys.modules, {"huggingface_hub": hub, "huggingface_hub.utils": utils}):
+            for settings, expected_write in [({"read_only": True}, False), ({}, True)]:
+                with self.subTest(expected_write=expected_write):
+                    _, selected, _ = auth.select_credential(
+                        resource=None, allow_create=False, environment=candidate, **target, **settings,
+                    )
+                    api.auth_check.assert_called_with(repo_id="SZLHOLDINGS/example", repo_type="model", write=expected_write)
+                    expected = "EXISTING_WRITE_CONFIRMED" if expected_write else "EXISTING_READ_CONFIRMED"
+                    self.assertEqual(expected, selected.target_access)
+            api.auth_check.side_effect = KeyError("target unavailable")
+            with self.assertRaises(auth.CredentialSelectionError):
+                auth.select_credential(
+                    resource=None, allow_create=False, read_only=True, environment=candidate, **target,
+                )
+
+    def test_throttled_private_read_does_not_admit_a_credential(self) -> None:
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        attempt = auth.Attempt("HF_TOKEN", present=True, valid=False, status_code=429)
+        denied = auth.CredentialSelectionError("no validated token", attempts=[attempt])
+        with tempfile.TemporaryDirectory() as temp, patch.object(auth, "select_credential", side_effect=denied):
+            report = Path(temp) / "report.json"
+            env = Path(temp) / "github.env"
+            output = StringIO()
+            with redirect_stdout(output):
+                code = auth.main(["--read-only", "--target-repo", "SZLHOLDINGS/example",
+                                  "--target-type", "model", "--github-env", str(env), "--report", str(report)])
+            self.assertEqual(1, code)
+            self.assertFalse(env.exists())
+            self.assertIn("HTTP 429", output.getvalue())
+            self.assertIsNone(json.loads(report.read_text())["selected"])
+
     def test_github_environment_contains_only_selected_credential(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             github_env = Path(directory) / "github.env"
