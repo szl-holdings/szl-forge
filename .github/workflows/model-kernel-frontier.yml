@@ -66,6 +66,9 @@ jobs:
     timeout-minutes: 20
     needs: native-cpu-contracts
     if: ${{ always() }}
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Require successful synthetic CPU contracts
         env:
@@ -258,6 +261,7 @@ jobs:
           python tools/acquire_hf_publisher_token.py \
             --target-repo SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent \
             --target-type model \
+            --oidc-resource https://huggingface.co \
             --github-env "${GITHUB_ENV}" \
             --report reports/hf-private-read-credential.json
 
