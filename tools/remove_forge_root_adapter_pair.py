@@ -178,14 +178,14 @@ def main(argv: list[str] | None = None) -> int:
         print("Pinned parent, root pair, and qualified adapter verified; no deletion performed.")
         return 0
 
-    from huggingface_hub import CommitOperation
+    from huggingface_hub import CommitOperationDelete
 
-    operations = [CommitOperation.delete(path_in_repo=name) for name in ROOT_PAIR]
+    operations = [CommitOperationDelete(path_in_repo=name) for name in ROOT_PAIR]
     commit = api.create_commit(
         repo_id=REPO_ID,
-        repo_type="model",
         operations=operations,
         commit_message=COMMIT_MESSAGE,
+        repo_type="model",
         revision="main",
         parent_commit=head,
     )
