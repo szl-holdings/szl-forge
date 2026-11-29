@@ -316,7 +316,9 @@ def ensure_space_repository(
     created = False
     try:
         info = api.space_info(repo_id, files_metadata=False)
-    except RepositoryNotFoundError:
+    except RepositoryNotFoundError as exc:
+        if static and getattr(exc.response, "status_code", None) != 404:
+            raise PublishError("static Space lookup denied; refusing to create a repository") from exc
         api.create_repo(
             repo_id=repo_id,
             repo_type="space",
@@ -330,12 +332,19 @@ def ensure_space_repository(
     observed_id = str(
         getattr(info, "id", None)
         or getattr(info, "repo_id", None)
-        or repo_id
+        or ("" if static else repo_id)
     )
     if observed_id.casefold() != repo_id.casefold():
         raise PublishError(
             f"Space identity mismatch: {observed_id!r} != {repo_id!r}"
         )
+    parent_revision = None
+    if static:
+        if getattr(info, "sdk", None) != "static":
+            raise PublishError("static publication requires an existing static SDK at the observed revision")
+        parent_revision = getattr(info, "sha", None)
+        if not isinstance(parent_revision, str) or not re.fullmatch("[0-9a-f]{40}", parent_revision):
+            raise PublishError("static publication requires an exact Hub parent revision")
     api.auth_check(repo_id=repo_id, repo_type="space", write=True)
     return {
         "state": (
@@ -345,6 +354,7 @@ def ensure_space_repository(
         ),
         "repo_id": repo_id,
         "sdk": sdk,
+        "parent_revision": parent_revision,
         "created": created,
         "visibility_on_create": "public" if created else None,
         "write_access": "CONFIRMED",
@@ -724,6 +734,12 @@ def publish_and_verify(
         repo_id,
         static=static,
     )
+    parent_revision = plan["repository_reconciliation"]["parent_revision"] if static else None
+    if static:
+        live_files = set(api.list_repo_files(repo_id=repo_id, repo_type="space", revision=parent_revision))
+        wrappers = {"Dockerfile", "default.conf"} & (live_files | set(plan["files"]))
+        if wrappers:
+            raise PublishError("static publication refused Docker runtime files: " + ", ".join(sorted(wrappers)))
     if clear_space_volumes:
         plan["volume_reconciliation"] = {
             "pre_publish": clear_legacy_space_volumes(api, repo_id)
@@ -735,7 +751,8 @@ def publish_and_verify(
                 api.space_info(repo_id, files_metadata=False)
             ),
         }
-    live_files = set(api.list_repo_files(repo_id=repo_id, repo_type="space"))
+    if not static:
+        live_files = set(api.list_repo_files(repo_id=repo_id, repo_type="space"))
     expected_files = set(plan["files"])
     operations: list[Any] = [
         CommitOperationAdd(
@@ -752,6 +769,7 @@ def publish_and_verify(
         repo_id=repo_id,
         repo_type="space",
         operations=operations,
+        parent_commit=parent_revision,
         commit_message=(
             f"deploy: exact szl-forge source {plan['source_revision'][:12]}"
         ),
