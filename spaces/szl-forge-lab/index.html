@@ -40,7 +40,7 @@ h2{font-size:clamp(var(--text-xl),3vw,var(--text-2xl));text-wrap:balance}
 .eyebrow{margin:0 0 var(--space-2)}
 
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:var(--space-3);margin:0 0 var(--space-5)}
-@media (min-width:768px){#metrics{grid-template-columns:repeat(3,minmax(0,1fr))}#portfolio-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:768px){#metrics{grid-template-columns:repeat(3,minmax(0,1fr))}#portfolio-metrics{grid-template-columns:repeat(auto-fit,minmax(10rem,1fr))}}
 .stats>div{display:grid;gap:var(--space-1);align-content:start;min-width:0;padding:var(--space-4);background:var(--surface);border:var(--border-hairline) solid var(--border);border-radius:var(--radius-md)}
 .stats strong{font-family:var(--font-mono);font-size:var(--text-xl);font-weight:var(--weight-semibold);line-height:var(--leading-snug);font-variant-numeric:tabular-nums lining-nums;color:var(--text);overflow-wrap:anywhere}
 .stats span{font-size:var(--text-xs);font-weight:var(--weight-semibold);letter-spacing:var(--tracking-caps);text-transform:uppercase;color:var(--text-sub)}
@@ -129,7 +129,7 @@ footer .links a{display:inline-flex;align-items:center;min-block-size:var(--targ
 <section>
   <div class="stats" id="metrics"></div>
   <p class="note"><b>Source-aware confirmation.</b> When is another observation worth buying? <a href="foundation/index.html">Replay 5,184 recorded runs</a>, compare seven policies and explore fixed-trace costs. Synthetic research: shared-bias comparison passed; clean-sensor guard failed; overall registered gate FAILED.</p>
-  <p class="note" id="portfolio-evidence-boundary"><b>Evidence boundary.</b> This is a curated snapshot, not a complete Hub inventory. The portfolio below distinguishes model and quantized-derivative entries from software kernels, recipes, and cards; its counts come from the packaged catalog. A repository listing does not verify weight bytes. Signed receipts establish declared-key integrity, not independent quality, safety, authorship, or autonomous execution authority.</p>
+  <p class="note" id="portfolio-evidence-boundary"><b>Evidence boundary.</b> This is a curated snapshot, not a complete Hub inventory. The portfolio below distinguishes model and quantized-derivative entries from unqualified adapter candidates, software kernels, recipes, and cards; its counts come from the packaged catalog. A repository listing does not verify weight bytes. Signed receipts establish declared-key integrity, not independent quality, safety, authorship, or autonomous execution authority.</p>
   <p class="note"><b>ATELIER lock.</b> This page is SNAPSHOT evidence. Curriculum status is <code>BLUEPRINT_NOT_TRAINED</code>. It is not a trainer, not Unsloth Studio, and not a Jobs launcher. Bounded serve is <a href="https://szlholdings-szl-model-inference-lab.hf.space">SZLHOLDINGS/szl-model-inference-lab</a> only. Energy-attested-runs 8/8 are <b>SIMULATED</b>. Ask &amp; Act is not a live control plane.</p>
 </section>
 
@@ -288,16 +288,18 @@ const PACKAGED={"thesis_formula_index.json":"thesis_formula_index.json","science
   trained:assets.filter(a=>a.kind==="trained_model").length,
   quantized:assets.filter(a=>a.kind==="quantized_model").length,
   learned:assets.filter(a=>a.kind==="learned_kernel").length,
-  software:assets.filter(a=>a.kind==="software_kernel").length
+  software:assets.filter(a=>a.kind==="software_kernel").length,
+  candidates:assets.filter(a=>a.kind==="adapter_candidate").length
  };
  document.getElementById("portfolio-metrics").innerHTML=[
   ["Trained models",counts.trained],
   ["Quantized runtime",counts.quantized],
   ["Learned kernel",counts.learned],
-  ["Software artifacts",counts.software]
+  ["Software artifacts",counts.software],
+  ["Unqualified adapters",counts.candidates]
  ].map(([k,v])=>`<div><strong>${v}</strong><span>${k}</span></div>`).join("");
  document.getElementById("portfolio").innerHTML=assets.map(a=>{
-  const type=a.kind.includes("model")?"model":a.kind==="learned_kernel"?"bound":"kernel";
+  const type=a.kind==="adapter_candidate"?"candidate":a.kind.includes("model")?"model":a.kind==="learned_kernel"?"bound":"kernel";
   const label=a.kind.replaceAll("_"," ");
   const href=`https://huggingface.co/${encodeURI(a.repo_id)}`;
   const limit=(a.limitations||[])[0]||"Autonomy is disabled; use inside a validating controller.";

@@ -77,7 +77,7 @@ class StaticForgeContractTests(unittest.TestCase):
     def test_portfolio_count_tiles_still_derive_from_catalog_entries(self) -> None:
         index = (ROOT / "index.html").read_text(encoding="utf-8")
         self.assertIn("const assets=portfolio.artifacts||[];", index)
-        for kind in ("trained_model", "quantized_model", "learned_kernel", "software_kernel"):
+        for kind in ("trained_model", "quantized_model", "learned_kernel", "software_kernel", "adapter_candidate"):
             with self.subTest(kind=kind):
                 self.assertIn(f'assets.filter(a=>a.kind==="{kind}").length', index)
 
@@ -151,7 +151,8 @@ class StaticForgeContractTests(unittest.TestCase):
         self.assertEqual(3, kinds.count("trained_model"))
         self.assertEqual(1, kinds.count("quantized_model"))
         self.assertEqual(0, kinds.count("learned_kernel"))
-        self.assertEqual(12, kinds.count("software_kernel"))
+        self.assertEqual(11, kinds.count("software_kernel"))
+        self.assertEqual(1, kinds.count("adapter_candidate"))
         self.assertTrue(
             all(item["autonomy_eligible"] is False for item in portfolio["artifacts"])
         )
