@@ -484,17 +484,19 @@ jobs:
         # Reviewed parent advanced 832b27f6 -> 9a625e20 (the reviewed PR589 card
         # publish) -> 90df75bf (the 2026-11-04 estate banner insert)
         # -> b70d921e (the 2026-11-14 estate audit card pass: identity mark,
-        # training-receipt binding, measured Evaluation/Limitations sections).
-        # Every non-card byte at b70d921e was re-verified equal to the staged
-        # package; the only delta the publisher writes remains the source-owned
-        # README.
+        # training-receipt binding, measured Evaluation/Limitations sections)
+        # -> cba6e249 (the 2026-11-30 Hub contract restoration pre-stage: the
+        # recreated oac-ops-health-v2 carries the exact szl-forge main bytes,
+        # all six staged files sha256-verified equal at this parent).
+        # The only delta the publisher writes from this parent remains the
+        # source-owned README.
         run: |
           set -euo pipefail
           python tools/publish_oac_hub.py \
             --profile oac-v2-model \
             --source-revision "${GITHUB_SHA}" \
             --publish \
-            --expect-parent b70d921ea2dcd603f24acb374f876c4cbc4bc9ea \
+            --expect-parent cba6e249e1a9eaef3e2e9e2a9569c02c334f244a \
             --report reports/oac-v2-model-publication.json
 
       - name: Export the verified Hub revision
