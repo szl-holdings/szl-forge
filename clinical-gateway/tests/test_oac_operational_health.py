@@ -394,6 +394,18 @@ class SyntheticDatasetTests(unittest.TestCase):
                 "dataset_receipt.json",
                 "schema.json",
                 "training_source_snapshot.py",
+                # Estate holo/card decorations adopted into the closed
+                # package 2026-11-30 (PR #823); mirrors DATASET_STAGE_FILES in
+                # tools/train_operational_health_model.py.
+                "assets/holo_stats_3d.svg",
+                "assets/szl-card/mesh-receipts.svg",
+                "assets/szl-card/org-context.svg",
+                "holo/banner.svg",
+                "holo/chain.svg",
+                "holo/holo-manifest-v1-1.json",
+                "holo/holo-manifest-v1-1.json.sig",
+                "holo/metrics.svg",
+                "holo/receipt-chain-3d-v1-1.svg",
             },
             observed_dataset,
         )

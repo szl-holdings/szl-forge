@@ -59,6 +59,17 @@ class ModelKernelFrontierWorkflowTests(unittest.TestCase):
         )
         self.assertIn("python tools/verify_model_portfolio.py \\\n            --live", self.live_region)
 
+    def test_trusted_publisher_oidc_path_is_armed(self) -> None:
+        verify = self.workflow.split("\n  verify:\n", 1)[1]
+        self.assertIn(
+            "    permissions:\n      contents: read\n      id-token: write\n",
+            verify,
+        )
+        self.assertIn(
+            "--oidc-resource https://huggingface.co",
+            self.live_region,
+        )
+
     def test_adapter_guard_has_a_blocking_offline_test_owner(self) -> None:
         self.assertIn("chaski/adapter_guard.py", self.offline_region)
         self.assertIn("chaski/test_adapter_guard.py", self.offline_region)

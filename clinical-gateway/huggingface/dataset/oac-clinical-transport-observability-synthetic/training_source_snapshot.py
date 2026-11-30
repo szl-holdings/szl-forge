@@ -67,7 +67,31 @@ DATASET_STAGE_FILES = frozenset(
         "dataset_receipt.json",
         "schema.json",
         "training_source_snapshot.py",
+        "assets/holo_stats_3d.svg",
+        "assets/szl-card/mesh-receipts.svg",
+        "assets/szl-card/org-context.svg",
+        "holo/banner.svg",
+        "holo/chain.svg",
+        "holo/holo-manifest-v1-1.json",
+        "holo/holo-manifest-v1-1.json.sig",
+        "holo/metrics.svg",
+        "holo/receipt-chain-3d-v1-1.svg",
     }
+)
+
+# Estate holo/card decorations adopted into the closed package 2026-11-30;
+# copied verbatim from the committed stage so the generated package stays
+# byte-identical to the published Hub dataset.
+ADOPTED_HOLO_ASSETS = (
+    "assets/holo_stats_3d.svg",
+    "assets/szl-card/mesh-receipts.svg",
+    "assets/szl-card/org-context.svg",
+    "holo/banner.svg",
+    "holo/chain.svg",
+    "holo/holo-manifest-v1-1.json",
+    "holo/holo-manifest-v1-1.json.sig",
+    "holo/metrics.svg",
+    "holo/receipt-chain-3d-v1-1.svg",
 )
 
 
@@ -483,6 +507,11 @@ def build(output_root: Path) -> dict[str, Any]:
     _copy_package_input(
         PROJECT_ROOT / DATASET_STAGE_RELATIVE / "README.md", dataset_stage / "README.md"
     )
+    for adopted_asset in ADOPTED_HOLO_ASSETS:
+        adopted_source = PROJECT_ROOT / DATASET_STAGE_RELATIVE / adopted_asset
+        adopted_destination = dataset_stage / adopted_asset
+        adopted_destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(adopted_source, adopted_destination)
 
     if _stage_files(model_stage) != set(MODEL_STAGE_FILES):
         raise RuntimeError("model staging package manifest is incomplete")

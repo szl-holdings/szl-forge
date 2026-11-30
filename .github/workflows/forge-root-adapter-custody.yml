@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Forge root adapter custody (one-shot)
+
+# One-shot, fail-closed custody cleanup for
+# SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent: remove the unqualified w33d-r16
+# root adapter pair deposited on 2026-11-26 (documented by the repository's
+# own model_receipt.json). The pinned parent revision below is the reviewed
+# authorization; any Hub-side drift fails closed and requires a new reviewed
+# candidate. The qualified adapter/ pair is verified byte-count intact before
+# and after the single compare-and-swap deletion commit.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - tools/remove_forge_root_adapter_pair.py
+      - .github/workflows/forge-root-adapter-custody.yml
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hf-write/model/SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent
+  cancel-in-progress: false
+
+env:
+  CUSTODY_EXPECTED_PARENT: 805d6c0eeee09a0bd92062a4f8621a9a2f933de7
+
+jobs:
+  custody:
+    name: Verify pinned parent then remove the w33d root adapter pair
+    if: github.repository == 'szl-holdings/szl-forge' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Check out the reviewed source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the reviewed Hub client
+        run: >-
+          python -m pip install --disable-pip-version-check --no-cache-dir
+          "huggingface-hub==1.23.0"
+
+      - name: Acquire and validate the custody credential
+        env:
+          HF_ORG_TOKEN_CANDIDATE: ${{ secrets.HF_ORG_TOKEN }}
+          HF_ORG_TOKEN1_CANDIDATE: ${{ secrets.HF_ORG_TOKEN1 }}
+          HF_WRITE_TOKEN_CANDIDATE: ${{ secrets.HF_WRITE_TOKEN }}
+          HF_TOKEN_CANDIDATE: ${{ secrets.HF_TOKEN }}
+          HUGGINGFACE_TOKEN_CANDIDATE: ${{ secrets.HUGGINGFACE_TOKEN }}
+          HUGGING_FACE_HUB_TOKEN_CANDIDATE: ${{ secrets.HUGGING_FACE_HUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python tools/acquire_hf_publisher_token.py \
+            --target-repo SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent \
+            --target-type model \
+            --github-env "${GITHUB_ENV}" \
+            --report reports/custody-credential.json
+
+      - name: Dry-run the pinned custody verification
+        run: |
+          set -euo pipefail
+          python -B tools/remove_forge_root_adapter_pair.py \
+            --expected-parent-commit "${CUSTODY_EXPECTED_PARENT}" \
+            --dry-run \
+            --receipt-file reports/custody-dry-run.json
+
+      - name: Remove the root adapter pair and verify the readback
+        run: |
+          set -euo pipefail
+          python -B tools/remove_forge_root_adapter_pair.py \
+            --expected-parent-commit "${CUSTODY_EXPECTED_PARENT}" \
+            --receipt-file reports/custody-receipt.json
+
+      - name: Upload secret-free custody evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: forge-root-adapter-custody-${{ github.run_id }}-${{ github.run_attempt }}
+          path: reports/custody-*.json
+          if-no-files-found: warn
+          retention-days: 90

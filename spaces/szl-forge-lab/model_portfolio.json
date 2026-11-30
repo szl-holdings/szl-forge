@@ -107,11 +107,24 @@
     },
     {
       "repo_id": "SZLHOLDINGS/a11oy-v19-substrate",
-      "kind": "software_kernel",
-      "role": "substrate_contract",
-      "github_source": "https://github.com/szl-holdings/a11oy",
+      "kind": "adapter_candidate",
+      "role": "substrate_adapter_candidate",
+      "github_source": null,
       "autonomy_eligible": false,
-      "maturity": "SOFTWARE_ARTIFACT"
+      "maturity": "UNQUALIFIED",
+      "publication_eligible": false,
+      "hub_revision": "98c198ea2fd0dc0fba2d324f5ecee2719109321d",
+      "expected_weight_sha256": {
+        "final/adapter_model.safetensors": "c2a4d9e7258253211b74c0913a6fb7eb01f30d37ab4e6d9744112f6548161def"
+      },
+      "required_files": [
+        "final/adapter_model.safetensors",
+        "final/adapter_config.json"
+      ],
+      "max_total_weight_bytes": 4331744,
+      "limitations": [
+        "File presence and the recorded base do not establish load compatibility, independent evaluation or release qualification. The adapter's training source commit is unbound."
+      ]
     },
     {
       "repo_id": "SZLHOLDINGS/governed-inference-meter",
