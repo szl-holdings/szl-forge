@@ -136,7 +136,7 @@ PROFILES: Mapping[str, HubProfile] = {
                 "holo/receipt-chain-3d-v1-1.svg",
             }
         ),
-        replace_paths=frozenset(),
+        replace_paths=frozenset({"dataset_receipt.json", "training_source_snapshot.py"}),
         allow_create=False,
     ),
 }
