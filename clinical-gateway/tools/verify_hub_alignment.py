@@ -46,6 +46,19 @@ DATASET_FILES = frozenset(
         "dataset_receipt.json",
         "schema.json",
         "training_source_snapshot.py",
+        # Estate holo/card decorations adopted into the closed package
+        # 2026-11-30; exact mirror of the oac-v1-dataset profile files
+        # frozenset in tools/publish_oac_hub.py. Keeps the registry-closure
+        # contract (DATASET.files == alignment.DATASET_FILES) verifiable.
+        "assets/holo_stats_3d.svg",
+        "assets/szl-card/mesh-receipts.svg",
+        "assets/szl-card/org-context.svg",
+        "holo/banner.svg",
+        "holo/chain.svg",
+        "holo/holo-manifest-v1-1.json",
+        "holo/holo-manifest-v1-1.json.sig",
+        "holo/metrics.svg",
+        "holo/receipt-chain-3d-v1-1.svg",
     }
 )
 PREFIX = "clinical-gateway/"
