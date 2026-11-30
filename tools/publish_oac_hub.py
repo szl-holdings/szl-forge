@@ -38,6 +38,11 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 REVIEWED_HUB_CLIENT = "1.23.0"
 REPORT_SCHEMA = "szl.oac-hub-publication/v1"
 REVIEWED_CARD_APPROVAL_SHA256 = "4a789a2b86e00fa4c5cfe9f70f525df1d0ab91cbd83677d7cee910c84c951095"
+REVIEWED_DATASET_ADOPTION_SHA256 = "e47c2eb4d11a1b91411e82af40a5f757992e962d9b568cbf1029a5a5e62be2f6"
+REVIEWED_APPROVAL_DOCS = {
+    "docs/oac-v2-card-parent-2026-10-13.json": REVIEWED_CARD_APPROVAL_SHA256,
+    "docs/oac-v1-dataset-holo-adoption-2026-11-30.json": REVIEWED_DATASET_ADOPTION_SHA256,
+}
 
 
 @dataclass(frozen=True)
@@ -349,8 +354,13 @@ def assert_expected_delta(
     }
     if drift:
         if reviewed_parent is not None:
-            assert_reviewed_card_reconciliation(profile, base, expected, report, reviewed_parent)
-            return
+            if profile == PROFILES["oac-v2-model"]:
+                assert_reviewed_card_reconciliation(profile, base, expected, report, reviewed_parent)
+                return
+            if profile == PROFILES["oac-v1-dataset"]:
+                assert_reviewed_holo_adoption(profile, base, expected, report, reviewed_parent)
+                return
+            raise PublicationRefused("reviewed-parent approval is not scoped to this profile")
         raise PublicationRefused(
             "Hub bytes at the inspected parent differ from the base revision's staged "
             "bytes: " + ", ".join(drift)
@@ -408,6 +418,81 @@ def assert_reviewed_card_reconciliation(
         "source_revision": approval["source_revision"],
         "parent_revision": parent,
         "delta": ["README.md"],
+    }
+
+
+def parse_reviewed_adoption_approval(raw: bytes) -> dict[str, Any]:
+    """Pin the independently inspected adoption evidence, not its candidate path."""
+    if len(raw) > 32768 or sha256_bytes(raw) != REVIEWED_DATASET_ADOPTION_SHA256:
+        raise PublicationRefused("reviewed-parent approval differs from its reviewed digest")
+    approval = json.loads(raw)
+    if not isinstance(approval, dict):
+        raise PublicationRefused("reviewed-parent approval must be an object")
+    return approval
+
+
+def assert_reviewed_holo_adoption(
+    profile: HubProfile, base: dict[str, Any], expected: list[str],
+    report: dict[str, Any], approval: dict[str, Any],
+) -> None:
+    """Prove the exact reviewed adoption of live holo/card bytes pending rotation.
+
+    This dry-run exception cannot admit an unreviewed package change. It binds
+    every live, base and candidate file byte-exactly, covers exactly the
+    observed Hub drift, and honestly retains hub_equals_base=False. Publication
+    still uses the ordinary fixed-parent CAS on the explicit main dispatch.
+    """
+    permitted = ["dataset_receipt.json", "training_source_snapshot.py"]
+    if (profile != PROFILES["oac-v1-dataset"]
+            or report.get("mode") != "dry_run"
+            or approval.get("schema") != "szl.oac-v1-dataset-reviewed-holo-adoption/v1"
+            or approval.get("profile") != profile.key
+            or approval.get("target") != profile.repo_id
+            or approval.get("permitted_delta") != permitted
+            or report.get("delta") != permitted):
+        raise PublicationRefused("reviewed holo adoption is outside its closed scope")
+    adopted = approval.get("adopted_paths")
+    drift = report["expected_delta_since"]["hub_drift"]
+    if (not isinstance(adopted, list) or sorted(adopted) != drift
+            or sorted(expected) != sorted(adopted + permitted)):
+        raise PublicationRefused("reviewed adoption does not cover the observed drift and staged change")
+    parent = approval.get("reviewed_parent", "")
+    require_sha(parent, "reviewed parent revision")
+    assert_expected_parent(parent, report)
+    require_sha(approval.get("source_base_revision", ""), "reviewed base revision")
+    rows = approval.get("files")
+    if not isinstance(rows, list):
+        raise PublicationRefused("reviewed adoption evidence is malformed")
+    evidence = {}
+    for kind in ("live", "base", "candidate"):
+        selected = [row for row in rows if isinstance(row, dict) and row.get("kind") == kind]
+        if kind == "candidate":
+            wanted = set(permitted)
+        elif kind == "base":
+            wanted = set(base)
+        else:
+            wanted = set(profile.files)
+        if (len(selected) != len(wanted)
+                or {row.get("path") for row in selected} != wanted):
+            raise PublicationRefused("reviewed adoption evidence has a different closed file set")
+        evidence[kind] = {
+            row["path"]: {"bytes": row.get("bytes"), "sha256": row.get("sha256")}
+            for row in selected
+        }
+    staged = report.get("staged")
+    if (evidence["live"] != report.get("hub_before")
+            or evidence["base"] != base
+            or evidence["candidate"] != {p: staged[p] for p in permitted}
+            or any(evidence["live"][path] != staged[path]
+                   for path in profile.files if path not in permitted)
+            or sorted(approval.get("live_inventory", [])) != report.get("hub_files")):
+        raise PublicationRefused("reviewed adoption parent or accepted source bytes differ")
+    report["expected_delta_since"]["reviewed_reconciliation"] = {
+        "state": "EXACT_REVIEWED_HOLO_ADOPTION_VERIFIED",
+        "source_base_revision": approval["source_base_revision"],
+        "parent_revision": parent,
+        "adopted_paths": sorted(adopted),
+        "delta": permitted,
     }
 
 
@@ -968,10 +1053,13 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
         approval = None
         if args.reviewed_parent_approval:
             if (args.publish or not args.expect_delta_since
-                    or args.reviewed_parent_approval != "docs/oac-v2-card-parent-2026-10-13.json"):
+                    or args.reviewed_parent_approval not in REVIEWED_APPROVAL_DOCS):
                 raise PublicationRefused("reviewed-parent approval is restricted to the named dry-run evidence")
             raw = _git(["show", f"{source_revision}:{args.reviewed_parent_approval}"])
-            approval = parse_reviewed_card_approval(raw)
+            if args.reviewed_parent_approval == "docs/oac-v2-card-parent-2026-10-13.json":
+                approval = parse_reviewed_card_approval(raw)
+            else:
+                approval = parse_reviewed_adoption_approval(raw)
         if args.allow_create and (not args.publish or not profile.allow_create):
             raise PublicationRefused("--allow-create requires a create-enabled publish profile")
         if args.publish:
