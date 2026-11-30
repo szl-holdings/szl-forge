@@ -46,6 +46,15 @@ DATASET_FILES = frozenset(
         "dataset_receipt.json",
         "schema.json",
         "training_source_snapshot.py",
+        "assets/holo_stats_3d.svg",
+        "assets/szl-card/mesh-receipts.svg",
+        "assets/szl-card/org-context.svg",
+        "holo/banner.svg",
+        "holo/chain.svg",
+        "holo/holo-manifest-v1-1.json",
+        "holo/holo-manifest-v1-1.json.sig",
+        "holo/metrics.svg",
+        "holo/receipt-chain-3d-v1-1.svg",
     }
 )
 PREFIX = "clinical-gateway/"

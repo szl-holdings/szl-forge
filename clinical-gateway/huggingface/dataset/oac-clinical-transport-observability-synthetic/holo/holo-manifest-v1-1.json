@@ -1,0 +1,25 @@
+{
+ "artifacts": [
+  ".gitattributes",
+  "LICENSE",
+  "README.md",
+  "assets",
+  "assets/szl-card",
+  "assets/szl-card/mesh-receipts.svg",
+  "assets/szl-card/org-context.svg",
+  "data",
+  "data/test.jsonl",
+  "data/train.jsonl",
+  "data/validation.jsonl",
+  "dataset_receipt.json",
+  "schema.json",
+  "training_source_snapshot.py"
+ ],
+ "generated_utc": "2026-11-26T23:14:45Z",
+ "head": "4fbd70c0c6f248f5c2a0caec178799d47197b860",
+ "kind": "dataset",
+ "renderer": "device stdlib fibonacci-axon v11",
+ "repo": "SZLHOLDINGS/oac-clinical-transport-observability-synthetic",
+ "schema": "szl-holo-card/v1.1-ds-sp",
+ "sig_namespace": "file"
+}
