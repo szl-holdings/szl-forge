@@ -132,8 +132,9 @@ def validate_token(
     target_repo: str,
     target_type: str,
     allow_create: bool,
+    read_only: bool = False,
 ) -> ValidationResult:
-    """Actively validate identity and target write access without caching a token."""
+    """Validate identity and the requested target access without caching a token."""
 
     from huggingface_hub import HfApi
     from huggingface_hub.utils import RepositoryNotFoundError
@@ -145,11 +146,11 @@ def validate_token(
     if not identity_name:
         raise CredentialSelectionError("Hub identity response did not contain a name")
 
-    target_access = "EXISTING_WRITE_CONFIRMED"
+    target_access = "EXISTING_READ_CONFIRMED" if read_only else "EXISTING_WRITE_CONFIRMED"
     try:
-        api.auth_check(repo_id=target_repo, repo_type=target_type, write=True)
+        api.auth_check(repo_id=target_repo, repo_type=target_type, write=not read_only)
     except RepositoryNotFoundError:
-        if source == "TRUSTED_PUBLISHER" or not allow_create:
+        if read_only or source == "TRUSTED_PUBLISHER" or not allow_create:
             raise
         # The target may be absent or private to this identity. This lookup
         # establishes neither absence nor create authority.
@@ -169,6 +170,7 @@ def select_credential(
     target_type: str,
     allow_create: bool,
     environment: Mapping[str, str],
+    read_only: bool = False,
     oidc_supplier: Callable[[str], str] = acquire_oidc_token,
     validator: Callable[..., ValidationResult] = validate_token,
 ) -> tuple[str, ValidationResult, list[Attempt]]:
@@ -184,6 +186,7 @@ def select_credential(
                 target_repo=target_repo,
                 target_type=target_type,
                 allow_create=False,
+                read_only=read_only,
             )
             attempts.append(
                 Attempt(
@@ -210,6 +213,7 @@ def select_credential(
                 target_repo=target_repo,
                 target_type=target_type,
                 allow_create=allow_create,
+                read_only=read_only,
             )
             attempts.append(
                 Attempt(
@@ -277,7 +281,9 @@ def main(argv: list[str] | None = None) -> int:
         choices=("model", "dataset", "space"),
     )
     parser.add_argument("--oidc-resource")
-    parser.add_argument("--allow-create", action="store_true")
+    access = parser.add_mutually_exclusive_group()
+    access.add_argument("--allow-create", action="store_true")
+    access.add_argument("--read-only", action="store_true", help="Require read access to an existing target")
     parser.add_argument("--github-env", required=True, type=Path)
     parser.add_argument("--report", required=True, type=Path)
     args = parser.parse_args(argv)
@@ -290,6 +296,7 @@ def main(argv: list[str] | None = None) -> int:
             target_repo=args.target_repo,
             target_type=args.target_type,
             allow_create=args.allow_create,
+            read_only=args.read_only,
             environment=os.environ,
         )
         print(f"::add-mask::{token}")
@@ -318,10 +325,10 @@ def main(argv: list[str] | None = None) -> int:
             selected=selected,
             attempts=attempts,
         )
-        print(
-            "::error::Hugging Face publisher credential validation failed: "
-            f"{type(error).__name__}"
-        )
+        if any(attempt.status_code == 429 for attempt in attempts):
+            print("::error::Hub credential validation incomplete: HTTP 429 rate limit encountered; see the sanitized attempt report")
+        else:
+            print(f"::error::Hugging Face credential validation failed: {type(error).__name__}")
         return 1
 
 
