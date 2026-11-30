@@ -2,15 +2,8 @@
 name: HF frontier observation v2
 
 on:
+  # Protected main requires the offline contracts check on every PR.
   pull_request:
-    paths:
-      - 'inference/hf_frontier.py'
-      - 'inference/sealed_count_watch.py'
-      - 'tests/test_hf_frontier*.py'
-      - 'tests/test_sealed_count_watch.py'
-      - 'frontier/evaluation/sealed_count.py'
-      - 'payloads/001-hf-frontier-evaluation.md'
-      - '.github/workflows/hf-frontier-observation.yml'
   push:
     branches: [main]
     paths:
