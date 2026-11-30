@@ -119,8 +119,21 @@ PROFILES: Mapping[str, HubProfile] = {
                 "data/train.jsonl",
                 "data/validation.jsonl",
                 "dataset_receipt.json",
-                "schema.json",
-                "training_source_snapshot.py",
+                "schema.json",
+                "training_source_snapshot.py",
+                # Estate holo/card decorations adopted into the closed
+                # package 2026-11-30: the writer refuses to delete them and
+                # the live holo card program links them; adopting keeps the
+                # Hub target byte-identical and the contract verifiable.
+                "assets/holo_stats_3d.svg",
+                "assets/szl-card/mesh-receipts.svg",
+                "assets/szl-card/org-context.svg",
+                "holo/banner.svg",
+                "holo/chain.svg",
+                "holo/holo-manifest-v1-1.json",
+                "holo/holo-manifest-v1-1.json.sig",
+                "holo/metrics.svg",
+                "holo/receipt-chain-3d-v1-1.svg",
             }
         ),
         replace_paths=frozenset(),
