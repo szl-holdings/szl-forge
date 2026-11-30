@@ -27,15 +27,15 @@ from typing import Any, NamedTuple
 
 ROOT = Path(__file__).resolve().parent
 SOURCE_REPOSITORY = "szl-holdings/szl-forge"
-ARTIFACT_REVISION = "7814b9c00b98bc393741a6ab0cff52aae4fa56e3"
+ARTIFACT_REVISION = "b25c9689b1fff22698551f600b6b34c2edf77097"
 MODEL_ID = "SZLHOLDINGS/oac-system-health-v1"
-MODEL_REVISION = "013c43b217bb0cd0e0de4565aaa539d4b3a048c2"
+MODEL_REVISION = "57540238b643f122578a381d3de56db3b7aa762a"
 DATASET_ID = "SZLHOLDINGS/oac-clinical-transport-observability-synthetic"
-DATASET_REVISION = "f7ab6170bf78138b187b8cb707d374a25ad85375"
+DATASET_REVISION = "c4ddeffd6aa75b744b876eededd7854dfb818849"
 ARTIFACTS = {
     "oac_operational_health.py": "5e06ddffce9615a12c351e9926e24fefa142c920017b9dc844c584c58517202e",
     "model.json": "f111b7fc65db561c80763b25e538366a19bed18526ca881915777487935d9557",
-    "artifact_receipt.json": "53180b900b984c034a74ea77a20e11d7fae7a8f47f0ce2397499d181ebd2b685",
+    "artifact_receipt.json": "9de91bf1dda22f8d2dcc1c7a4610f66eb5eb9a6903a4d2f8eb9ff85b2c56dfc9",
 }
 V2_ARTIFACT_REVISION = "56a00821858825f529c40c7322c2f1584608d6e5"
 V2_MODEL_ID = "SZLHOLDINGS/oac-ops-health-v2"

@@ -2,20 +2,20 @@
   "schema": "szl.oac-health-space-release/v1",
   "artifact_source": {
     "repository": "szl-holdings/szl-forge",
-    "revision": "7814b9c00b98bc393741a6ab0cff52aae4fa56e3",
+    "revision": "b25c9689b1fff22698551f600b6b34c2edf77097",
     "directory": "clinical-gateway/huggingface/model/oac-system-health-v1"
   },
   "hub_model": {
     "repo_id": "SZLHOLDINGS/oac-system-health-v1",
-    "revision": "013c43b217bb0cd0e0de4565aaa539d4b3a048c2"
+    "revision": "57540238b643f122578a381d3de56db3b7aa762a"
   },
   "hub_dataset": {
     "repo_id": "SZLHOLDINGS/oac-clinical-transport-observability-synthetic",
-    "revision": "f7ab6170bf78138b187b8cb707d374a25ad85375"
+    "revision": "c4ddeffd6aa75b744b876eededd7854dfb818849"
   },
   "artifacts": {
     "oac_operational_health.py": "5e06ddffce9615a12c351e9926e24fefa142c920017b9dc844c584c58517202e",
     "model.json": "f111b7fc65db561c80763b25e538366a19bed18526ca881915777487935d9557",
-    "artifact_receipt.json": "53180b900b984c034a74ea77a20e11d7fae7a8f47f0ce2397499d181ebd2b685"
+    "artifact_receipt.json": "9de91bf1dda22f8d2dcc1c7a4610f66eb5eb9a6903a4d2f8eb9ff85b2c56dfc9"
   }
 }
