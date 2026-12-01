@@ -1,0 +1,70 @@
+{
+  "observed_at": "2026-12-01T04:00:55Z",
+  "observation": "Checkpoint and adapter byte reconciliation",
+  "repository": "SZLHOLDINGS/SZL-Khipu-1.5B",
+  "revision": "8e93459585d75908b78e6eff181d6d396542d835",
+  "historical_repository_name": "SZLHOLDINGS/SZL-Khipu-1.5B-BrainNavigator",
+  "hub_api_alias_redirect_status": 307,
+  "forge_source_revision": "6e15ff9a69ae6d1934e6444c8a54b30ae152754e",
+  "receipt_files": [
+    "khipu/owner_pubkey.json",
+    "khipu/training_receipt.signed.json",
+    "khipu/eval_receipt.signed.json"
+  ],
+  "receipt_checks": {
+    "algorithm": "Ed25519",
+    "repository_key_id": "89540347a69b789e",
+    "training_signature_verified": true,
+    "evaluation_signature_verified": true,
+    "evaluation_binds_training_canonical_payload": true
+  },
+  "digest_method": {
+    "source": "khipu/train_khipu.py#sha256_safetensors_dir",
+    "description": "Sort the immediate safetensors filenames in each original output directory. Feed each UTF-8 basename followed immediately by all file bytes into a single SHA-256 hash.",
+    "raw_sha256": "SHA-256 of the file bytes alone."
+  },
+  "files": [
+    {
+      "path": "model.safetensors",
+      "role": "merged checkpoint",
+      "bytes": 3087467144,
+      "raw_sha256": "6f9f5b9df2a877c999e33faf542dc6e62ce63f4a2bf6b358fc48a4b6b113c3c9",
+      "basename_and_bytes_sha256": "ea91ef6aee4e147f5ae5b3cafc4615059749549c735b1078c3c7fc146ca6791d",
+      "compared_to": "training.weightsArtifactSha256 and evaluation.weightsArtifactSha256",
+      "matches": true
+    },
+    {
+      "path": "adapter/adapter_model.safetensors",
+      "role": "adapter from the original publication layout",
+      "bytes": 147770496,
+      "raw_sha256": "0a71b3a28b9f77ca3651f38c8caa1e34121934f5584dae24454d4c6eea823a66",
+      "basename_and_bytes_sha256": "fceba8b37e2ade8e8856ed39350ee052f97efe7411b6b0dde284a4c04bbe5a96",
+      "compared_to": "training.adapterSha256",
+      "matches": true
+    },
+    {
+      "path": "adapter_model.safetensors",
+      "role": "additional root adapter",
+      "bytes": 4372840,
+      "raw_sha256": "f67fbb91749263e25f86822c8141deb16f45a4d78f7b292c0c35565c7d8944d6",
+      "basename_and_bytes_sha256": "1fd876026a704b06635df9d09cb6d37b00d89313c4228505c15429559c5349c3",
+      "compared_to": "training.adapterSha256",
+      "matches": false
+    }
+  ],
+  "current_root_control": {
+    "ordered_files": [
+      "adapter_model.safetensors",
+      "model.safetensors"
+    ],
+    "directory_sha256": "a5274fea02aa956f5b1e585d21ddcbdab6cb45f2639701ccb9b35ed5eb1c2f71",
+    "compared_to": "training.weightsArtifactSha256",
+    "matches": false
+  },
+  "scope": "These comparisons identify downloaded checkpoint and adapter bytes at the specified revision. The signatures establish continuity with the repository-declared key. July execution identity, GGUF conversion lineage, the model loaded by Ollama or A11oy, and independent signer identity remain unverified by this observation.",
+  "historical_signed_evaluation": {
+    "abstentions_correct": 2,
+    "abstentions_total": 6
+  },
+  "promotion_authorized": false
+}
