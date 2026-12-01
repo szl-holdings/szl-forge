@@ -242,6 +242,17 @@ print("combined root", root_digest.hexdigest())
 
 ---
 
+## Local Ollama fixture observation
+
+The [December 1 comparison](evidence/ollama-fixtures-2026-12-01.json) records each model reference, request settings, per-case result, and response hash for five navigation and six abstention fixtures. To replay from this directory with Python, `jsonschema`, `cryptography`, Ollama 0.40.11, and the recorded tag already present, run either command below. If the fixture files in your checkout have changed, pass `--fixture-dir` with the `khipu` directory from Forge commit `6e15ff9a69ae6d1934e6444c8a54b30ae152754e`. The replay prints the observed counts and whether all case results and response hashes match.
+
+```sh
+python evidence/replay_ollama_fixtures.py hf.co/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF:Q4_K_M
+python evidence/replay_ollama_fixtures.py khipu:latest
+```
+
+---
+
 ## Honesty invariants (binding)
 
 - The signature is over a **canonical JSON** string that is byte-for-byte

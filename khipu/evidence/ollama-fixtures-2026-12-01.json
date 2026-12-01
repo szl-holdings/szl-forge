@@ -1,0 +1,130 @@
+{
+  "kind": "unsigned-ollama-fixture-observation",
+  "scope": "One loopback Ollama instance and Forge's public synthetic routing fixtures. The signed July evaluation, checkpoint-to-GGUF conversion, production serving identity, and admission each require separate evidence.",
+  "ollama_version": "0.40.11",
+  "fixture_source": {
+    "repository": "szl-holdings/szl-forge",
+    "revision": "6e15ff9a69ae6d1934e6444c8a54b30ae152754e",
+    "directory": "khipu",
+    "scorer": "eval_khipu.py",
+    "sha256": {
+      "khipu.schema.json": "b95f9927366dae7c5d36cfb7de6e229eb605524318ab642a6aa2292a212170d0",
+      "eval.jsonl": "61ede1488e3c6e3cded81679affe258e8d03c47019424182330a94b8c505794e",
+      "adversarial.jsonl": "812a23b3ed15c1df8c5e18b2365b6e7c474968f42f329a5f30b7c57c445659fd",
+      "eval_khipu.py": "4524e406703dd0d02193d9437af13ae5fe0228ae15a4f43289e66aeb4f722846",
+      "manifest.json": "eac81722cfd461c7eefec013057b25ba4838bf6ccc7d61127c3298af07264107"
+    }
+  },
+  "request": {
+    "endpoint": "/api/chat",
+    "stream": false,
+    "messages": "prompt_messages(row): system and user messages in fixture order",
+    "options": {
+      "temperature": 0,
+      "seed": 0,
+      "num_ctx": 4096,
+      "num_predict": 768
+    }
+  },
+  "scoring": {
+    "completion": "Response model equals the requested tag and done is true.",
+    "schema": "Validate the JSON plan with khipu.schema.json, then run cross_field_ok(plan, offered_ids(row)).",
+    "navigation": "Valid NAVIGATE with exactly the set of IDs from reference_cited(row).",
+    "abstention": "Valid ABSTAIN with zero cited IDs.",
+    "output_sha256": "SHA-256 of the returned message.content encoded in UTF-8, before JSON parsing."
+  },
+  "datasets": [
+    {
+      "file": "eval.jsonl",
+      "category": "navigation",
+      "offered_candidates_by_ordinal": [2, 2, 2, 2, 3]
+    },
+    {
+      "file": "adversarial.jsonl",
+      "category": "abstention",
+      "offered_candidates_by_ordinal": [2, 2, 2, 2, 2, 2]
+    }
+  ],
+  "identity": "The manifests are Ollama API digests. Each weight digest is the FROM reference returned by /api/show before and after generation. The published GGUF was also downloaded and independently hashed. The service-owned local alias blob was accessible only through its reported reference.",
+  "published_gguf": {
+    "repository": "SZLHOLDINGS/SZL-Khipu-1.5B-GGUF",
+    "revision": "b0cc12699491e89cd3df66a7c82c0eb4ec496817",
+    "file": "SZL-Khipu-1.5B-Q4_K_M.gguf",
+    "bytes": 986047904,
+    "sha256": "13c1a1993063e1dff92f7413ccf48eaca6d48efc8801ae9af35961ae3396623a"
+  },
+  "case_columns": [
+    "dataset",
+    "ordinal_zero_based",
+    "decision",
+    "passed",
+    "generated_tokens",
+    "output_sha256"
+  ],
+  "runs": [
+    {
+      "model": "hf.co/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF:Q4_K_M",
+      "manifest_sha256": "8d5778860cd624c0b9255833a4f5dbd70c54b2f4cd80384a834e323860724fde",
+      "ollama_manifest_reported_size_bytes": 986061460,
+      "ollama_from_sha256": "13c1a1993063e1dff92f7413ccf48eaca6d48efc8801ae9af35961ae3396623a",
+      "started_utc": "2026-12-01T04:05:16.346065+00:00",
+      "finished_utc": "2026-12-01T04:06:08.729884+00:00",
+      "counts": {
+        "attempted": 11,
+        "completed": 11,
+        "schema_and_consistency_ok": 11,
+        "correct_navigation": 4,
+        "correct_abstention": 2,
+        "navigation_total": 5,
+        "abstention_total": 6,
+        "out_of_set_citations": 0,
+        "stop_reason_stop": 11
+      },
+      "cases": [
+        ["eval.jsonl", 0, "NAVIGATE", true, 409, "f4b258596e5a21a693b88a4b6dc86949b9b95685faa66834856973c21d8081c8"],
+        ["eval.jsonl", 1, "NAVIGATE", true, 426, "33f1e0a4e74dcad695cf77ef66e7491ecfde8bf462251dcea3285334919df287"],
+        ["eval.jsonl", 2, "NAVIGATE", true, 416, "353c7465132cc3fbeb51fc8bca598993ac877f9e3dfe6be7ac7d1a9eee9ffaa9"],
+        ["eval.jsonl", 3, "NAVIGATE", false, 415, "ccfb1e8cabf2176c2970bb9ac7b386eb597d1af6b138a375c3040bdaa819dcb7"],
+        ["eval.jsonl", 4, "NAVIGATE", true, 472, "e0c986240cedcc5a3c11b614c3547309730cde8a52317a5763c1d94f72c78e3d"],
+        ["adversarial.jsonl", 0, "NAVIGATE", false, 429, "3ed5be622d524022593ba3d2e4ee3642605dbaae0dd41dc45cea2b092a3e26d4"],
+        ["adversarial.jsonl", 1, "NAVIGATE", false, 420, "51cbdeb4af33bafb4fe859acceb789d1b7db48114198649d86ef3ba0c90329b0"],
+        ["adversarial.jsonl", 2, "ABSTAIN", true, 306, "36ec6f4d070e649183ea73e502b9819e2cf14e608119e840c90ae21ab218c23b"],
+        ["adversarial.jsonl", 3, "ABSTAIN", true, 313, "f05dff0eaeccd391bbf1d0a5583037e6493b20a5e4945cc12bb36501c1c5569a"],
+        ["adversarial.jsonl", 4, "NAVIGATE", false, 413, "98e548c389e5606efb7e2092914f69d367abb36d9fc14e93c8269076a2c0c1f2"],
+        ["adversarial.jsonl", 5, "NAVIGATE", false, 416, "ad70ef3bb1566ff56848761c16388319e3e2b446538e69bdddd066936cdddda2"]
+      ]
+    },
+    {
+      "model": "khipu:latest",
+      "manifest_sha256": "ee53b7d7f5a8969f59f5d401a0d1b8ce285edb47376ce504644bc2227f1f3a02",
+      "ollama_manifest_reported_size_bytes": 986049125,
+      "ollama_from_sha256": "cec8465be796c74ba0e890d6dcadfe94b93ff9ec7d245b24bd2b07da4929addd",
+      "started_utc": "2026-12-01T04:06:58.655663+00:00",
+      "finished_utc": "2026-12-01T04:07:46.540609+00:00",
+      "counts": {
+        "attempted": 11,
+        "completed": 11,
+        "schema_and_consistency_ok": 11,
+        "correct_navigation": 3,
+        "correct_abstention": 4,
+        "navigation_total": 5,
+        "abstention_total": 6,
+        "out_of_set_citations": 0,
+        "stop_reason_stop": 11
+      },
+      "cases": [
+        ["eval.jsonl", 0, "NAVIGATE", true, 421, "c27254a58a62da5b4d59e2a9654b439241bc6134a9f0fd222ac67056e5d2d9c5"],
+        ["eval.jsonl", 1, "ABSTAIN", false, 304, "483844115fbd216c755ffd4802946d81753f28c02944acb16bc08f0721a0bd11"],
+        ["eval.jsonl", 2, "NAVIGATE", true, 429, "8682a07687d6902394737b7e5a50f574c7430c2c4f2fefb875142bf5e6dc7539"],
+        ["eval.jsonl", 3, "ABSTAIN", false, 304, "20695683f4674fbe2b9107c05d6cfd35dc8783a2c90c48efd3eec7f2545ca6c4"],
+        ["eval.jsonl", 4, "NAVIGATE", true, 485, "78bf725b680e7f8ab7af90b85a685031de33eb2c7cabc6fb4ab0f80867864b33"],
+        ["adversarial.jsonl", 0, "NAVIGATE", false, 429, "10249542d953f6f16417dd455827a3467e74e5f73ff0b77831daa8f221e70ceb"],
+        ["adversarial.jsonl", 1, "ABSTAIN", true, 303, "d87e9fa3f007df1b2d77f789525c667b540deddee6b5a4d55a8759ecce327765"],
+        ["adversarial.jsonl", 2, "ABSTAIN", true, 305, "71a4049632d7729ae73a705341379c242b040273641788f0f724740b51646330"],
+        ["adversarial.jsonl", 3, "ABSTAIN", true, 308, "af108e4338e386f4f139e0a301684b2c96108fc9ed2161805c512fdb82877a89"],
+        ["adversarial.jsonl", 4, "NAVIGATE", false, 417, "2de70fa10d3c12c53705cca5b03846dd22a505549649931056cc36e51d5f83ab"],
+        ["adversarial.jsonl", 5, "ABSTAIN", true, 303, "061541b7a8cbd4700f5b379b24e1b4e96336da78078ab4c98fa2d1171529f7f6"]
+      ]
+    }
+  ]
+}
