@@ -14,7 +14,7 @@ import urllib.error
 from concurrent.futures import ThreadPoolExecutor
 from email.message import Message
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import DEFAULT, MagicMock, patch
 
 from inference import hf_frontier as hf
 
@@ -291,13 +291,40 @@ class FrontierV2Tests(unittest.TestCase):
             self.assertIn(hf.strict_json(destination.read_bytes())["sequence"], range(20))
             self.assertEqual(len(list(Path(directory).iterdir())), 1)
 
+    def test_windows_rename_contention_preserves_the_previous_manifest_until_replaced(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "manifest.json"
+            hf.write_manifest(path, {"version": 1})
+            replace = hf.os.replace
+            for code in (5, 32):
+                with self.subTest(winerror=code):
+                    blocked = PermissionError("rename denied")
+                    blocked.winerror = code
+                    with patch.object(hf.os, "replace", side_effect=blocked) as rename, \
+                            patch.object(hf.time, "sleep"):
+                        with self.assertRaises(PermissionError) as failure:
+                            hf.write_manifest(path, {"version": 2})
+                    self.assertIs(failure.exception, blocked)
+                    self.assertEqual(rename.call_count, 6)
+                    self.assertEqual(hf.strict_json(path.read_bytes()), {"version": 1})
+                    self.assertEqual(list(path.parent.iterdir()), [path])
+
+            # The second attempt calls the real atomic replacement after the denial clears.
+            with patch.object(hf.os, "replace", wraps=replace, side_effect=[blocked, DEFAULT]) as rename, \
+                    patch.object(hf.time, "sleep"):
+                hf.write_manifest(path, {"version": 2})
+            self.assertEqual(rename.call_count, 2)
+            self.assertEqual(hf.strict_json(path.read_bytes()), {"version": 2})
+            self.assertEqual(list(path.parent.iterdir()), [path])
+
     def test_failed_replacement_retains_previous_evidence_and_cleans_temp(self):
         with tempfile.TemporaryDirectory() as directory:
             destination = Path(directory) / "manifest.json"
             hf.write_manifest(destination, {"previous": True})
-            with patch.object(hf.os, "replace", side_effect=OSError("read-only")):
+            with patch.object(hf.os, "replace", side_effect=OSError("read-only")) as rename:
                 with self.assertRaises(OSError):
                     hf.write_manifest(destination, {"next": True})
+                rename.assert_called_once()
             self.assertEqual(hf.strict_json(destination.read_bytes()), {"previous": True})
             self.assertEqual(len(list(Path(directory).iterdir())), 1)
 

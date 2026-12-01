@@ -521,6 +521,16 @@ def write_manifest(path: Path, manifest: dict[str, Any]) -> None:
             stream.write(text)
             stream.flush()
             os.fsync(stream.fileno())
+        # Windows can deny a rename while a concurrent writer is replacing the target.
+        # Retry the same closed, fsynced file, then propagate a persistent denial.
+        for delay in (0.005, 0.010, 0.020, 0.040, 0.080):
+            try:
+                os.replace(temporary, path)
+                return
+            except PermissionError as exc:
+                if getattr(exc, "winerror", None) not in (5, 32):
+                    raise
+                time.sleep(delay)
         os.replace(temporary, path)
     finally:
         if os.path.exists(temporary):
