@@ -52,7 +52,10 @@ The replay finding governs the review. In the [late-request example](fixtures/la
 | [Handoff replay](replay.py) | Evidence derived from the declared clock, event sequence and gaps |
 | [SZL Calibration](vendor/szl_calibration) | Brier score, log loss, AUROC, calibration error and reliability bins |
 | [SZL Abstention Frontier](vendor/szl_abstention_frontier) | Coverage and error among positive claims at the 0.5 threshold |
+| [SZL Khipu](vendor/szl_khipu/source.json) | Tests strict timestamp order for visible, session- and ID-matched request/acknowledgment pairs |
 | [SZL Evidence Core](vendor/szl_evidence_core) | Canonical digests and a two-entry SHA3-256 receipt chain |
+
+Khipu checked the same 384 frozen recordings. Of 610 matched request/acknowledgment pairs, 595 acknowledgments had a later timestamp and 15 shared the request's millisecond. None was earlier. There were 192 visible requests without a matching visible acknowledgment and eight visible acknowledgments without a matching visible request. The shared timestamp leaves the order within that millisecond unresolved. [Khipu timing report](ack_order_report.json)
 
 The input entry binds the original bytes, canonical document and model. The review entry binds the replay summary and model probability. Identical bytes and model yield the same receipt head. The unsigned receipt allows an independent reader with a trusted copy of the head to check integrity. Its trust field is `UNSIGNED_HONEST`. [Source versions, Git blob IDs, SHA-256 digests and license files](vendor/szl_math_sources.json)
 
@@ -65,6 +68,7 @@ python -B -m unittest discover -v
 python -B train.py --output-dir rebuilt
 python -B qualify_shift.py --model rebuilt/model.json --output rebuilt/shift_report.json
 python -B verify_rebuild.py --output-dir rebuilt
+python -B qualify_ack_order.py --verify ack_order_report.json
 ```
 
 The committed model can also be evaluated directly with `python -B qualify_shift.py`. For a human-readable offline replay of the original intact and gap fixtures, run `python -B replay.py`. The CI workflow repeats the fit and evidence checks on Linux and Windows.

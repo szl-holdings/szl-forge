@@ -40,6 +40,13 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual(model.features(original), model.features(changed))
         self.assertEqual(model.predict(original), model.predict(changed))
 
+    def test_multiple_gap_duration_is_reproducible(self):
+        # Four disjoint intervals distinguish naive and compensated float summation.
+        record = list(records(5))[7]
+        vector = model.features(record)
+        blind_fraction = vector[model.FEATURES.index("total_blind_time_fraction")]
+        self.assertEqual(blind_fraction, 0.19064715914190827)
+
     def test_report_binds_current_model_and_sources(self):
         report = json.loads((ROOT / "training_report.json").read_text())
         self.assertEqual(report["model_sha256"], model.model_sha256())

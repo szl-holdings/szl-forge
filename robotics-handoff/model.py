@@ -52,8 +52,9 @@ def features(record):
                      if max(left, transition) < min(right, first)]
     span = (end - start).total_seconds()
     wait = (first - transition).total_seconds()
-    hidden = sum((right - left).total_seconds() for left, right in earlier_blind)
-    total_hidden = sum((right - left).total_seconds() for left, right in gaps)
+    # CPython 3.12 changed built-in sum for floats. These features are corpus-hashed.
+    hidden = math.fsum((right - left).total_seconds() for left, right in earlier_blind)
+    total_hidden = math.fsum((right - left).total_seconds() for left, right in gaps)
     ack_count = sum(t >= transition and row["kind"] == "receipt_ack"
                     and row["source"] == record["receiver"] for t, row in events)
     return (
@@ -69,7 +70,7 @@ def features(record):
 
 
 def support_score(vector, intercept, weights):
-    log_odds = intercept + sum(value * weight for value, weight in zip(vector, weights, strict=True))
+    log_odds = intercept + math.fsum(value * weight for value, weight in zip(vector, weights, strict=True))
     if log_odds >= 0:
         return 1 / (1 + math.exp(-log_odds))
     exp_value = math.exp(log_odds)

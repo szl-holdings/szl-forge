@@ -1,0 +1,237 @@
+{
+  "authority": "Clock readings and receipt acknowledgments provide no evidence of physical execution.",
+  "checker": "szl_khipu.formulas.seq_strictly_increasing",
+  "checker_fragment_sha256": "032180be725580a9272ecc278df81ce8d0efc394a34a02f48137451db8212dec",
+  "counts": {
+    "ack_earlier": 0,
+    "ack_strictly_later": 595,
+    "ack_without_matching_issue": 8,
+    "earliest_visible_with_ack": 205,
+    "earliest_with_ack_same_timestamp": 4,
+    "issue_without_matching_ack": 192,
+    "matched_pairs": 610,
+    "observed_acks": 618,
+    "observed_issues": 802,
+    "records": 384,
+    "same_millisecond": 15
+  },
+  "families": {
+    "single_stream": {
+      "ack_earlier": 0,
+      "ack_strictly_later": 157,
+      "ack_without_matching_issue": 2,
+      "earliest_visible_with_ack": 65,
+      "earliest_with_ack_same_timestamp": 0,
+      "issue_without_matching_ack": 52,
+      "matched_pairs": 159,
+      "observed_acks": 161,
+      "observed_issues": 211,
+      "records": 96,
+      "same_millisecond": 2
+    },
+    "timestamp_collisions": {
+      "ack_earlier": 0,
+      "ack_strictly_later": 152,
+      "ack_without_matching_issue": 1,
+      "earliest_visible_with_ack": 23,
+      "earliest_with_ack_same_timestamp": 0,
+      "issue_without_matching_ack": 50,
+      "matched_pairs": 157,
+      "observed_acks": 158,
+      "observed_issues": 207,
+      "records": 96,
+      "same_millisecond": 5
+    },
+    "two_gaps": {
+      "ack_earlier": 0,
+      "ack_strictly_later": 125,
+      "ack_without_matching_issue": 3,
+      "earliest_visible_with_ack": 53,
+      "earliest_with_ack_same_timestamp": 1,
+      "issue_without_matching_ack": 47,
+      "matched_pairs": 127,
+      "observed_acks": 130,
+      "observed_issues": 174,
+      "records": 96,
+      "same_millisecond": 2
+    },
+    "two_sessions": {
+      "ack_earlier": 0,
+      "ack_strictly_later": 161,
+      "ack_without_matching_issue": 2,
+      "earliest_visible_with_ack": 64,
+      "earliest_with_ack_same_timestamp": 3,
+      "issue_without_matching_ack": 43,
+      "matched_pairs": 167,
+      "observed_acks": 169,
+      "observed_issues": 210,
+      "records": 96,
+      "same_millisecond": 6
+    }
+  },
+  "fixtures": {
+    "gap.json": {
+      "counts": {
+        "ack_earlier": 0,
+        "ack_strictly_later": 1,
+        "ack_without_matching_issue": 0,
+        "earliest_visible_with_ack": 1,
+        "earliest_with_ack_same_timestamp": 0,
+        "issue_without_matching_ack": 0,
+        "matched_pairs": 1,
+        "observed_acks": 1,
+        "observed_issues": 1,
+        "records": 1,
+        "same_millisecond": 0
+      },
+      "file_sha256": "39e78278136b63a4202aed481f3f0946ce9a6d50dd0f185d2a83361269f563db",
+      "first_evidence": "indeterminate"
+    },
+    "intact.json": {
+      "counts": {
+        "ack_earlier": 0,
+        "ack_strictly_later": 2,
+        "ack_without_matching_issue": 0,
+        "earliest_visible_with_ack": 1,
+        "earliest_with_ack_same_timestamp": 0,
+        "issue_without_matching_ack": 0,
+        "matched_pairs": 2,
+        "observed_acks": 2,
+        "observed_issues": 2,
+        "records": 1,
+        "same_millisecond": 0
+      },
+      "file_sha256": "d94d8ee782cfdce40f5aa507ae561b10cdb604bb8a8a922bcb0a2df30e67bc1b",
+      "first_evidence": "supported"
+    },
+    "late.json": {
+      "counts": {
+        "ack_earlier": 0,
+        "ack_strictly_later": 0,
+        "ack_without_matching_issue": 0,
+        "earliest_visible_with_ack": 0,
+        "earliest_with_ack_same_timestamp": 0,
+        "issue_without_matching_ack": 1,
+        "matched_pairs": 0,
+        "observed_acks": 0,
+        "observed_issues": 1,
+        "records": 1,
+        "same_millisecond": 0
+      },
+      "file_sha256": "73968f24692397d35810e55da2ca473ac72931c0f9c66af46585244e449c2466",
+      "first_evidence": "supported"
+    }
+  },
+  "matching": "Within one post-handoff window, match a remote-source issue and designated receiver acknowledgment by request ID.",
+  "resolution": "Millisecond. Equal readings leave strict time order unresolved. Either endpoint may be missing from the audit.",
+  "same_millisecond_cases": [
+    {
+      "family": "single_stream",
+      "request_ids": [
+        "event-003"
+      ],
+      "scenario": 22
+    },
+    {
+      "family": "single_stream",
+      "request_ids": [
+        "event-002"
+      ],
+      "scenario": 35
+    },
+    {
+      "family": "two_sessions",
+      "request_ids": [
+        "event-004"
+      ],
+      "scenario": 6
+    },
+    {
+      "family": "two_sessions",
+      "request_ids": [
+        "event-000"
+      ],
+      "scenario": 13
+    },
+    {
+      "family": "two_sessions",
+      "request_ids": [
+        "event-002"
+      ],
+      "scenario": 18
+    },
+    {
+      "family": "two_sessions",
+      "request_ids": [
+        "event-000"
+      ],
+      "scenario": 20
+    },
+    {
+      "family": "two_sessions",
+      "request_ids": [
+        "event-001"
+      ],
+      "scenario": 46
+    },
+    {
+      "family": "two_sessions",
+      "request_ids": [
+        "event-000"
+      ],
+      "scenario": 49
+    },
+    {
+      "family": "two_gaps",
+      "request_ids": [
+        "event-001"
+      ],
+      "scenario": 8
+    },
+    {
+      "family": "two_gaps",
+      "request_ids": [
+        "event-001"
+      ],
+      "scenario": 61
+    },
+    {
+      "family": "timestamp_collisions",
+      "request_ids": [
+        "event-001"
+      ],
+      "scenario": 19
+    },
+    {
+      "family": "timestamp_collisions",
+      "request_ids": [
+        "event-001"
+      ],
+      "scenario": 29
+    },
+    {
+      "family": "timestamp_collisions",
+      "request_ids": [
+        "event-000"
+      ],
+      "scenario": 46
+    },
+    {
+      "family": "timestamp_collisions",
+      "request_ids": [
+        "event-004"
+      ],
+      "scenario": 57
+    },
+    {
+      "family": "timestamp_collisions",
+      "request_ids": [
+        "event-001"
+      ],
+      "scenario": 91
+    }
+  ],
+  "schema": "szl.handoff-ack-order/v1",
+  "scope": "Read-only timing qualification of visible, source-matched records on one synthetic clock.",
+  "shift_corpus_sha256": "0307f1a3fd347159241c328e061c389776921426029f430fbc8461ba472bcc38"
+}

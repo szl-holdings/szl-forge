@@ -16,10 +16,15 @@ import model
 import replay
 
 ROOT = Path(__file__).resolve().parent
-EXAMPLES = ("intact", "gap", "late")
+EXAMPLES = {
+    "intact": ROOT / "fixtures" / "intact.json",
+    "gap": ROOT / "fixtures" / "gap.json",
+    "late": ROOT / "fixtures" / "late.json",
+}
 REPORTS = {
     "/reports/training_report.json": "training_report.json",
     "/reports/shift_report.json": "shift_report.json",
+    "/reports/ack_order_report.json": "ack_order_report.json",
 }
 MAX_JSON = 65536
 MAX_FORM = MAX_JSON * 3 + 64
@@ -108,9 +113,11 @@ def review(raw):
 
 
 def example(name):
-    if name not in EXAMPLES:
-        raise InvalidInput("Unknown example.")
-    return (ROOT / "fixtures" / (name + ".json")).read_bytes()
+    try:
+        path = EXAMPLES[name]
+    except KeyError as exc:
+        raise InvalidInput("Unknown example.") from exc
+    return path.read_bytes()
 
 
 def time_ms(value, origin):
@@ -195,6 +202,16 @@ def calibration_chart(label, metrics):
 def render_validation():
     training = json.loads((ROOT / "training_report.json").read_bytes())
     shift = json.loads((ROOT / "shift_report.json").read_bytes())
+    timing = json.loads((ROOT / "ack_order_report.json").read_bytes())
+    if (timing["schema"] != "szl.handoff-ack-order/v1"
+            or timing["shift_corpus_sha256"] != shift["generated_input_sha256"]
+            or timing["counts"]["records"] != shift["n"]):
+        raise ValueError("Acknowledgment report refers to a different shift corpus")
+    counts = timing["counts"]
+    ack_keys = ("ack_strictly_later", "same_millisecond", "ack_earlier")
+    if (any(type(counts[key]) is not int or counts[key] < 0 for key in (*ack_keys, "matched_pairs"))
+            or sum(counts[key] for key in ack_keys) != counts["matched_pairs"]):
+        raise ValueError("Acknowledgment counts do not match the timing inventory")
     model_hash = model.model_sha256()
     if training["model_sha256"] != model_hash or shift["model_file_sha256"] != model_hash:
         raise ValueError("Report refers to a different model artifact")
@@ -216,7 +233,9 @@ def render_validation():
     template = Template((ROOT / "validation.html").read_text(encoding="utf-8"))
     return template.substitute(metric_rows="".join(metric_rows),
                                charts="".join(calibration_chart(label, metrics) for label, metrics, _ in groups),
-                               baseline_rows="".join(baseline_rows), model_hash=model_hash).encode()
+                               baseline_rows="".join(baseline_rows), model_hash=model_hash,
+                               ack_total=f'{counts["matched_pairs"]:,}', ack_later=f'{counts["ack_strictly_later"]:,}',
+                               ack_same=f'{counts["same_millisecond"]:,}', ack_earlier=f'{counts["ack_earlier"]:,}').encode()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -267,7 +286,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 self.send_bytes(200, "text/html; charset=utf-8", render_validation())
             except (OSError, ValueError, RuntimeError, KeyError, TypeError):
-                self.json(503, {"error": "Validation reports unavailable for the installed model."})
+                self.json(503, {"error": "Validation reports unavailable for the installed model and evaluation corpus."})
         elif u.path in REPORTS:
             try:
                 self.send_bytes(200, "application/json; charset=utf-8", (ROOT / REPORTS[u.path]).read_bytes())

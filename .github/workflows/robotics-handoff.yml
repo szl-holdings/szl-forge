@@ -2,6 +2,7 @@ name: Synthetic handoff evidence
 
 on:
   push:
+    branches: [main]
     paths:
       - "robotics-handoff/**"
       - ".github/workflows/robotics-handoff.yml"
@@ -50,3 +51,5 @@ jobs:
         run: python -B qualify_shift.py --model rebuilt/model.json --output rebuilt/shift_report.json
       - name: Compare fitted parameters, corpus and results
         run: python -B verify_rebuild.py --output-dir rebuilt
+      - name: Verify timestamps with the pinned Khipu predicate
+        run: python -B qualify_ack_order.py --verify ack_order_report.json

@@ -4,9 +4,11 @@ from __future__ import annotations
 import hashlib
 import http.client
 import json
+import tempfile
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import urlencode
 
@@ -89,6 +91,13 @@ class AppContracts(unittest.TestCase):
             reports[route] = json.loads(raw)
         training = reports["/reports/training_report.json"]
         shift = reports["/reports/shift_report.json"]
+        timing = reports["/reports/ack_order_report.json"]
+        self.assertEqual(timing["shift_corpus_sha256"], shift["generated_input_sha256"])
+        counts = timing["counts"]
+        self.assertIn(f'{counts["matched_pairs"]:,} request and acknowledgment pairs'.encode(), page)
+        for label, key in [("Later millisecond", "ack_strictly_later"), ("Same millisecond", "same_millisecond"),
+                           ("Earlier millisecond", "ack_earlier")]:
+            self.assertIn(f"<td>{label}</td><td>{counts[key]:,}</td>".encode(), page)
         for metrics in (training["test"], shift["metrics"], *training["test_baselines"].values()):
             self.assertIn(format(metrics["brier"], ".5f").encode(), page)
         for metrics in (training["test"], shift["metrics"]):
@@ -97,6 +106,21 @@ class AppContracts(unittest.TestCase):
         self.assertIn(app.model.model_sha256().encode(), page)
         with patch.object(app.model, "model_sha256", return_value="f" * 64):
             self.assertEqual(self.request("/validation")[0], 503)
+
+    def test_validation_rejects_mismatched_timing_corpus(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for filename in [*app.REPORTS.values(), "validation.html"]:
+                (root / filename).write_bytes((app.ROOT / filename).read_bytes())
+            report = root / "ack_order_report.json"
+            altered = json.loads(report.read_bytes())
+            with patch.object(app, "ROOT", root):
+                self.assertEqual(self.request("/validation")[0], 200)
+                altered["shift_corpus_sha256"] = "f" * 64
+                report.write_text(json.dumps(altered))
+                status, body, _ = self.request("/validation")
+                self.assertEqual(status, 503)
+                self.assertIn("error", json.loads(body))
 
     def test_changed_artifact_fails_closed(self):
         with patch.object(app.model, "predict_with_identity", return_value=(0.5, "0" * 64)):
@@ -133,6 +157,14 @@ class AppContracts(unittest.TestCase):
         self.assertEqual(self.request("/api/review", safe, "text/plain")[0], 415)
         self.assertEqual(self.request("/api/examples/unknown")[0], 404)
         self.assertEqual(self.request("/?example=unknown")[0], 400)
+
+    def test_unpublished_example_never_touches_filesystem(self):
+        with patch.object(Path, "read_bytes") as read:
+            with self.assertRaises(app.InvalidInput):
+                app.example("unpublished")
+            self.assertEqual(self.request("/?example=unpublished")[0], 400)
+            self.assertEqual(self.request("/api/examples/unpublished")[0], 404)
+            read.assert_not_called()
 
     def test_length_framing(self):
         for extra_header in (("Content-Length", "0"), ("Transfer-Encoding", "chunked")):
