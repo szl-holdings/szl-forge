@@ -6,6 +6,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.request import Request, urlopen
 
 from jsonschema import ValidationError
@@ -40,17 +41,22 @@ def main():
     parser.add_argument("model", choices=runs)
     parser.add_argument("--fixture-dir", type=Path, default=RECORD.parent.parent)
     args = parser.parse_args()
-    fixtures = args.fixture_dir.resolve()
-    for name, expected in record["fixture_source"]["sha256"].items():
-        if hashlib.sha256((fixtures / name).read_bytes()).hexdigest() != expected:
-            raise SystemExit(f"Fixture/scorer digest differs: {name}")
+    with TemporaryDirectory(prefix="khipu-fixtures-") as directory:
+        fixtures = Path(directory)
+        for name, expected in record["fixture_source"]["sha256"].items():
+            data = (args.fixture_dir / name).read_bytes()
+            if hashlib.sha256(data).hexdigest() != expected:
+                raise SystemExit(f"Fixture/scorer digest differs: {name}")
+            (fixtures / name).write_bytes(data)
+        replay(record, runs[args.model], fixtures)
 
+
+def replay(record, run, fixtures):
     sys.path.insert(0, str(fixtures))
     import eval_khipu as scorer
 
     schema = json.loads((fixtures / "khipu.schema.json").read_text(encoding="utf-8"))
     validator = validator_for(schema)(schema)
-    run = runs[args.model]
     if api("version")["version"] != record["ollama_version"]:
         raise SystemExit("Ollama version differs from the observation")
     verify_model(run)
@@ -59,10 +65,10 @@ def main():
     for dataset in record["datasets"]:
         for ordinal, row in enumerate(scorer.load_jsonl(dataset["file"])):
             result = api("chat", {
-                "model": args.model, "stream": False,
+                "model": run["model"], "stream": False,
                 "messages": scorer.prompt_messages(row), "options": record["request"]["options"],
             })
-            if result.get("done") is not True or result.get("model") != args.model:
+            if result.get("done") is not True or result.get("model") != run["model"]:
                 raise SystemExit(f"Unexpected completion for {dataset['file']} row {ordinal}")
             content = result["message"]["content"]
             decision, valid, passed, out_of_set = None, False, False, 0
@@ -92,7 +98,7 @@ def main():
             results.append([dataset["file"], ordinal, decision, passed, result.get("eval_count"), digest])
     verify_model(run)
     print(json.dumps({
-        "model": args.model, "case_columns": record["case_columns"], "cases": results, "counts": counts,
+        "model": run["model"], "case_columns": record["case_columns"], "cases": results, "counts": counts,
         "matches_observation": results == run["cases"] and counts == run["counts"],
     }, indent=2))
 

@@ -12,6 +12,7 @@
       "eval.jsonl": "61ede1488e3c6e3cded81679affe258e8d03c47019424182330a94b8c505794e",
       "adversarial.jsonl": "812a23b3ed15c1df8c5e18b2365b6e7c474968f42f329a5f30b7c57c445659fd",
       "eval_khipu.py": "4524e406703dd0d02193d9437af13ae5fe0228ae15a4f43289e66aeb4f722846",
+      "sign_receipt.py": "5d4e0d75bec2e722a9b8fb6c13f5f1355e5b6c4d75e338f0ad101c362932a879",
       "manifest.json": "eac81722cfd461c7eefec013057b25ba4838bf6ccc7d61127c3298af07264107"
     }
   },
