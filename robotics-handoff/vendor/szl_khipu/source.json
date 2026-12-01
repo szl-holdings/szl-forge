@@ -1,0 +1,29 @@
+{
+  "repository": "https://github.com/szl-holdings/szl-khipu",
+  "commit": "c7fe1dd2eb8679289ed5f00238d29e5182eef0cf",
+  "file": "szl_khipu/formulas.py",
+  "source": "https://github.com/szl-holdings/szl-khipu/blob/c7fe1dd2eb8679289ed5f00238d29e5182eef0cf/szl_khipu/formulas.py#L160-L163",
+  "upstream_blob": "769e2eb9870002ab704f014e84548f5e4c627bbe",
+  "upstream_file_sha256": "54998cad455abbab440a05f94283aa27dc14046f888f0627a9d667c5fadbb519",
+  "function": "seq_strictly_increasing",
+  "first_line": 160,
+  "last_line": 163,
+  "fragment_sha256": "032180be725580a9272ecc278df81ce8d0efc394a34a02f48137451db8212dec",
+  "local_file": "order.py",
+  "local_file_sha256": "81a4e7e54090114aafd42fdd630a896a2911257073219104154c2c61699ca350",
+  "modification": "The four upstream function lines were extracted without changes. The local module contains a source note, SPDX header and stdlib type import. The optional numerical functions in the full upstream module are outside this qualification.",
+  "scope": "Executable strict-order comparison only. The locked Lean F22 statement quantifies over List.range indices, which are distinct from event clock readings.",
+  "lean_claim_ledger": "https://github.com/szl-holdings/lutar-lean/blob/eb5f5c764af6473bf428548d1d9b94baaa37c203/claims/locked-formulas.v1.json",
+  "attribution": [
+    {
+      "file": "LICENSE",
+      "upstream_blob": "56bf1b2f65d50375bee357da127ca065974318c9",
+      "sha256": "6ea0d49e1a7c8b56619599deb75f8248fe8beba73db56a862e1af392a3029dce"
+    },
+    {
+      "file": "NOTICE",
+      "upstream_blob": "f6a9d89b2d1a0087df3e2f76edd96246622f2554",
+      "sha256": "7d2fc7833da035231327dddbd2fdfe564c4e9513d3268b857ce2e1c355e5acf7"
+    }
+  ]
+}

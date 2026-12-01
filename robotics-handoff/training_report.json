@@ -1,0 +1,306 @@
+{
+  "candidates": [
+    {
+      "iterations": 7,
+      "l2": 0.01,
+      "validation_log_loss": 0.3266398310607018
+    },
+    {
+      "iterations": 9,
+      "l2": 0.001,
+      "validation_log_loss": 0.10206845533309623
+    },
+    {
+      "iterations": 11,
+      "l2": 0.0001,
+      "validation_log_loss": 0.019397314670822462
+    }
+  ],
+  "features": [
+    "visible_remote_request_present",
+    "visible_remote_issue_count_capped_5",
+    "first_timestamp_additional_issues_capped_2",
+    "left_context_blind_intervals_capped_3",
+    "left_context_blind_time_fraction",
+    "time_to_first_visible_fraction",
+    "total_blind_time_fraction",
+    "post_handoff_receiver_ack_count_capped_5"
+  ],
+  "fit": {
+    "converged": true,
+    "gradient_max_abs": 6.288372600415926e-18,
+    "iterations": 11,
+    "l2": 0.0001,
+    "last_newton_step_max_abs": 2.2433568141133507e-15,
+    "max_iter": 100,
+    "objective": 0.051112013900703655,
+    "rows": 4608,
+    "solvers": [
+      "cholesky"
+    ],
+    "step_halvings": 0,
+    "stop_reason": "CONVERGED",
+    "tol": 1e-10
+  },
+  "interpretation": "Metrics describe agreement with the embedded replay rule on this generator. Related variants within each scenario are correlated. Feature primitives closely reflect the replay rule; field accuracy and calibration are unknown.",
+  "label_definition": "1 iff replay.summarize(input)['first_remote_issue']['state'] equals 'supported'; all other valid states are 0.",
+  "model_sha256": "ed81623d1f20a264e31bf3196e136e8d914680fbb48a4071ed5644f5aad7ed7e",
+  "optimizer_source": "https://github.com/szl-holdings/szl-forge/blob/6e15ff9a69ae6d1934e6444c8a54b30ae152754e/ops-health/v2/research/lr.py",
+  "protocol": {
+    "cross_split_normalized_journal_overlap": {
+      "train_test": 0,
+      "train_validation": 0,
+      "validation_test": 0
+    },
+    "groups": 960,
+    "partition": "Split base group IDs before generating related capture variants. No deployment or partner data.",
+    "rows": 7680,
+    "seed": 12972611,
+    "selection": "Select L2 by validation log loss, break ties toward stronger regularization. Evaluate frozen fit on test.",
+    "variants_per_group": 8
+  },
+  "published_fixtures_outside_all_splits": {
+    "gap": {
+      "probability": 0.0012894295357637423,
+      "sha256": "39e78278136b63a4202aed481f3f0946ce9a6d50dd0f185d2a83361269f563db",
+      "state": "indeterminate"
+    },
+    "intact": {
+      "probability": 0.9739126865585226,
+      "sha256": "d94d8ee782cfdce40f5aa507ae561b10cdb604bb8a8a922bcb0a2df30e67bc1b",
+      "state": "supported"
+    }
+  },
+  "schema": "szl.handoff-support.training/v1",
+  "scope": "Synthetic first-observed-request evidence only. Replay is authoritative. No independent physical or partner labels.",
+  "sources_sha256": {
+    "cases.py": "70fa90318841785b3719b392df8bb7a74862c24d176973232c6009626ecc0237",
+    "math_bridge.py": "e2072f671567ebe06910dbd39210015e6f1264a20ee27443d75ae756a03bb4ae",
+    "model.py": "7988e49a24eaf261dad95ff03afdae29d0820cec141e5ab82ad8baa6d033633f",
+    "replay.py": "b6798c82c1150e5ec291a9a9f570461e0c1b143415b48fe2d82c647cfa981b6b",
+    "train.py": "669eee8a583c8b34590cd9407f8843ed1edf6d9f24aad39df2e8479eed659f20",
+    "vendor/szl_abstention_frontier/selective_risk.py": "6591ec956fe4802d8841eae844c2b07e6ccff4625ae5f751cd1c04746c5a757e",
+    "vendor/szl_calibration/metrics.py": "ad102cd6ad065c171d4ef8fe449344dbb10355245e907cc732e1795bdbb19e8e"
+  },
+  "splits": {
+    "test": {
+      "group_id_sha256": "9984ae9d1a66cfe899f6ad2f737f0e1a63548e46c569e4dd4cfcbc33e3fb8d83",
+      "groups": 240,
+      "negative": 1265,
+      "oracle_states": {
+        "indeterminate": 1227,
+        "none_recorded": 38,
+        "supported": 655
+      },
+      "ordered_examples_sha256": "de3d7a92f8e5853a833d72b9f93f3ecd5a1038929b4711211c6dbaa5a2ffa990",
+      "positive": 655,
+      "rows": 1920,
+      "unique_journal_sha256_count": 1920
+    },
+    "train": {
+      "group_id_sha256": "ee2a8c3b2a27515ec2638e5cbe6ce02aac5e27718a3ca9edf0bb7fabee6a5f39",
+      "groups": 576,
+      "negative": 2965,
+      "oracle_states": {
+        "indeterminate": 2839,
+        "none_recorded": 126,
+        "supported": 1643
+      },
+      "ordered_examples_sha256": "0dcfbdd516c29d89ad6cbf9a8cdaeb90ba3e503bb9ff04361202fa96b1168e64",
+      "positive": 1643,
+      "rows": 4608,
+      "unique_journal_sha256_count": 4608
+    },
+    "validation": {
+      "group_id_sha256": "7d73ef73dc95c333a9f42f5dca90b8baa2a5781658d323c7f4b727d9f594f012",
+      "groups": 144,
+      "negative": 741,
+      "oracle_states": {
+        "indeterminate": 719,
+        "none_recorded": 22,
+        "supported": 411
+      },
+      "ordered_examples_sha256": "28fe9a5ad15111127cf5a3a3d600232086b23e69e27c32704599cf2887566be3",
+      "positive": 411,
+      "rows": 1152,
+      "unique_journal_sha256_count": 1152
+    }
+  },
+  "target": "first_remote_issue_supported",
+  "test": {
+    "accuracy": 1.0,
+    "auroc": 1.0,
+    "bins": [
+      {
+        "count": 1265,
+        "hi": 0.1,
+        "lo": 0.0,
+        "mean_probability": 0.015596699313969772,
+        "observed_rate": 0.0
+      },
+      {
+        "count": 655,
+        "hi": 1.0,
+        "lo": 0.9,
+        "mean_probability": 0.9738258605444359,
+        "observed_rate": 1.0
+      }
+    ],
+    "brier": 0.0006111407178723476,
+    "confusion": {
+      "fn": 0,
+      "fp": 0,
+      "tn": 1265,
+      "tp": 655
+    },
+    "ece": 0.019205148945607427,
+    "log_loss": 0.019518290603959532,
+    "mce": 0.026174139455564127,
+    "n": 1920,
+    "n_bins": 10,
+    "positive_claim_threshold": 0.5,
+    "positive_label": "first_remote_issue_supported",
+    "selective_positive_claims": {
+      "admission": "HOLD_UNSIGNED_ADVISORY",
+      "answer_errors": 0,
+      "answered": 655,
+      "coverage": 0.3411458333333333,
+      "label_provenance_verified": false,
+      "schema": "szl.abstention.reviewed-risk-coverage/v1",
+      "selective_error_rate": 0.0,
+      "status": "REVIEWABLE",
+      "total": 1920
+    }
+  },
+  "test_baselines": {
+    "training_prevalence": {
+      "accuracy": 0.6588541666666666,
+      "auroc": 0.5,
+      "bins": [
+        {
+          "count": 1920,
+          "hi": 0.4,
+          "lo": 0.3,
+          "mean_probability": 0.3565538194444444,
+          "observed_rate": 0.3411458333333333
+        }
+      ],
+      "brier": 0.2250027597686391,
+      "confusion": {
+        "fn": 655,
+        "fp": 0,
+        "tn": 1265,
+        "tp": 0
+      },
+      "ece": 0.015407986111111105,
+      "log_loss": 0.6423134230654843,
+      "mce": 0.015407986111111105,
+      "n": 1920,
+      "n_bins": 10,
+      "positive_claim_threshold": 0.5,
+      "positive_label": "first_remote_issue_supported",
+      "selective_positive_claims": {
+        "admission": "HOLD_UNSIGNED_ADVISORY",
+        "answer_errors": 0,
+        "answered": 0,
+        "coverage": 0.0,
+        "label_provenance_verified": false,
+        "schema": "szl.abstention.reviewed-risk-coverage/v1",
+        "selective_error_rate": null,
+        "status": "UNAVAILABLE_ZERO_ANSWERED",
+        "total": 1920
+      }
+    },
+    "visible_request_95pct": {
+      "accuracy": 0.56875,
+      "auroc": 0.6727272727272727,
+      "bins": [
+        {
+          "count": 437,
+          "hi": 0.1,
+          "lo": 0.0,
+          "mean_probability": 0.05,
+          "observed_rate": 0.0
+        },
+        {
+          "count": 1483,
+          "hi": 1.0,
+          "lo": 0.9,
+          "mean_probability": 0.95,
+          "observed_rate": 0.4416722859069454
+        }
+      ],
+      "brier": 0.390625,
+      "confusion": {
+        "fn": 0,
+        "fp": 828,
+        "tn": 437,
+        "tp": 655
+      },
+      "ece": 0.40401041666666654,
+      "log_loss": 1.3210826041530752,
+      "mce": 0.5083277140930546,
+      "n": 1920,
+      "n_bins": 10,
+      "positive_claim_threshold": 0.5,
+      "positive_label": "first_remote_issue_supported",
+      "selective_positive_claims": {
+        "admission": "HOLD_UNSIGNED_ADVISORY",
+        "answer_errors": 828,
+        "answered": 1483,
+        "coverage": 0.7723958333333333,
+        "label_provenance_verified": false,
+        "schema": "szl.abstention.reviewed-risk-coverage/v1",
+        "selective_error_rate": 0.5583277140930546,
+        "status": "REVIEWABLE",
+        "total": 1920
+      }
+    }
+  },
+  "training_positive_fraction": 0.3565538194444444,
+  "validation": {
+    "accuracy": 1.0,
+    "auroc": 1.0,
+    "bins": [
+      {
+        "count": 741,
+        "hi": 0.1,
+        "lo": 0.0,
+        "mean_probability": 0.015099594744948363,
+        "observed_rate": 0.0
+      },
+      {
+        "count": 411,
+        "hi": 1.0,
+        "lo": 0.9,
+        "mean_probability": 0.9737112833703472,
+        "observed_rate": 1.0
+      }
+    ],
+    "brier": 0.000596949680039623,
+    "confusion": {
+      "fn": 0,
+      "fp": 0,
+      "tn": 741,
+      "tp": 411
+    },
+    "ece": 0.01909154708402261,
+    "log_loss": 0.019397314670822462,
+    "mce": 0.02628871662965282,
+    "n": 1152,
+    "n_bins": 10,
+    "positive_claim_threshold": 0.5,
+    "positive_label": "first_remote_issue_supported",
+    "selective_positive_claims": {
+      "admission": "HOLD_UNSIGNED_ADVISORY",
+      "answer_errors": 0,
+      "answered": 411,
+      "coverage": 0.3567708333333333,
+      "label_provenance_verified": false,
+      "schema": "szl.abstention.reviewed-risk-coverage/v1",
+      "selective_error_rate": 0.0,
+      "status": "REVIEWABLE",
+      "total": 1152
+    }
+  }
+}

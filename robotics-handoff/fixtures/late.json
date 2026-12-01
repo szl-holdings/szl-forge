@@ -1,0 +1,42 @@
+{
+  "format": "szl.synthetic-handoff.v1",
+  "case": "late",
+  "synthetic": true,
+  "clock": "Single synthetic UTC clock shared by the simulated logs. No clock drift is modeled.",
+  "window": {
+    "start": "2026-11-30T12:00:00.000Z",
+    "end": "2026-11-30T12:00:04.000Z"
+  },
+  "control": {
+    "capture": "event-driven",
+    "gaps": [],
+    "events": [
+      {
+        "at": "2026-11-30T12:00:00.000Z",
+        "kind": "state",
+        "mode": "autonomous"
+      },
+      {
+        "at": "2026-11-30T12:00:00.001Z",
+        "kind": "transition",
+        "from": "autonomous",
+        "to": "remote"
+      }
+    ]
+  },
+  "command_audit": {
+    "capture": "event-driven",
+    "gaps": [],
+    "events": [
+      {
+        "at": "2026-11-30T12:00:03.998Z",
+        "kind": "issued",
+        "id": "req-late",
+        "source": "remote-session-A",
+        "request": "REQUEST_STATUS"
+      }
+    ]
+  },
+  "remote_source": "remote-session-A",
+  "receiver": "receiver-A"
+}

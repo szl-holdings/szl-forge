@@ -1,0 +1,68 @@
+[
+  {
+    "file": "intact.json",
+    "sha256": "d94d8ee782cfdce40f5aa507ae561b10cdb604bb8a8a922bcb0a2df30e67bc1b",
+    "case": "intact",
+    "synthetic": true,
+    "handoff": {
+      "state": "supported",
+      "at": "2026-11-30T12:00:02.000Z",
+      "from": "autonomous",
+      "to": "remote"
+    },
+    "first_remote_issue": {
+      "state": "supported",
+      "reason": "covered_from_handoff_to_first_issue",
+      "command": {
+        "at": "2026-11-30T12:00:02.150Z",
+        "id": "req-107",
+        "request": "REQUEST_STATUS",
+        "source": "remote-session-A",
+        "receipt_ack_at": "2026-11-30T12:00:02.180Z"
+      }
+    },
+    "earliest_visible_remote_issue": {
+      "at": "2026-11-30T12:00:02.150Z",
+      "id": "req-107",
+      "request": "REQUEST_STATUS",
+      "source": "remote-session-A",
+      "receipt_ack_at": "2026-11-30T12:00:02.180Z"
+    },
+    "command_gap_count": 0,
+    "unsupported_claims": [
+      "operator_person_identity",
+      "physical_execution",
+      "incident_causation"
+    ]
+  },
+  {
+    "file": "gap.json",
+    "sha256": "39e78278136b63a4202aed481f3f0946ce9a6d50dd0f185d2a83361269f563db",
+    "case": "gap",
+    "synthetic": true,
+    "handoff": {
+      "state": "supported",
+      "at": "2026-11-30T12:00:02.000Z",
+      "from": "autonomous",
+      "to": "remote"
+    },
+    "first_remote_issue": {
+      "state": "indeterminate",
+      "reason": "missing_command_coverage",
+      "command": null
+    },
+    "earliest_visible_remote_issue": {
+      "at": "2026-11-30T12:00:02.600Z",
+      "id": "req-108",
+      "request": "QUERY_HEALTH",
+      "source": "remote-session-A",
+      "receipt_ack_at": "2026-11-30T12:00:02.630Z"
+    },
+    "command_gap_count": 1,
+    "unsupported_claims": [
+      "operator_person_identity",
+      "physical_execution",
+      "incident_causation"
+    ]
+  }
+]

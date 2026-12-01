@@ -1,0 +1,79 @@
+[
+  {
+    "file": "szl_calibration/metrics.py",
+    "blob": "cc2b7c2245627989d1d555f72a18a65350d00207",
+    "source": "https://github.com/szl-holdings/szl-calibration/blob/beaa2a783cb4b1a91a3c6df7d790347a09a147a9/src/szl_calibration/metrics.py",
+    "commit": "beaa2a783cb4b1a91a3c6df7d790347a09a147a9",
+    "sha256": "ad102cd6ad065c171d4ef8fe449344dbb10355245e907cc732e1795bdbb19e8e"
+  },
+  {
+    "file": "szl_calibration/LICENSE",
+    "blob": "1c5038f507091c38b723a529af04636db98f73f9",
+    "source": "https://github.com/szl-holdings/szl-calibration/blob/beaa2a783cb4b1a91a3c6df7d790347a09a147a9/LICENSE",
+    "commit": "beaa2a783cb4b1a91a3c6df7d790347a09a147a9",
+    "sha256": "e2531fe808efa015f97436aae7f263c822be26efc0bd208b90c9027eb6c722e2"
+  },
+  {
+    "file": "szl_evidence_core/canonical.py",
+    "blob": "668da158d4b115a996a906927c79fbb3de44f3ef",
+    "source": "https://github.com/szl-holdings/szl-evidence-core/blob/ee9104a879e54f495f4c936fef436c05cb426f00/src/szl_evidence_core/canonical.py",
+    "commit": "ee9104a879e54f495f4c936fef436c05cb426f00",
+    "sha256": "5cd7e73156d947145eeff459cf7592105f906c2933ffc9036ecbbd56a0746469"
+  },
+  {
+    "file": "szl_evidence_core/chain.py",
+    "blob": "f71312810e6d79c8e2f9d538dfa8be5404f9cce3",
+    "source": "https://github.com/szl-holdings/szl-evidence-core/blob/ee9104a879e54f495f4c936fef436c05cb426f00/src/szl_evidence_core/chain.py",
+    "commit": "ee9104a879e54f495f4c936fef436c05cb426f00",
+    "sha256": "b1e1e109b7ffddf06622506f46e0145393772e63a52a429aaeaefd55db21b6fc"
+  },
+  {
+    "file": "szl_evidence_core/merkle.py",
+    "blob": "1748e21f03e6eea6d829111f148f5047a1b86aa2",
+    "source": "https://github.com/szl-holdings/szl-evidence-core/blob/ee9104a879e54f495f4c936fef436c05cb426f00/src/szl_evidence_core/merkle.py",
+    "commit": "ee9104a879e54f495f4c936fef436c05cb426f00",
+    "sha256": "116ae973d32b1036e8e413d4558c0dbaadba81535002ba606e05b29c721cdaaa"
+  },
+  {
+    "file": "szl_evidence_core/jcs.py",
+    "blob": "eb7061e0c10d150b5eb479b981a319b9e5b13dea",
+    "source": "https://github.com/szl-holdings/szl-evidence-core/blob/ee9104a879e54f495f4c936fef436c05cb426f00/src/szl_evidence_core/jcs.py",
+    "commit": "ee9104a879e54f495f4c936fef436c05cb426f00",
+    "sha256": "b65c23a542a917516937ca2d98b9ea47a76a17a3b518bf33e3af701448bb2f35"
+  },
+  {
+    "file": "szl_evidence_core/LICENSE",
+    "blob": "05e3277fa2a42c52220adb2259311baa2fb88e6a",
+    "source": "https://github.com/szl-holdings/szl-evidence-core/blob/ee9104a879e54f495f4c936fef436c05cb426f00/LICENSE",
+    "commit": "ee9104a879e54f495f4c936fef436c05cb426f00",
+    "sha256": "977dc429e80e57dccdf3c03231e62c5a2c00d0b437abf557738dccd873f94ccd"
+  },
+  {
+    "file": "szl_abstention_frontier/selective_risk.py",
+    "blob": "b91d6fe9ffe83c0587823956dfc9c3b55c1993a4",
+    "source": "https://github.com/szl-holdings/szl-abstention-frontier/blob/4da0068dce86bdd3583249c2c12e1ca263793b0b/src/selective_risk.py",
+    "commit": "4da0068dce86bdd3583249c2c12e1ca263793b0b",
+    "sha256": "6591ec956fe4802d8841eae844c2b07e6ccff4625ae5f751cd1c04746c5a757e"
+  },
+  {
+    "file": "szl_abstention_frontier/LICENSE",
+    "blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+    "source": "https://github.com/szl-holdings/szl-abstention-frontier/blob/4da0068dce86bdd3583249c2c12e1ca263793b0b/LICENSE",
+    "commit": "4da0068dce86bdd3583249c2c12e1ca263793b0b",
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  },
+  {
+    "file": "szl_calibration/NOTICE",
+    "blob": "e59862e58a7d9bc7047109fbf7a048685ea73911",
+    "source": "https://github.com/szl-holdings/szl-calibration/blob/beaa2a783cb4b1a91a3c6df7d790347a09a147a9/NOTICE",
+    "commit": "beaa2a783cb4b1a91a3c6df7d790347a09a147a9",
+    "sha256": "b3ea47f15de5da6ad8aa70549fb5e9184bbd212fd710d6faa01ca629a9787c27"
+  },
+  {
+    "file": "szl_evidence_core/NOTICE",
+    "blob": "e59862e58a7d9bc7047109fbf7a048685ea73911",
+    "source": "https://github.com/szl-holdings/szl-evidence-core/blob/ee9104a879e54f495f4c936fef436c05cb426f00/NOTICE",
+    "commit": "ee9104a879e54f495f4c936fef436c05cb426f00",
+    "sha256": "b3ea47f15de5da6ad8aa70549fb5e9184bbd212fd710d6faa01ca629a9787c27"
+  }
+]

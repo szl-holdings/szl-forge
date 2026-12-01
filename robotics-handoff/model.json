@@ -1,0 +1,28 @@
+{
+  "features": [
+    "visible_remote_request_present",
+    "visible_remote_issue_count_capped_5",
+    "first_timestamp_additional_issues_capped_2",
+    "left_context_blind_intervals_capped_3",
+    "left_context_blind_time_fraction",
+    "time_to_first_visible_fraction",
+    "total_blind_time_fraction",
+    "post_handoff_receiver_ack_count_capped_5"
+  ],
+  "intercept": -1.7008437018457658,
+  "l2": 0.0001,
+  "optimizer_source": "https://github.com/szl-holdings/szl-forge/blob/6e15ff9a69ae6d1934e6444c8a54b30ae152754e/ops-health/v2/research/lr.py",
+  "schema": "szl.handoff-support.logistic/v1",
+  "target": "first_remote_issue_supported",
+  "training_examples_sha256": "0dcfbdd516c29d89ad6cbf9a8cdaeb90ba3e503bb9ff04361202fa96b1168e64",
+  "weights": [
+    5.551093077263446,
+    0.20629045100750895,
+    -13.592520018737298,
+    -19.69251545879406,
+    -5.097605523156555,
+    -4.308350156807269,
+    1.1257631018102965,
+    -0.3783247265582245
+  ]
+}

@@ -41,6 +41,8 @@ model_candidates = ["assets/szl/szl-design-system.css", "assets/szl/SOURCE.json"
 testpaths = ["tests"]
 
 [tool.ruff.lint.per-file-ignores]
+# Preserve byte-pinned SZL upstream source listed in robotics-handoff/vendor/szl_math_sources.json.
+"robotics-handoff/vendor/szl_evidence_core/merkle.py" = ["F401"]
 # The round-3/round-4 condition scripts are immutable archival copies;
 # their unused compatibility import is part of the recorded bytes.
 "training/distill/conditions/*.py" = ["F401"]
