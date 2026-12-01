@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot handoff review · SZL Holdings</title>
+<link rel="stylesheet" href="review.css"></head>
+<body><header><div class="brand">SZL Holdings / Evidence review</div><h1>Robot handoff review</h1>
+<p class="intro">Inspect a synthetic transition to remote control. The replay traces the first visible request, its acknowledgment, and the interval the command journal covers.</p>
+<nav aria-label="Example records"><span class="label">Load example</span><a href="/?example=intact">Intact journal</a><a href="/?example=gap">Journal with a gap</a><a href="/?example=late">Late request · model disagreement</a><a href="/validation">Validation results</a></nav></header>
+<main><section aria-label="Deterministic replay"><div class="finding"><div><div class="kicker">First remote request · deterministic replay</div><h2>$decision</h2></div><div><p>$why</p><p>$first_label</p></div></div>
+<dl class="facts"><div><dt>Record</dt><dd>$case</dd></div><div><dt>Mode change</dt><dd>$transition<span>UTC</span></dd></div><div><dt>Earliest visible request</dt><dd>$visible<span>$visible_time</span></dd></div><div><dt>Receiver acknowledgment</dt><dd>$ack<span>For the earliest visible request</span></dd></div></dl></section>
+<section><h2>Capture timeline</h2><p class="dim">Time is relative to the recorded mode change at 0 ms. Hatched intervals indicate declared gaps. The event table gives the exact timing.</p>
+<div class="timeline" aria-hidden="true">$tracks</div><div class="tablewrap"><table><thead><tr><th>Offset</th><th>Channel</th><th>Event</th><th>Observation</th></tr></thead><tbody>$events</tbody></table></div></section>
+<section class="twocol"><div><h2>Model estimate</h2><p class="readout">$prob</p><p class="alignment $alignment_class"><strong>$alignment_title</strong></p><p>Estimated probability that the first remote request is identifiable from this synthetic journal. The deterministic replay supplies the evidentiary conclusion.</p></div>
+<div><h2>Review receipt</h2><p><strong>$trust</strong></p><p class="notes">Review digest (SHA3-256)</p><p class="hash mono">$digest</p><details><summary>Inspect receipt and source hashes</summary><p class="notes">Exact input SHA-256</p><p class="hash mono">$input_sha</p><p class="notes">Model artifact SHA-256</p><p class="hash mono">$artifact_sha</p><pre>$receipt_json</pre></details></div></section>
+<section><h2>Review a synthetic log</h2><p class="dim">Paste a record in the sample format. The local reviewer accepts up to 64 KiB and returns the timeline, estimate and receipt. Records are processed in memory.</p>
+<form action="/review" method="post"><label for="record">JSON record</label><textarea id="record" name="record" spellcheck="false" required>$raw</textarea><button type="submit">Review this log</button></form></section>
+</main><footer>Synthetic records use a declared shared clock. The replay provides no evidence of a person’s identity, physical execution or incident causation.</footer></body></html>

@@ -1,0 +1,52 @@
+name: Synthetic handoff evidence
+
+on:
+  push:
+    paths:
+      - "robotics-handoff/**"
+      - ".github/workflows/robotics-handoff.yml"
+  pull_request:
+    paths:
+      - "robotics-handoff/**"
+      - ".github/workflows/robotics-handoff.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    name: Rebuild on ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.11"
+          - os: ubuntu-latest
+            python: "3.12"
+          - os: windows-latest
+            python: "3.12"
+    defaults:
+      run:
+        working-directory: robotics-handoff
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Exercise replay, model, receipt and HTTP contracts
+        run: python -B -m unittest discover -v
+      - name: Refit all coefficients from zero
+        run: python -B train.py --output-dir rebuilt
+      - name: Check the independent integer-time simulation
+        run: python -B qualify_shift.py --model rebuilt/model.json --output rebuilt/shift_report.json
+      - name: Compare fitted parameters, corpus and results
+        run: python -B verify_rebuild.py --output-dir rebuilt

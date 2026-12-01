@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Model validation · Robot handoff review</title><link rel="stylesheet" href="review.css"></head>
+<body><header><div class="brand">SZL Holdings / Evidence review</div><h1>Model validation</h1>
+<p class="intro">How often does the model agree with a replay of a synthetic journal? Compare the held-out test split with a second synthetic generator, then inspect a hand-authored case where the model misses a supported request.</p>
+<nav aria-label="Review navigation"><a href="/">Review dashboard</a><a href="/?example=late">Open model disagreement</a></nav></header>
+<main><section><h2>Measured agreement</h2><p class="dim">A positive case has sufficient journal coverage to establish the first remote request. Agreement uses a model threshold of 0.50. Smaller Brier scores, log loss and calibration errors indicate closer probability estimates.</p>
+<div class="tablewrap"><table class="metric-table"><thead><tr><th>Evaluation</th><th>Records</th><th>Agreement</th><th>Brier</th><th>Log loss</th><th>Mean calibration error (ECE)</th><th>Maximum bin error</th></tr></thead><tbody>$metric_rows</tbody></table></div>
+<p class="notes">The test split holds out entire scenario groups. The second generator checks different software-generated journals. Real-world performance remains unmeasured.</p></section>
+<section><h2>Calibration by probability</h2><p class="dim">Within each populated probability bin, compare the mean model estimate with the share of records whose replay supports the claim. Both bars run from 0% to 100%. The number of records shows how much evidence each bin contains.</p><div class="calibrations">$charts</div></section>
+<section><h2>Held-out baselines</h2><p class="dim">The training report measures these comparison rules on the same held-out test split.</p><div class="tablewrap"><table class="metric-table"><thead><tr><th>Method</th><th>Records</th><th>Agreement</th><th>Brier</th><th>Log loss</th></tr></thead><tbody>$baseline_rows</tbody></table></div></section>
+<section><h2>Evaluation reports</h2><p>Each JSON report contains the evaluation protocol, model identity and underlying measurements.</p><nav aria-label="Download reports"><a href="/reports/training_report.json">Training and held-out report (JSON)</a><a href="/reports/shift_report.json">Second-generator report (JSON)</a></nav>
+<p class="notes">Evaluated model SHA-256</p><p class="hash mono">$model_hash</p></section></main></body></html>

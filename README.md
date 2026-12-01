@@ -16,6 +16,10 @@ Demo: https://huggingface.co/SZLHOLDINGS · Verify in 60s: `git clone https://gi
 [Product](https://a-11-oy.com) · [Proof](https://a11oy.net) · [GitHub organization](https://github.com/szl-holdings)
 <!-- /szl:header -->
 
+## Synthetic robot handoff review
+
+[Run the local Python dashboard and rebuild the trained model](robotics-handoff/README.md). Inspect a capture gap, compare replay evidence with a model probability, and verify the result against its input and model hashes.
+
 ## Scope and data boundary
 
 `clinical-gateway/` is outside this statement. It is a separately bounded
