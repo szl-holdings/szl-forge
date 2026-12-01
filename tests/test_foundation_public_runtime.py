@@ -331,9 +331,11 @@ class StorageAndAdmission(unittest.TestCase):
         self.assertFalse(bucket.take()[0])
 
     def test_archive_tamper_refused_before_execution(self):
-        with unittest.mock.patch.object(Path, "read_bytes", return_value=b"not a released archive"):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "tampered.zip"
+            archive.write_bytes(b"x" * adapter.ARCHIVE_BYTES)
             with self.assertRaisesRegex(ValueError, "archive digest"):
-                adapter.release_files(SPACE / "release.zip")
+                adapter.release_files(archive)
 
     def test_zip_and_full_manifest_are_pinned_and_unchanged(self):
         require_materialized_archive(self)
