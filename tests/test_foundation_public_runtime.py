@@ -560,6 +560,33 @@ async def actual_integration():
         await app.shutdown()
 
 
+
+class FrozenArchiveReadContracts(unittest.TestCase):
+    def test_parser_receives_exact_hashed_snapshot(self):
+        payload = b"snapshot"
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "release.zip"
+            archive.write_bytes(payload)
+            with patch.object(adapter, "ARCHIVE_BYTES", len(payload), create=True), patch.object(
+                adapter, "ARCHIVE_SHA256", hashlib.sha256(payload).hexdigest()
+            ), patch.object(adapter.zipfile, "ZipFile", side_effect=RuntimeError("parser sentinel")) as parser:
+                with self.assertRaisesRegex(RuntimeError, "parser sentinel"):
+                    adapter.release_files(archive)
+                stream = parser.call_args.args[0]
+                self.assertIsInstance(stream, io.BytesIO)
+                self.assertEqual(stream.getvalue(), payload)
+
+    def test_oversize_rejected_before_hashing_or_parsing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "release.zip"
+            archive.write_bytes(b"too long")
+            with patch.object(adapter, "ARCHIVE_BYTES", 3, create=True), patch.object(
+                adapter.hashlib, "sha256", side_effect=AssertionError("hash must not run")
+            ), patch.object(adapter.zipfile, "ZipFile") as parser:
+                with self.assertRaisesRegex(ValueError, "Frozen archive digest mismatch"):
+                    adapter.release_files(archive)
+                parser.assert_not_called()
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--actual-integration"]:
         asyncio.run(actual_integration())

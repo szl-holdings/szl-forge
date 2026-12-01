@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
 import importlib.util
+import io
 import json
 import math
 import os
@@ -27,6 +28,7 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 ARCHIVE_SHA256 = "869e318dd5f328205dd181ee836ef267bd2ae278f6430a9e8ddc661fbc689d03"
+ARCHIVE_BYTES = 2_893_790
 MANIFEST_SHA256 = "03a13779b09f2e8ad3dd53d928ac460a395d329742f9f43f7e5892fba672c877"
 PUBLIC_HOST = "szlholdings-szl-foundation-confirmation.hf.space"
 PUBLIC_ORIGIN = "https://" + PUBLIC_HOST
@@ -93,10 +95,11 @@ def validate_request(value):
 
 def release_files(archive: Path) -> dict[str, bytes]:
     """Admit all regular bytes before importing any archived Python source."""
-    raw = archive.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != ARCHIVE_SHA256:
+    with archive.open("rb") as source:
+        raw = source.read(ARCHIVE_BYTES + 1)
+    if len(raw) != ARCHIVE_BYTES or hashlib.sha256(raw).hexdigest() != ARCHIVE_SHA256:
         raise ValueError("Frozen archive digest mismatch")
-    with zipfile.ZipFile(archive) as bundle:
+    with zipfile.ZipFile(io.BytesIO(raw)) as bundle:
         infos = bundle.infolist()
         names = [info.filename for info in infos]
         if len(names) != 71 or len(names) != len(set(names)) or len({name.casefold() for name in names}) != len(names):
