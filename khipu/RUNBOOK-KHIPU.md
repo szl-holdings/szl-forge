@@ -210,6 +210,38 @@ receipt verification stays server-side.
 
 ---
 
+## Checkpoint byte observation
+
+At Hub revision `8e93459585d75908b78e6eff181d6d396542d835`, the merged checkpoint and the adapter under `adapter/` reproduced the July training receipt’s two digests. The smaller root adapter produced a different digest. Including it in the current root directory also changes the checkpoint directory digest. The observation covers the downloaded files. Identifying the weights served by an endpoint requires a separate model-load receipt. The signed evaluation still records 2 correct abstentions in 6 cases.
+
+[Measured sizes, digests, signature checks, and negative controls](evidence/checkpoint-bytes-8e934595.json)
+
+To reproduce the file checks, download `model.safetensors`, `adapter/adapter_model.safetensors`, and `adapter_model.safetensors` from the pinned revision into an empty directory. From that directory, run the following with Python 3. It reads each file once and prints its size, raw digest, and basename-plus-bytes digest. The last line gives the combined digest for the two current root files in sorted filename order.
+
+```python
+from hashlib import sha256
+from pathlib import Path
+
+root_digest = sha256()
+for path in sorted(map(Path, (
+    "model.safetensors", "adapter/adapter_model.safetensors", "adapter_model.safetensors",
+))):
+    raw = sha256()
+    named = sha256(path.name.encode("utf-8"))
+    if path.parent == Path("."):
+        root_digest.update(path.name.encode("utf-8"))
+    with path.open("rb") as stream:
+        while chunk := stream.read(1024 * 1024):
+            raw.update(chunk)
+            named.update(chunk)
+            if path.parent == Path("."):
+                root_digest.update(chunk)
+    print(path, path.stat().st_size, raw.hexdigest(), named.hexdigest())
+print("combined root", root_digest.hexdigest())
+```
+
+---
+
 ## Honesty invariants (binding)
 
 - The signature is over a **canonical JSON** string that is byte-for-byte
