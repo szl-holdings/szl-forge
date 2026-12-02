@@ -13,6 +13,11 @@ from pathlib import Path
 SCHEMA = "szl.a11oy-mini.hub-reconciliation/v1"
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
+# Frozen source readback: accepting merely well-formed strings would allow
+# a changed Hub revision or LFS identity to masquerade as this observation.
+PINNED_HUB_REVISION = "42a9f0c4c7e7d3aa78d768628d15330064a0587e"
+PINNED_ADAPTER_SIZE = 4331744
+PINNED_LFS_SHA256 = "e654424ceb114f7e4e602de644537ffcf415ca7e47183d5bd18ade53a546c315"
 
 
 def validate(snapshot: dict) -> list[str]:
@@ -30,6 +35,8 @@ def validate(snapshot: dict) -> list[str]:
         errs.append("HUB_IDENTITY_MISMATCH")
     if not HEX40.fullmatch(str(hub.get("revision", ""))):
         errs.append("HUB_REVISION_UNAVAILABLE")
+    if hub.get("revision") != PINNED_HUB_REVISION:
+        errs.append("HUB_REVISION_PIN_MISMATCH")
     if not hub.get("root_card_says_no_weights") or not hub.get("root_card_says_no_evaluation"):
         errs.append("ROOT_CARD_OBSERVATION_CHANGED_RECHECK_REQUIRED")
     if hub.get("standard_benchmarks") != "NOT_RUN":
@@ -40,8 +47,12 @@ def validate(snapshot: dict) -> list[str]:
         errs.append("ADAPTER_PATH_UNAVAILABLE")
     if not isinstance(artifact.get("size_bytes"), int) or artifact["size_bytes"] <= 0:
         errs.append("ADAPTER_SIZE_UNAVAILABLE")
+    if artifact.get("size_bytes") != PINNED_ADAPTER_SIZE:
+        errs.append("ADAPTER_SIZE_PIN_MISMATCH")
     if not HEX64.fullmatch(str(artifact.get("hub_lfs_sha256", ""))):
         errs.append("ADAPTER_DIGEST_UNAVAILABLE")
+    if artifact.get("hub_lfs_sha256") != PINNED_LFS_SHA256:
+        errs.append("ADAPTER_DIGEST_PIN_MISMATCH")
     if artifact.get("identity_evidence") != "PINNED_HUB_LFS_SHA256_MATCHES_LOCAL_REHASH":
         errs.append("ADAPTER_HASH_CUSTODY_OVERCLAIM")
     if evaluation.get("path") != "eval/gg-v1/summary.json" or evaluation.get("kind") != "OWNER_REPORTED_HELDOUT_LOSS":

@@ -28,6 +28,30 @@ class CurrentHubReconciliation(unittest.TestCase):
         self.assertEqual(report["external_effect"], "NONE")
         self.assertIn("ROOT_CARD_UNDERREPORTS_NESTED_ADAPTER", report["findings"])
 
+    def test_rejects_tampered_well_formed_pinned_identity(self):
+        cases = (
+            ("hub", "revision", "0" * 40, "HUB_REVISION_PIN_MISMATCH"),
+            ("current_artifact", "hub_lfs_sha256", "0" * 64, "ADAPTER_DIGEST_PIN_MISMATCH"),
+            ("current_artifact", "size_bytes", 4331745, "ADAPTER_SIZE_PIN_MISMATCH"),
+        )
+        for section, field, wrong, code in cases:
+            with self.subTest(field=field):
+                d = copy.deepcopy(self.source)
+                d[section][field] = wrong
+                self.assertIn(code, module.validate(d))
+                report = module.summarize(d)
+                self.assertEqual(report["state"], "UNAVAILABLE")
+                self.assertFalse(report["production_approved"])
+                self.assertEqual(report["external_effect"], "NONE")
+
+    def test_exact_pins_keep_hold_without_production_approval(self):
+        self.assertEqual(module.validate(self.source), [])
+        report = module.summarize(self.source)
+        self.assertEqual(report["state"], "HOLD")
+        self.assertEqual(report["hub_revision"], module.PINNED_HUB_REVISION)
+        self.assertFalse(report["production_approved"])
+        self.assertEqual(report["external_effect"], "NONE")
+
     def test_missing_adapter_identity_fails_closed(self):
         d = copy.deepcopy(self.source)
         d["current_artifact"]["path"] = ""
