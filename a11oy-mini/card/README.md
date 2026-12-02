@@ -107,3 +107,31 @@ Legacy parent: [SZLHOLDINGS/chaski](https://huggingface.co/SZLHOLDINGS/chaski). 
 Use [gguf_gate_receipt.json](https://huggingface.co/SZLHOLDINGS/A11OY-MINI/blob/c936dc749743c94586706345a0142c79094a581c/gguf_gate_receipt.json), [hub_put_receipt.json](https://huggingface.co/SZLHOLDINGS/A11OY-MINI/blob/c936dc749743c94586706345a0142c79094a581c/hub_put_receipt.json), the legacy [conversion_receipt.json](https://huggingface.co/SZLHOLDINGS/A11OY-MINI/blob/c936dc749743c94586706345a0142c79094a581c/conversion_receipt.json), and the canonical [R2 conversion receipt](https://github.com/szl-holdings/szl-forge/blob/a6b58f623185820eddfb0b279d21b7d81b87137c/chaski_r2/a11oy_mini_r2_gguf/gguf_receipt.json) as the evidence sources. The [historical source documentation](https://github.com/szl-holdings/szl-forge/blob/a6b58f623185820eddfb0b279d21b7d81b87137c/a11oy_mini/README.md) describes the original runtime family; later R2 evidence is scoped separately above.
 
 Canonical card authoring path: `a11oy-mini/card/README.md` in `szl-holdings/szl-forge`. This source correction preserves the stronger dated published evidence; it changes no receipt, model file, release gate or deployed service.
+
+
+---
+
+## Current Hub revision reconciliation (2026-12-02; source-only)
+
+**Separate evidence lane; this does not supersede the historical Chaski/R2 GGUF record above.** The current public Hub model repository at
+[`42a9f0c4c7e7d3aa78d768628d15330064a0587e`](https://huggingface.co/SZLHOLDINGS/A11OY-MINI/tree/42a9f0c4c7e7d3aa78d768628d15330064a0587e)
+contains a **nested PEFT adapter**, `final/adapter_model.safetensors` (4,331,744 bytes; Hub LFS-reported SHA-256
+`e654424ceb114f7e4e602de644537ffcf415ca7e47183d5bd18ade53a546c315`),
+and `final/adapter_config.json`. This is **not** evidence of a standalone merged model or a compatible, pinned serving loader. The exact adapter bytes were downloaded from the pinned Hub revision and SHA-256 rehashed locally; the digest matches Hub LFS metadata. This verifies a byte identity for that file, **not** its training provenance, reproducibility, licensing, loadability or independent quality.
+
+The same current Hub revision exposes `eval/gg-v1/summary.json`, reporting a **seven-example** held-out loss of approximately **4.18** after 300 steps, and `progress/gpu.json`, reporting an RTX 4090 and CUDA 12.8 environment. This small owner-reported loss observation is not a standard capability benchmark; GPU environment metadata is not a verified accelerated serving route or performance benchmark.
+
+**Known disagreement:** the root Hub `README.md` still says "Weights | none", "No evaluation receipt was found" and "Nothing to load", despite these *nested* adapter and evaluation records. Its standard benchmarks remain **NOT RUN**. Treat this discrepancy as `HOLD`, not as either "no artifact" or a qualified release.
+
+The canonical routing audit (`docs/model-card-proof-20261113/publication-route-review.json`) currently marks `SZLHOLDINGS/A11OY-MINI` as `HISTORICAL_SOURCE_REQUIRES_RECONCILIATION` with owner `UNQUALIFIED`. The newer adapter is **not** the older Chaski-R2 GGUF recorded above. This GitHub source note is a **non-superseding discrepancy record**, not a replacement for either the live root README or the historical GGUF card. No current card publisher is admitted; a source review cannot authorize a new Hugging Face writer, overwrite the live card, or lift release holds.
+
+The NVIDIA Inception owner-portal screenshot labels A11OY-MINI `Shipping` and `GPU Accelerated`; those labels remain **DECLARED_UNVERIFIED** pending an exact loadable release identity, pinned base/model rights, an observed serving path and separately qualified evaluations. NVIDIA program membership is not an independent certification.
+
+Source-owned machine-readable finding: [`publishing/a11oy-mini-hub-reconciliation.v1.json`](../../publishing/a11oy-mini-hub-reconciliation.v1.json). Run the pure offline gate:
+
+```bash
+python tools/validate_a11oy_mini_hub_reconciliation.py
+python -m unittest discover -s tests -p 'test_a11oy_mini_hub_reconciliation.py'
+```
+
+Both intentionally report `HOLD` when the stated discrepancy is grounded; that does not mean release approval. Closure requires a reviewed publisher/source-owner decision, a separately authorized Hub card update, a revision-pinned readback and a fresh independent readiness review. No weights, historic receipts, release freezes, or production permissions change here.
