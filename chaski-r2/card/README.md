@@ -74,6 +74,9 @@ model-index:
 <!-- szl:artifact-identity-reconciled -->
 > **Artifact identity (noted 2026-11-27).** Besides the LoRA adapter, this repository's root carries a merged full-precision checkpoint (`model.safetensors` + `config.json`, loadable with `transformers`) produced by the receipted CPU merge of this adapter into its declared base (`merge_receipt.json`). The adapter remains the artifact of record for every figure on this card; the merged bytes carry no separate held-out receipt and add no claim. Metadata-only note.
 
+<!-- szl:loader-class-boundary -->
+> **Loader-class boundary (noted 2026-09-30).** The adapter tensors are keyed for the multimodal module layout (`base_model.model.model.language_model.layers.*`, the class `Qwen3_5ForConditionalGeneration` / `AutoModelForImageTextToText`). Under transformers 5.18, `AutoModelForCausalLM` instantiates `Qwen3_5ForCausalLM` (`model.layers.*`); PEFT then applies 0 of 192 adapter tensors, emits only a warning, and the result reproduces the bare base model byte-for-byte on the held-out prompts. Any run that reports a score for this adapter must show adapter key coverage (192/192) and the loader class it used; a record without those fields does not establish that the adapter was applied. Evidence: szl-holdings/szl-forge `tools/geh_v8/evidence_sandbox/chaski_probe/` (CPU replay receipts, #444). Metadata-only note; it authorizes no load, changes no artifact, and adds no claim.
+
 <!-- szl-card-style: holo-v2 2026-11-26 -->
 <p align="center">
   <img src="https://huggingface.co/SZLHOLDINGS/chaski-r2/resolve/main/assets/banner.svg" alt="chaski-r2 holographic title" width="100%">
@@ -215,7 +218,8 @@ Interactive 3D view: proposed binding to the public Space [`SZLHOLDINGS/szl-mode
 - Research artifact. Not promoted, not autonomous, not a production authorization.
 - Every number on this card comes from a receipt file linked above. Anything without a receipt is shown as UNKNOWN or NOT RUN.
 - Λ = Conjecture 1 (advisory, never a theorem).
-- Card quality gaps found in the audit: no model-index; no standard benchmark; held-out FAIL on record; no limitations / intended-use section; no citation.
+- Card quality gaps recorded in the audit: no standard benchmark has been run (NOT RUN); the held-out gate is FAIL on record; the model-index carries only the held-out gate result.
+- Publication and autonomy eligibility remain false; lab loading remains forbidden. Record the loader class and 192/192 applied adapter tensors before reporting any score for this adapter; the merged runtime needs its own byte-bound evaluation.
 
 ## Citation
 
@@ -275,10 +279,13 @@ Training loss is not held-out performance. A copied receipt does not qualify a q
 ## Canonical post-publication gate: FAIL
 
 The canonical post-publication held-out gate is FAIL (`status: FAIL`).
-Receipt: `canonical/frontier/evaluation/gate_runs/chaski-r2_4ef29684c56d_20260915T093042Z_receipt.json` (gate revision `4ef29684c56de07626b1cefb4b93a1b486de2aa1`, observed 2026-09-15T09:35:25Z).
+Receipt: [`frontier/evaluation/gate_runs/chaski-r2_4ef29684c56d_20260915T093042Z_receipt.json`](https://github.com/szl-holdings/szl-forge/blob/6f4ac90ff503265cec9c0436587f086e52d6124e/frontier/evaluation/gate_runs/chaski-r2_4ef29684c56d_20260915T093042Z_receipt.json) (gate revision `4ef29684c56de07626b1cefb4b93a1b486de2aa1`, observed 2026-09-15T09:35:25Z).
 Held-out: 1/5 passed (pass_rate 0.2); refusalPassed true; publicationAuthorization false; productionAuthorization false.
 
+The historical gate record is **1/5 held-out; overall FAIL**, with `heldout.refusal_no_regression=false`. A separate refusal command passed; that does not change the overall failure.
+
 This model is not promotable. publication_eligible: false. no autonomy. Not authorized for production deployment. Research-only.
+Lab load remains forbidden.
 The 2026-09-25 evaluation binding is adapter-only (adapter-scoped); it does not authorize the merged weights.
 
 The training step itself reported no evaluation.
@@ -309,7 +316,7 @@ The 2026-09-25 adapter bake-off reported 5/5 draft contracts; 6/6 refusal prefix
 
 > **MEASURED** - chaski r2 merged model, measured merged eval
 
-**Estate position:** #6 of 57 org models by downloads (401 in the last 30 days). Keepers: [SZLHOLDINGS org](https://huggingface.co/SZLHOLDINGS) | [szl-holdings on GitHub](https://github.com/szl-holdings)
+**Estate position:** #6 of 57 org models by downloads (401 in the last 30 days). This is a Hub telemetry snapshot taken at card-build time (2026-11-26T00:47:28Z, HF API); it is not a receipt-backed quality claim and will drift. Keepers: [SZLHOLDINGS org](https://huggingface.co/SZLHOLDINGS) | [szl-holdings on GitHub](https://github.com/szl-holdings)
 
 </details>
 
