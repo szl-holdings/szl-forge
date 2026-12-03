@@ -61,6 +61,9 @@ szl_card:
 <!-- szl:artifact-identity-reconciled -->
 > **Artifact identity (noted 2026-11-27).** Besides the LoRA adapter, this repository's root carries a merged full-precision checkpoint (`model.safetensors` + `config.json`, loadable with `transformers`) produced by the receipted CPU merge of this adapter into its declared base (`merge_receipt.json`). The adapter remains the artifact of record for every figure on this card; the merged bytes carry no separate held-out receipt and add no claim. Metadata-only note.
 
+<!-- szl:loader-class-boundary -->
+> **Loader-class boundary (noted 2026-09-30).** The adapter tensors are keyed for the multimodal module layout (`base_model.model.model.language_model.layers.*`, the class `Qwen3_5ForConditionalGeneration` / `AutoModelForImageTextToText`). Under transformers 5.18, `AutoModelForCausalLM` instantiates `Qwen3_5ForCausalLM` (`model.layers.*`); PEFT then applies 0 of the 192 adapter tensors and emits only a warning, so the result is the bare base model (observed and receipted on the sibling `SZLHOLDINGS/chaski-r2` adapter, which shares this exact key layout: byte-identical base outputs on the held-out prompts). Any run that reports a score for this adapter must show adapter key coverage (192/192) and the loader class it used; a record without those fields does not establish that the adapter was applied. Evidence: szl-holdings/szl-forge `tools/geh_v8/evidence_sandbox/chaski_probe/` (CPU replay receipts, #444). Metadata-only note; it authorizes no load, changes no artifact, and adds no claim.
+
 <!-- szl-card-style: holo-v2 2026-11-26 -->
 <p align="center">
   <img src="https://huggingface.co/SZLHOLDINGS/chaski-5050/resolve/main/assets/banner.svg" alt="chaski-5050 holographic title" width="100%">
@@ -194,7 +197,8 @@ Interactive 3D view: proposed binding to the public Space [`SZLHOLDINGS/szl-mode
 - Research artifact. Not promoted, not autonomous, not a production authorization.
 - Every number on this card comes from a receipt file linked above. Anything without a receipt is shown as UNKNOWN or NOT RUN.
 - Λ = Conjecture 1 (advisory, never a theorem).
-- Card quality gaps found in the audit: no model-index; no standard benchmark; held-out FAIL on record; no limitations / intended-use section; no citation.
+- Card quality gaps recorded in the audit: no model-index (nothing receipted to report); no standard benchmark has been run (NOT RUN); the held-out gate is FAIL on record.
+- Lab loading remains forbidden. Adapter results require explicit loader-class and tensor-coverage (192/192) evidence; do not substitute Chaski or R2 evidence.
 
 ## Citation
 
@@ -290,7 +294,7 @@ Canonical card authoring source: [chaski-5050/card/README.md](https://github.com
 
 > **MEASURED** - chaski 50/50 merge base, training + merge receipts
 
-**Estate position:** #3 of 57 org models by downloads (721 in the last 30 days). Keepers: [SZLHOLDINGS org](https://huggingface.co/SZLHOLDINGS) | [szl-holdings on GitHub](https://github.com/szl-holdings)
+**Estate position:** #3 of 57 org models by downloads (721 in the last 30 days). This is a Hub telemetry snapshot taken at card-build time (2026-11-26T00:47:16Z, HF API); it is not a receipt-backed quality claim and will drift. Keepers: [SZLHOLDINGS org](https://huggingface.co/SZLHOLDINGS) | [szl-holdings on GitHub](https://github.com/szl-holdings)
 
 </details>
 

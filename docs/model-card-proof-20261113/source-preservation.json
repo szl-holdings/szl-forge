@@ -25,14 +25,14 @@
     {
       "id": "SZLHOLDINGS/chaski-5050",
       "path": "chaski-5050/card/README.md",
-      "unmanaged_sha256": "a5c9ea05cbf18afa2a57e73bec53c906b9dbaae8fc88f7256b45e665da63f1f9",
+      "unmanaged_sha256": "d0248f916ad36d990d90e14c74a062333ca3ed2b70bbba663127ab8d7c54b62a",
       "yaml_prefix_sha256": "9c0fb48e04774b70772a494c3d4539b4fb073b0446e2e8080f4d664e2b5c07c1",
       "candidate_sha256": "6bd9cbabd2a76328a78baa0c0144e909c7e974d4b159e2a1babf31ab64d7230c"
     },
     {
       "id": "SZLHOLDINGS/chaski-r2",
       "path": "chaski-r2/card/README.md",
-      "unmanaged_sha256": "00daf46e3963bbb15b934eae42da55cefb6f4d4d44daabc2e75c03190b40ec69",
+      "unmanaged_sha256": "e01cbd7c3c894222ed335233c4ba2de3b75b859142671a32f0dc2351ab5ceef4",
       "yaml_prefix_sha256": "fe64c2fa0f374506560a41858a7a952871de705ddd4199a8bdecb465dd3978f7",
       "candidate_sha256": "323dd28aafe08b410b4789b121643aee172363acc5de401cf94ddab8d969951d"
     },
