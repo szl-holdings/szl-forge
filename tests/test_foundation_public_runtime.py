@@ -331,9 +331,11 @@ class StorageAndAdmission(unittest.TestCase):
         self.assertFalse(bucket.take()[0])
 
     def test_archive_tamper_refused_before_execution(self):
-        with unittest.mock.patch.object(Path, "read_bytes", return_value=b"not a released archive"):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "tampered.zip"
+            archive.write_bytes(b"x" * adapter.ARCHIVE_BYTES)
             with self.assertRaisesRegex(ValueError, "archive digest"):
-                adapter.release_files(SPACE / "release.zip")
+                adapter.release_files(archive)
 
     def test_zip_and_full_manifest_are_pinned_and_unchanged(self):
         require_materialized_archive(self)
@@ -559,6 +561,33 @@ async def actual_integration():
     finally:
         await app.shutdown()
 
+
+
+class FrozenArchiveReadContracts(unittest.TestCase):
+    def test_parser_receives_exact_hashed_snapshot(self):
+        payload = b"snapshot"
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "release.zip"
+            archive.write_bytes(payload)
+            with patch.object(adapter, "ARCHIVE_BYTES", len(payload), create=True), patch.object(
+                adapter, "ARCHIVE_SHA256", hashlib.sha256(payload).hexdigest()
+            ), patch.object(adapter.zipfile, "ZipFile", side_effect=RuntimeError("parser sentinel")) as parser:
+                with self.assertRaisesRegex(RuntimeError, "parser sentinel"):
+                    adapter.release_files(archive)
+                stream = parser.call_args.args[0]
+                self.assertIsInstance(stream, io.BytesIO)
+                self.assertEqual(stream.getvalue(), payload)
+
+    def test_oversize_rejected_before_hashing_or_parsing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "release.zip"
+            archive.write_bytes(b"too long")
+            with patch.object(adapter, "ARCHIVE_BYTES", 3, create=True), patch.object(
+                adapter.hashlib, "sha256", side_effect=AssertionError("hash must not run")
+            ), patch.object(adapter.zipfile, "ZipFile") as parser:
+                with self.assertRaisesRegex(ValueError, "Frozen archive digest mismatch"):
+                    adapter.release_files(archive)
+                parser.assert_not_called()
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--actual-integration"]:
