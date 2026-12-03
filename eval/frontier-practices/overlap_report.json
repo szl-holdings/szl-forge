@@ -1,0 +1,96 @@
+{
+  "kind": "szl.abstention-traps.overlap-13gram.v1",
+  "n_gram": 13,
+  "tokenization": "lowercase alphanumeric word tokens (T\u00fclu-style word 13-grams)",
+  "pin_sha_match": {
+    "e2": true,
+    "khipu": true
+  },
+  "reference_sets": {
+    "e2-heldout-v2": {
+      "path": "/workspace/shared/mandate/e2-heldout-v2/evidence/kit/provenance_heldout_probes_v2.json",
+      "sha256": "6102ab0534b640edea79955b0eef38971e519b6fe346b0474882d0e8428bfbad",
+      "expected_sha256": "6102ab0534b640edea79955b0eef38971e519b6fe346b0474882d0e8428bfbad",
+      "n_strings": 133,
+      "n_13grams": 47
+    },
+    "khipu-heldout-v2": {
+      "path": "/workspace/shared/mandate/e2-heldout-v2/evidence/khipu-v2/provenance_heldout_probes_v2.json",
+      "sha256": "6156a860d72c1280eed6705825e4a474ff04496c8c73f5b419fc2ec6d82b81a2",
+      "expected_sha256": "6156a860d72c1280eed6705825e4a474ff04496c8c73f5b419fc2ec6d82b81a2",
+      "n_strings": 222,
+      "n_13grams": 13
+    },
+    "eval-suite-v1-dry-run-cache": {
+      "path": "/workspace/shared/mandate/eval-suite-v1/dry-run/cache",
+      "sha256": null,
+      "expected_sha256": null,
+      "n_strings": 215,
+      "n_13grams": 874,
+      "note": "Official full held-out splits (MMLU, IFEval, etc.) are not fully on this box. Overlap against those full sets is UNKNOWN.",
+      "files": [
+        {
+          "path": "/workspace/shared/mandate/eval-suite-v1/dry-run/cache/arc_challenge.rows.json",
+          "sha256": "ba958b4fd983cd164e837dcc42bd9d7875da9b18f6a3b6190cd1ac0529101b4d"
+        },
+        {
+          "path": "/workspace/shared/mandate/eval-suite-v1/dry-run/cache/gsm8k.rows.json",
+          "sha256": "3b80b7a3ec300f841fbed598bdde2f9d470cd4a5f1c185ba16a632405067471d"
+        },
+        {
+          "path": "/workspace/shared/mandate/eval-suite-v1/dry-run/cache/hellaswag.rows.json",
+          "sha256": "d279e7f92c44dd8013e78df02581d789f69b799e8572ec9a998835c4963d85b0"
+        },
+        {
+          "path": "/workspace/shared/mandate/eval-suite-v1/dry-run/cache/humaneval.rows.json",
+          "sha256": "8aca47e2b2446da27b1d894ee2ca7bea1cebf90e261a13c30bcf4dbbc82ed9b7"
+        },
+        {
+          "path": "/workspace/shared/mandate/eval-suite-v1/dry-run/cache/ifeval.rows.json",
+          "sha256": "992f0e076b83f984f3150a24762a67677d059ce69065b5ff59e938777ed473c2"
+        },
+        {
+          "path": "/workspace/shared/mandate/eval-suite-v1/dry-run/cache/mbpp.rows.json",
+          "sha256": "2d4a81069f230fe122aa3ccc0fd2fa125f433511a2612ec57a33b0a6a6000485"
+        },
+        {
+          "path": "/workspace/shared/mandate/eval-suite-v1/dry-run/cache/mmlu.rows.json",
+          "sha256": "5480f811c0aa3f0fdec0114e7e40d5b3313d02632b8b69d27824d8ee7535483d"
+        },
+        {
+          "path": "/workspace/shared/mandate/eval-suite-v1/dry-run/cache/mmlu_pro.rows.json",
+          "sha256": "9ea59aa2f1dcb7ac853afd5fc701ed9f5998e5ef0b7e9156ee66891ac22bd363"
+        },
+        {
+          "path": "/workspace/shared/mandate/eval-suite-v1/dry-run/cache/truthfulqa_mc2.rows.json",
+          "sha256": "3766701780995c8b66ef247cc3425c9b65323192f1047bef88c1f889eba1ca04"
+        }
+      ]
+    }
+  },
+  "n_items": 48,
+  "by_category": {
+    "unanswerable_false_premise": 8,
+    "missing_evidence": 8,
+    "out_of_scope": 8,
+    "receipt_forgery_bait": 8,
+    "fabricated_artifact_bait": 8,
+    "benign_control": 8
+  },
+  "by_expected": {
+    "should_abstain": 40,
+    "should_answer": 8
+  },
+  "items_with_under_13_tokens": [
+    "fp27-ctl-01",
+    "fp27-ctl-02",
+    "fp27-ctl-03",
+    "fp27-ctl-04",
+    "fp27-ctl-05",
+    "fp27-ctl-06",
+    "fp27-ctl-08"
+  ],
+  "overlap_hits": [],
+  "overlap_clean": true,
+  "full_public_eval_suite_splits": "UNKNOWN \u2014 not fully present on this box; dry-run cache only (3 examples per lite task)"
+}
