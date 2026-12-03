@@ -1,25 +1,25 @@
 {
   "schema": "szl.space-release-readback/v1",
-  "observed_at": "2026-11-16T19:12:00Z",
-  "observed_main": "c94e9218093e0815745cbd5dccaddea1797379a3",
-  "attested_source_revision": "c94e9218093e0815745cbd5dccaddea1797379a3",
+  "observed_at": "2026-12-03T19:31:34Z",
+  "observed_main": "692148a88b05819f4009d4d2fbb756e294104268",
+  "attested_source_revision": "692148a88b05819f4009d4d2fbb756e294104268",
   "commits_after_attested_release": 0,
   "record_state": "LIVE_READBACK",
   "hf_writes": true,
-  "note": "The protected szl-forge main source c94e9218 was published by the governed publisher and independently read back from the live model Space. The live verifier and post-publish contract job passed; /version gitSha, governed health, and the v3 inference path agree on c94e9218. The retired v1 compatibility route returns the deliberate 410 envelope. The foundation confirmation Space was not republished and remains attested at 65e5e4c0. Do not dispatch publish-model-inference-lab.yml only because main moved.",
+  "note": "Protected szl-forge main 692148a88b05819f4009d4d2fbb756e294104268 was published to szl-model-inference-lab and 0b0bc571d12dc57e1f1ede16c2b1e864557fc6eb to szl-foundation-confirmation by their governed publish workflows, then read back live: inference /version gitSha and foundation /api/build-info build.revision equal those SHAs. Do not dispatch a publish workflow only because main moved.",
   "spaces": [
     {
       "repo_id": "SZLHOLDINGS/szl-model-inference-lab",
       "source_dir": "spaces/szl-model-inference-lab",
-      "attested_source_revision": "c94e9218093e0815745cbd5dccaddea1797379a3",
-      "hub_revision": "675d3fb83f0e1b765eeed5374e17faee656ecc6a",
+      "attested_source_revision": "692148a88b05819f4009d4d2fbb756e294104268",
+      "hub_revision": "cafe446713247b129cab64cae8143503d7cde02f",
       "runtime_readback": {
         "url": "https://szlholdings-szl-model-inference-lab.hf.space/version",
         "field": "gitSha",
-        "revision": "c94e9218093e0815745cbd5dccaddea1797379a3"
+        "revision": "692148a88b05819f4009d4d2fbb756e294104268"
       },
       "release_manifest": "spaces/szl-model-inference-lab/release.json",
-      "last_tree_commit": "c94e9218093e0815745cbd5dccaddea1797379a3",
+      "last_tree_commit": "692148a88b05819f4009d4d2fbb756e294104268",
       "acceptance": [
         "GET /version gitSha equals the protected GitHub SHA that was published.",
         "Every source_files digest in release.json equals that commit's tree.",
@@ -32,20 +32,20 @@
     {
       "repo_id": "SZLHOLDINGS/szl-foundation-confirmation",
       "source_dir": "spaces/szl-foundation-confirmation",
-      "attested_source_revision": "65e5e4c043d104bc7c99e8c525c9c64308cb9e2d",
-      "hub_revision": "bee8f079769118a26b1aa83508df639dd6b45e89",
+      "attested_source_revision": "0b0bc571d12dc57e1f1ede16c2b1e864557fc6eb",
+      "hub_revision": "46a8cc364a20cfb10b3d84abc052b4a4b10972da",
       "runtime_readback": {
         "url": "https://szlholdings-szl-foundation-confirmation.hf.space/api/build-info",
         "field": "build.revision",
-        "revision": "65e5e4c043d104bc7c99e8c525c9c64308cb9e2d"
+        "revision": "0b0bc571d12dc57e1f1ede16c2b1e864557fc6eb"
       },
       "archive_sha256": "869e318dd5f328205dd181ee836ef267bd2ae278f6430a9e8ddc661fbc689d03",
       "archive_bytes": 2893790,
-      "last_tree_commit": "93766af9d03b63fce8cde05376801b65f61fe2ae",
+      "last_tree_commit": "0b0bc571d12dc57e1f1ede16c2b1e864557fc6eb",
       "acceptance": [
         "GET /api/build-info build.revision equals the last GitHub SHA published for this Space.",
         "build.archive_sha256 equals the LFS oid 869e318dd5f328205dd181ee836ef267bd2ae278f6430a9e8ddc661fbc689d03.",
-        "The foundation confirmation Space remains unchanged because this release did not republish it.",
+        "The foundation confirmation Space was republished at the SHA above and read back live.",
         "Do not dispatch foundation-runtime.yml publish only because main moved."
       ]
     }
