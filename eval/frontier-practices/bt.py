@@ -162,8 +162,6 @@ def fit_bt_mm(battles: list[dict[str, Any]], *, ties: str = "half",
         _die("no usable battles after tie handling")
 
     p = np.ones(k, dtype=float) / k
-    # Mask the diagonal so a model is never compared with itself.
-    eye = np.eye(k, dtype=bool)
     for it in range(max_iter):
         # denom[i] = sum_j n_ij / (p_i + p_j)   (vectorized Hunter MM)
         denom = (n_ij / (p[:, None] + p[None, :])).sum(axis=1)
@@ -363,15 +361,12 @@ def report(battles: list[dict[str, Any]], args: argparse.Namespace) -> dict[str,
         })
 
     pairs = []
-    public_claim_ok = True
     for (left, right), c in sorted(counts.items()):
         n = c["n"]
         # Win rate of left vs right, ties as half.
         w = c["wins_left"] + 0.5 * c["ties"]
         wr = w / n if n else None
         status = "MEASURED" if n >= args.min_battles_per_pair else "UNKNOWN"
-        if n < MIN_BATTLES_PUBLIC_CLAIM:
-            public_claim_ok = False
         # Does the bootstrap CI on theta_left - theta_right exclude 0?
         # Approximate from independent percentiles only if both CIs exist — better:
         # we don't have the paired difference samples here. Report pair n and flag.
@@ -387,8 +382,6 @@ def report(battles: list[dict[str, Any]], args: argparse.Namespace) -> dict[str,
             "below_internal_floor": n < args.min_battles_per_pair,
             "below_public_claim_floor": n < MIN_BATTLES_PUBLIC_CLAIM,
         })
-        if n < MIN_BATTLES_PUBLIC_CLAIM:
-            public_claim_ok = False
 
     return {
         "kind": "szl.bradley-terry.v1",
