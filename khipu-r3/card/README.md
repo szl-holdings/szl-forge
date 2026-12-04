@@ -10,6 +10,8 @@ tags:
   - szl-holdings
   - khipu
 ---
+<!-- szl:artifact-identity-reconciled -->
+> **Repository listing (noted 2026-12-04).** The listing includes `model.safetensors` and `config.json` at the repository root. Their contents have not been inspected by this card reconciler. The listing does not establish artifact type, precision, loadability, merge lineage or evaluation results. `merge_receipt.json` is also listed; its contents and bindings have not been verified here. This metadata-only note grants no model qualification or promotion.
 
 > **SEPARATE RESEARCH ADAPTER · TRAINING RECORD · CANONICAL HELD-OUT GATE FAIL · NOT PROMOTABLE**
 
