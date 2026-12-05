@@ -39,9 +39,9 @@
     {
       "id": "SZLHOLDINGS/chaski-r4",
       "path": "chaski_r4/card/README.md",
-      "unmanaged_sha256": "9c8f91e2f93986d4e34c3230086c0d8c976c32243bf30c66400db48751ad3708",
+      "unmanaged_sha256": "8d4d3945d15fc9a6bbf3cf247093963ee5221dc6f7ce23cce66bce9f447d73fb",
       "yaml_prefix_sha256": "4675d92a3be19ff140980782ffa2b6b449020d27a1af1030ff20283fd1765d87",
-      "candidate_sha256": "8a43b41e77bad7f3582a6cbd8347a59f35629db5b794c3aca74db31c10a5c436"
+      "candidate_sha256": "3ff4260fa4341db19b0ab148e31d6c1626f35a6df3443bdbd418161b726ed723"
     }
   ],
   "scope": "Removing the exact managed block reconstructs canonical Git-blob bytes; Windows checkout CRLF was normalized to those original LF bytes."
