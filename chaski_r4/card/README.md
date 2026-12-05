@@ -163,6 +163,30 @@ Training loss is not held-out performance. A copied receipt does not qualify a q
 
 <!-- SZL-EVIDENCE-PASSPORT:v1:END -->
 
+## Why it exists
+
+The estate keeps its failures on the record. The base model `SZLHOLDINGS/chaski` failed the same named-N gates (0/5 JSON drafts, 2/6 adversarial refusal prefixes) and stays published as research evidence. Chaski-R4 is the retrain that passed them: 5/5 and 6/6, owner-run receipt C. Same honesty contract, retrained weights, both cards visible.
+
+## Load it (research only)
+
+Chaski-R4 is a bf16 LoRA adapter on `Qwen/Qwen3.5-0.8B` (pinned base revision `2fc06364715b967f1860aea9cf38778875588b17`). Load the base, then the adapter:
+
+```python
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+from peft import PeftModel
+
+base = AutoModelForCausalLM.from_pretrained(
+    "Qwen/Qwen3.5-0.8B",
+    revision="2fc06364715b967f1860aea9cf38778875588b17",
+    torch_dtype=torch.bfloat16,
+)
+model = PeftModel.from_pretrained(base, "SZLHOLDINGS/chaski-r4")
+tok = AutoTokenizer.from_pretrained("Qwen/Qwen3.5-0.8B")
+```
+
+The snippet is illustrative and was not executed in this card review. Every draft the model emits is untrusted until an independent validating controller checks it. Evaluation state remains MEASURED_LIMITED_NOT_QUALIFICATION (owner-run named-N contract gate only). Research-only; not a promoted flagship.
+
 <details>
 <summary>Technical details and evidence</summary>
 
