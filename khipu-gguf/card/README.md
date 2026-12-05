@@ -41,10 +41,13 @@ Quant menu (bytes recorded in the evidence table below; no quality or speed rank
 llama.cpp (pin an exact revision; hash-check before use):
 
 ```bash
-huggingface-cli download SZLHOLDINGS/SZL-Khipu-1.5B-GGUF \
+hf download SZLHOLDINGS/SZL-Khipu-1.5B-GGUF \
   SZL-Khipu-1.5B-Q4_K_M.gguf \
   --revision 7c39154b22ccb5e2151b4dd53e0d36965dfbc920 \
   --local-dir .
+sha256sum -c <<'EOF'
+13c1a1993063e1dff92f7413ccf48eaca6d48efc8801ae9af35961ae3396623a  SZL-Khipu-1.5B-Q4_K_M.gguf
+EOF
 llama-cli -m SZL-Khipu-1.5B-Q4_K_M.gguf -cnv
 ```
 
