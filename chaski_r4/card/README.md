@@ -141,16 +141,16 @@ Chaski-R4 is a bf16 LoRA adapter on `Qwen/Qwen3.5-0.8B` (pinned base revision `2
 
 ```python
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoModelForImageTextToText, AutoProcessor
 from peft import PeftModel
 
-base = AutoModelForCausalLM.from_pretrained(
+base = AutoModelForImageTextToText.from_pretrained(
     "Qwen/Qwen3.5-0.8B",
     revision="2fc06364715b967f1860aea9cf38778875588b17",
     torch_dtype=torch.bfloat16,
 )
-model = PeftModel.from_pretrained(base, "SZLHOLDINGS/chaski-r4")
-tok = AutoTokenizer.from_pretrained("Qwen/Qwen3.5-0.8B")
+model = PeftModel.from_pretrained(base, "SZLHOLDINGS/chaski-r4", revision="f662e24aa9e878dc6c2df50151d4fd500ea8a16c")
+tok = AutoProcessor.from_pretrained("Qwen/Qwen3.5-0.8B", revision="2fc06364715b967f1860aea9cf38778875588b17")
 ```
 
 The snippet is illustrative and was not executed in this card review. Every draft the model emits is untrusted until an independent validating controller checks it. Evaluation state remains MEASURED_LIMITED_NOT_QUALIFICATION (owner-run named-N contract gate only). Research-only; not a promoted flagship.
