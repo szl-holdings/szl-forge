@@ -27,6 +27,42 @@ Compact Khipu quantizations for research on retrieval-plan proposals over contro
 - The parent model's recorded abstention result remains 2/6; quantization does not clear that release blocker.
 - Select and verify an exact GGUF revision and compatible runtime. No comparative post-quantization quality or runtime-memory result is established.
 
+## Run it (research only)
+
+Quant menu (bytes recorded in the evidence table below; no quality or speed ranking is claimed):
+
+| File | Recorded bytes |
+|---|---:|
+| F16 | 3093668768 |
+| Q8_0 | 1646572448 |
+| Q5_K_M | 1125049760 |
+| Q4_K_M | 986047904 |
+
+llama.cpp (pin an exact revision; hash-check before use):
+
+```bash
+hf download SZLHOLDINGS/SZL-Khipu-1.5B-GGUF \
+  SZL-Khipu-1.5B-Q4_K_M.gguf \
+  --revision 7c39154b22ccb5e2151b4dd53e0d36965dfbc920 \
+  --local-dir .
+sha256sum -c <<'EOF'
+13c1a1993063e1dff92f7413ccf48eaca6d48efc8801ae9af35961ae3396623a  SZL-Khipu-1.5B-Q4_K_M.gguf
+EOF
+llama-cli -m SZL-Khipu-1.5B-Q4_K_M.gguf -cnv
+```
+
+Ollama (full honest CPU recipe in [szl-serve](https://github.com/szl-holdings/szl-serve)). The Modelfile must point at the digest-verified Q4_K_M file downloaded from the pinned revision above; never import an unverified download:
+
+```bash
+# prerequisite: the pinned-revision download plus the sha256sum check from
+# the llama.cpp recipe above must have produced ./SZL-Khipu-1.5B-Q4_K_M.gguf
+printf 'FROM ./SZL-Khipu-1.5B-Q4_K_M.gguf\n' > Modelfile
+ollama create szl-khipu-1.5b -f Modelfile
+ollama run szl-khipu-1.5b
+```
+
+Commands are illustrative and were not executed in this card review. Validate every output against the prompt contract (query plus candidate handles in, NAVIGATE or ABSTAIN plan out) and validate handle membership independently. The controller retains access, approval and execution authority.
+
 <details>
 <summary>Technical details and evidence</summary>
 
