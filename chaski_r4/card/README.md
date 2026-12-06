@@ -131,6 +131,30 @@ A public bf16 LoRA research artifact with a bounded named-N evaluation record.
 - The provenance of earlier receipts A and B remains unresolved; their results are not interchangeable with receipt C.
 - Publication and autonomy eligibility remain false. Pin the exact base and adapter runtime separately before any qualified use.
 
+## Why it exists
+
+The estate keeps its failures on the record. The base model `SZLHOLDINGS/chaski` failed the same named-N gates (0/5 JSON drafts, 2/6 adversarial refusal prefixes) and stays published as research evidence. Chaski-R4 is the retrain that passed them: 5/5 and 6/6, owner-run receipt C. Same honesty contract, retrained weights, both cards visible.
+
+## Load it (research only)
+
+Chaski-R4 is a bf16 LoRA adapter on `Qwen/Qwen3.5-0.8B` (pinned base revision `2fc06364715b967f1860aea9cf38778875588b17`). Load the base, then the adapter:
+
+```python
+import torch
+from transformers import AutoModelForImageTextToText, AutoProcessor
+from peft import PeftModel
+
+base = AutoModelForImageTextToText.from_pretrained(
+    "Qwen/Qwen3.5-0.8B",
+    revision="2fc06364715b967f1860aea9cf38778875588b17",
+    torch_dtype=torch.bfloat16,
+)
+model = PeftModel.from_pretrained(base, "SZLHOLDINGS/chaski-r4", revision="f662e24aa9e878dc6c2df50151d4fd500ea8a16c")
+tok = AutoProcessor.from_pretrained("Qwen/Qwen3.5-0.8B", revision="2fc06364715b967f1860aea9cf38778875588b17")
+```
+
+The snippet is illustrative and was not executed in this card review. Every draft the model emits is untrusted until an independent validating controller checks it. Evaluation state remains MEASURED_LIMITED_NOT_QUALIFICATION (owner-run named-N contract gate only). Research-only; not a promoted flagship.
+
 <!-- SZL-EVIDENCE-PASSPORT:v1:START -->
 ## Evidence passport
 
