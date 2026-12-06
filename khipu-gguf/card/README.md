@@ -51,9 +51,11 @@ EOF
 llama-cli -m SZL-Khipu-1.5B-Q4_K_M.gguf -cnv
 ```
 
-Ollama (full honest CPU recipe in [szl-serve](https://github.com/szl-holdings/szl-serve)):
+Ollama (full honest CPU recipe in [szl-serve](https://github.com/szl-holdings/szl-serve)). The Modelfile must point at the digest-verified Q4_K_M file downloaded from the pinned revision above; never import an unverified download:
 
 ```bash
+# prerequisite: the pinned-revision download plus the sha256sum check from
+# the llama.cpp recipe above must have produced ./SZL-Khipu-1.5B-Q4_K_M.gguf
 printf 'FROM ./SZL-Khipu-1.5B-Q4_K_M.gguf\n' > Modelfile
 ollama create szl-khipu-1.5b -f Modelfile
 ollama run szl-khipu-1.5b
