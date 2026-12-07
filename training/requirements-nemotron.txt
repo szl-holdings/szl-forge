@@ -12,7 +12,7 @@
 # mamba-ssm the dry-run uses the PyTorch reference mixer, which is what lets
 # Mamba out_proj LoRA train.
 
-transformers==5.24.1
+transformers==5.26.0
 peft==0.22.0
 trl==1.19.0
 datasets==5.2.0
