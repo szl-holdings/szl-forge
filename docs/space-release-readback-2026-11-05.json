@@ -1,18 +1,17 @@
 {
   "schema": "szl.space-release-readback/v1",
-  "observed_at": "2026-12-07T01:22:00Z",
+  "observed_at": "2026-12-07T02:11:58Z",
   "observed_main": "e823001776bc2f6adce710c796d68e95edcda3f6",
   "attested_source_revision": "e823001776bc2f6adce710c796d68e95edcda3f6",
   "commits_after_attested_release": 0,
   "record_state": "LIVE_READBACK",
   "hf_writes": true,
-  "note": "Protected szl-forge main e823001776bc2f6adce710c796d68e95edcda3f6 was published to szl-model-inference-lab by the governed publisher (run 47726522443) after the #850 source-manifest staging merge, then read back live: /version gitSha equals e823001776bc2f6adce710c796d68e95edcda3f6 with evidenceState MEASURED and /healthz is READY. The foundation confirmation Space is untouched by this cycle and still reads back 0b0bc571d12dc57e1f1ede16c2b1e864557fc6eb. Hub revisions come from the HF API. Do not dispatch a publish workflow only because main moved.",
+  "note": "Protected szl-forge main e823001776bc2f6adce710c796d68e95edcda3f6 was published by the governed publisher (run 47726522443, completed success 2026-12-07T01:05:55Z, both jobs green including source/readiness verification and the live-verifier contracts) and independently read back live from the model Space: /version gitSha measured e823001776bc2f6adce710c796d68e95edcda3f6 and /readyz measured READY with source_integrity true, model_sha256_verified true, DECLARED_KEY_SIGNATURES_VALID. The manifest refresh merged in PR #850 restored source-integrity agreement after the dependabot filelock update a1797378 left release.json declaring the pre-update digest while the governed republish had already admitted the new bytes. The foundation confirmation Space was not republished and remains attested at 0b0bc571d12dc57e1f1ede16c2b1e864557fc6eb; its hub repository last moved 2026-12-05 without a build revision change. Do not dispatch publish-model-inference-lab.yml only because main moved.",
   "spaces": [
     {
       "repo_id": "SZLHOLDINGS/szl-model-inference-lab",
       "source_dir": "spaces/szl-model-inference-lab",
       "attested_source_revision": "e823001776bc2f6adce710c796d68e95edcda3f6",
-      "previous_attested_source_revision": "4dfeb5caf9a09f0a7590074fc89d465d3d076c2c",
       "hub_revision": "e0ba012dfdd87c1d417bf26b2f317e59f72bb681",
       "runtime_readback": {
         "url": "https://szlholdings-szl-model-inference-lab.hf.space/version",
@@ -24,7 +23,8 @@
       "acceptance": [
         "GET /version gitSha equals the protected GitHub SHA that was published.",
         "Every source_files digest in release.json equals that commit's tree.",
-        "Publish the staged source only after the protected main merge completes.",
+        "The governed publisher completed and its live verifier passed.",
+        "GET /readyz is READY with source_integrity true and receipt_status DECLARED_KEY_SIGNATURES_VALID.",
         "Do not dispatch publish-model-inference-lab.yml only because main moved."
       ]
     },
@@ -32,7 +32,6 @@
       "repo_id": "SZLHOLDINGS/szl-foundation-confirmation",
       "source_dir": "spaces/szl-foundation-confirmation",
       "attested_source_revision": "0b0bc571d12dc57e1f1ede16c2b1e864557fc6eb",
-      "previous_attested_source_revision": "0b0bc571d12dc57e1f1ede16c2b1e864557fc6eb",
       "hub_revision": "c9f5cac513a89af51195053e7e699f8ff212b752",
       "runtime_readback": {
         "url": "https://szlholdings-szl-foundation-confirmation.hf.space/api/build-info",
@@ -45,7 +44,6 @@
       "acceptance": [
         "GET /api/build-info build.revision equals the last GitHub SHA published for this Space.",
         "build.archive_sha256 equals the LFS oid 869e318dd5f328205dd181ee836ef267bd2ae278f6430a9e8ddc661fbc689d03.",
-        "This cycle stages no foundation source; the foundation publish workflow is not authorized by this record.",
         "Do not dispatch foundation-runtime.yml publish only because main moved."
       ]
     }
