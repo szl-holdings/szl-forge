@@ -21,6 +21,14 @@ MANIFEST_SCHEMA = "szl.space-source-release/v1"
 
 
 class PublicSpaceReleaseTests(unittest.TestCase):
+    def test_canonical_model_inference_release_binds_current_source_files(self):
+        """Dependency-only edits must not leave the startup manifest stale."""
+        root = SOURCE.parents[1] / "spaces" / "szl-model-inference-lab"
+        manifest = parity.unique_json((root / "release.json").read_bytes())
+        for name, expected in parity.source_paths(manifest).items():
+            with self.subTest(path=name):
+                self.assertEqual(parity.digest((root / name).read_bytes()), expected)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
