@@ -665,7 +665,7 @@
    ],
    "rule": "equal"
   },
-  "53180b900b984c034a74ea77a20e11d7fae7a8f47f0ce2397499d181ebd2b685": {
+  "9de91bf1dda22f8d2dcc1c7a4610f66eb5eb9a6903a4d2f8eb9ff85b2c56dfc9": {
    "name": "artifact_receipt.json",
    "named_by": [
     "v2/research/final_score.py"
@@ -3040,7 +3040,7 @@
    "research_blob": "f91e203efd0f88844f3771ac6a8aa60a492f2495",
    "research_commit": "7a3ea7c655a2836711fdf84db9f49451c7cdd232",
    "research_path": "v2/research/final_score.py",
-   "sha256": "9e1562b2103ee77399bd3310575f0ae16017231e626bdf770a7155141a1febb9",
+   "sha256": "127f15ebf3ca74edc0daf03892af12fdfbae19a0d30ac0b203fa6f5e8fec3b63",
    "transform": "none"
   },
   "v2/research/freeze.py": {
