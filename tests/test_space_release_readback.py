@@ -56,7 +56,9 @@ def test_later_main_does_not_change_the_attested_space_trees():
         runtime_revision = space["runtime_readback"]["revision"]
         expected_runtime_revision = space.get("attested_source_revision", attested)
         if pending:
-            assert runtime_revision == previous
+            assert runtime_revision == space.get(
+                "previous_attested_source_revision", previous
+            )
             assert "publish" in " ".join(space["acceptance"]).lower()
         else:
             assert runtime_revision == expected_runtime_revision
