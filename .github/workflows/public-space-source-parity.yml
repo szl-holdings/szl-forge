@@ -3,6 +3,7 @@ name: Public Space exact-source parity (offline negatives and read-only watch)
 on:
   pull_request:
     paths:
+      - "spaces/szl-model-inference-lab/**"
       - "tools/check_public_space_release_parity.py"
       - "tests/test_check_public_space_release_parity.py"
       - "tools/observe_model_inference_lab_parity.py"
@@ -12,6 +13,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "spaces/szl-model-inference-lab/**"
       - "tools/check_public_space_release_parity.py"
       - "tests/test_check_public_space_release_parity.py"
       - "tools/observe_model_inference_lab_parity.py"
