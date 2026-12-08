@@ -130,7 +130,7 @@ V1_RECEIPT_REL = "hub/oac-v1/artifact_receipt.json"
 V1_KERNEL_REL = "hub/oac-v1/oac_operational_health.py"
 V1_FILES = {  # MEASURED byte-identical to the staged v1 model directory (PROVENANCE.json v1_hub bindings); the final opening scored Hub revision dd7d1098 (runs/TEST_OPENED.json)
     V1_MODEL_REL: "f111b7fc65db561c80763b25e538366a19bed18526ca881915777487935d9557",
-    V1_RECEIPT_REL: "53180b900b984c034a74ea77a20e11d7fae7a8f47f0ce2397499d181ebd2b685",
+    V1_RECEIPT_REL: "9de91bf1dda22f8d2dcc1c7a4610f66eb5eb9a6903a4d2f8eb9ff85b2c56dfc9",
     V1_KERNEL_REL: "5e06ddffce9615a12c351e9926e24fefa142c920017b9dc844c584c58517202e",
 }
 ABL_DATA_MODEL_REL = "v2/results/contenders/ABL-data/model.json"
