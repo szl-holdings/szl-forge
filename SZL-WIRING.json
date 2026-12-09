@@ -1,0 +1,73 @@
+{
+  "schema": "szl.wiring.v1",
+  "repository": "szl-holdings/szl-forge",
+  "classification": "PARTIAL",
+  "target": "WIRED",
+  "layers": {
+    "python_backend": {
+      "present": true,
+      "existing": [
+        "training/",
+        "recipes/",
+        "tools/"
+      ]
+    },
+    "frontend_adapter": {
+      "present": false,
+      "reason": "training/control repository; no public UI contract"
+    },
+    "evidence_boundary": {
+      "present": true,
+      "existing": [
+        "TRAINING_RECEIPT.json",
+        "BASE_MODEL_MANIFEST.json",
+        "docs/"
+      ]
+    },
+    "ci_operations": {
+      "present": true,
+      "existing": [
+        "README verification commands"
+      ]
+    }
+  },
+  "quartet": {
+    "python": true,
+    "frontend": false,
+    "lean": false,
+    "rust": false,
+    "coq": false,
+    "rationale": "Training control is Python/evidence-first; native toolchains are not introduced without a verifier contract."
+  },
+  "hf_alignment": {
+    "mapping_status": "EXPLICIT_MAPPING_REQUIRED",
+    "candidate_assets": [
+      "SZLHOLDINGS/SZL-Khipu-1.5B",
+      "SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent"
+    ],
+    "immutable_revision_required": true
+  },
+  "leader_study": [
+    {
+      "name": "Hugging Face Transformers",
+      "source": "https://github.com/huggingface/transformers",
+      "adoption": "Study model/config and reproducible training boundaries."
+    },
+    {
+      "name": "PEFT",
+      "source": "https://github.com/huggingface/peft",
+      "adoption": "Study adapter lifecycle and explicit checkpoint identity."
+    },
+    {
+      "name": "Accelerate",
+      "source": "https://github.com/huggingface/accelerate",
+      "adoption": "Study portable execution and launch receipts."
+    }
+  ],
+  "acceptance": [
+    "validate JSON manifest",
+    "run existing Forge compile/evidence checks",
+    "attach immutable GitHub/HF revision mapping"
+  ],
+  "rollback": "Delete manifest from branch."
+}
