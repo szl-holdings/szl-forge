@@ -1,0 +1,61 @@
+# gitleaks configuration for szl-forge.
+# Added 2026-12-10 (LAP177). The full-history scan reported 652 findings across
+# 62 files, ALL verified false positives, measured from the gitleaks-report.json
+# artifact of CI run 48437030417 (rules: generic-api-key 646, cloudflare-api-key 4,
+# curl-auth-header 2). Categories: sha256/blob-sha pin manifests, DSSE/receipt and
+# tokenizer fixtures, RFC 8032 published test-vector PUBLIC keys, Ed25519 type
+# annotations, synthetic/deidentified test tokens, vendored site-packages test
+# fixtures, and a credential-free README curl example. Main has been red since at
+# least 2026-12-09T06:02Z (run 48240582542).
+# The scan stays ENABLED for everything else: default rules are EXTENDED, not
+# replaced, and no rule is disabled.
+
+title = "szl-forge gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Scoped false-positive allowlist (LAP177 2026-12-10): 652 findings / 62 files measured and verified against the report census. Receipt/DSSE/tokenizer fixtures, filename->sha pin manifests, published RFC 8032 test-vector public keys, synthetic test identifiers, vendored venv test fixtures, credential-free README curl example."
+paths = [
+  # receipt / DSSE / monitor-chain fixtures (rbcg_v1 subproject)
+  '''^frontier/rbcg_v1/examples/''',
+  '''^frontier/rbcg_v1/protocol/protocol\.dsse\.json$''',
+  '''^frontier/rbcg_v1/reports/shards/''',
+  # evidence / receipt fixtures containing sha256 hashes and DSSE keyids
+  '''^frontier/minicpm5/evidence/''',
+  '''^tests/fixtures/hf-evidence-audit-20261126/''',
+  '''^examples/evidence_to_decision/''',
+  '''^experiments/khipu-mixed-holdout/preregister\.json$''',
+  '''^experiments/khipu-selective-holdout-v2/preregister\.json$''',
+  '''^frontier/khipu-abstain-20260908/identity\.json$''',
+  '''^frontier/evaluation/source-attestation\..+\.json$''',
+  '''^publishing/native-held-mirror-cards\.v1\.json$''',
+  # space identity metadata (sha pin manifests)
+  '''(szl|kanchay)/SOURCE\.json$''',
+  # vendored virtualenv: upstream site-packages test fixtures
+  '''^\.venv-chaski-r3-gpu/''',
+  # code: filename -> blob-sha pin manifests (intrinsic to these tools)
+  '''^tools/szl_estate_operator\.py$''',
+  '''^tests/test_szl_estate_controller_pins\.py$''',
+  '''^tools/qualify_kernel_0161\.py$''',
+  '''^tools/verify_khipu_candidate_identity\.py$''',
+  # code: tokenizer filename -> sha256 manifest probes
+  '''^frontier/qwen35-receiptagent-v4-json/probe_base_tokenizer\.py$''',
+  '''^operational/evidence_lab/operational/external_retrieval_lab\.py$''',
+  '''^experiments/neomme_probe\.py$''',
+  # code: RFC 8032 published test-vector PUBLIC keys + Ed25519 type annotations
+  '''^frontier/qwen35-receiptagent-v3/evidence_chain\.py$''',
+  '''^frontier/qwen35-receiptagent-v4-json/native_signed_admission\.py$''',
+  '''^frontier/qwen35-receiptagent-v4-json/test_native_signed_admission\.py$''',
+  '''^frontier/qwen35-receiptagent-v4-json/native_runtime\.py$''',
+  '''^tests/test_published_artifact_bytes\.py$''',
+  # synthetic / deidentified clinical test fixtures and their tests
+  '''^clinical-gateway/fixtures/live-shadow-bindings/''',
+  '''^clinical-gateway/tests/test_live_shadow_clinical\.py$''',
+  '''^clinical-gateway/tests/test_clinical_gateway_e2e\.py$''',
+  # synthetic identifier gate test (SzlNq... test identifiers)
+  '''^operational/evidence_lab/risk_kernel/tests/test_unresolved_identifier_gate_v3\.py$''',
+  # README curl example: content-type header only, no credentials
+  '''^spaces/szl-model-inference-lab/README\.md$''',
+]
