@@ -48,7 +48,7 @@ import hashlib
 import json
 import math
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Tuple
 
 from forge.evaluation.peer_panel import RungScore, verify_rung
 

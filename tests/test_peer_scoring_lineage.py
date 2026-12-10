@@ -307,7 +307,8 @@ class TestPopulationLifecycleGates(unittest.TestCase):
 
     def test_tamper_detected(self):
         pop, _ = self._scored(self._pop_with_genesis())
-        events = pop.events()
+        self.assertEqual(len(pop.events()), 3)  # genesis, registration, score
+        self.assertTrue(pop.verify())
         # simulate an attacker mutating the ledger through the public API
         # is impossible; white-box tamper for the verifier:
         led = PopulationLedger(BASE)
