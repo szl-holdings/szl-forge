@@ -196,6 +196,97 @@ def test_kernel_listing_requests_and_restores_file_expansion():
     assert observed["kernel"]["state"] == "COMPLETE"
 
 
+def kernel_listing(name="szl-kernels"):
+    return {"id": f"SZLHOLDINGS/{name}", "files": [], "trendingScore": 0}
+
+
+def test_kernel_detail_supplies_revision_and_visibility_the_listing_omits():
+    calls = []
+    def fetch(url, token):
+        calls.append(url)
+        if not url.startswith("/api/kernels"):
+            return [], ""
+        if url.startswith("/api/kernels?"):
+            return [kernel_listing("szl-kernels"), kernel_listing("szl-formulas")], ""
+        name = url.split("/api/kernels/")[1]
+        return {"id": name, "sha": SHA, "private": True,
+                "lastModified": "2026-11-14T00:00:00.000Z"}, ""
+    inventory, observed = estate.collect_inventory("", fetch)
+    result = estate.build_manifest(inventory, observed, estate.load_kernel_sources())
+    assert observed["kernel"]["detail_requests"] == 2
+    assert observed["kernel"]["detail_failures"] == 0
+    assert observed["kernel"]["state"] == "COMPLETE"
+    assert result["inventory_state"] == "COMPLETE_OBSERVED_SCOPE"
+    assert result["counts"]["metadata_unavailable"] == 0
+    assert result["counts"]["revision_unavailable"] == 0
+    assert calls.count("/api/kernels/SZLHOLDINGS/szl-kernels") == 1
+    row = {entry["asset"]: entry for entry in result["rows"]}["SZLHOLDINGS/szl-kernels"]
+    assert row["hub_revision"] == SHA
+    assert row["revision_state"] == "PINNED"
+    assert row["private"] is True
+    assert row["last_modified"] == "2026-11-14T00:00:00.000Z"
+    assert row["metadata_state"] == "AVAILABLE"
+
+
+def test_listing_metadata_is_not_refetched_per_row():
+    def fetch(url, token):
+        assert "?" in url, "detail endpoint read despite listing metadata"
+        if url.startswith("/api/kernels?"):
+            return [item("szl-kernels", files=[])], ""
+        return [], ""
+    _, observed = estate.collect_inventory("", fetch)
+    assert observed["kernel"]["detail_requests"] == 0
+    assert observed["kernel"]["detail_failures"] == 0
+
+
+def test_unread_kernel_detail_stays_explicitly_unavailable():
+    def fetch(url, token):
+        if url.startswith("/api/kernels?"):
+            return [kernel_listing()], ""
+        raise urllib.error.HTTPError(url, 503, "detail unavailable", None, None)
+    inventory, observed = estate.collect_inventory("", fetch)
+    result = estate.build_manifest(inventory, observed, {})
+    row = result["rows"][0]
+    assert row["hub_revision"] is None
+    assert row["private"] is None
+    assert row["metadata_state"] == "UNAVAILABLE_REQUIRED_FIELDS"
+    assert observed["kernel"]["detail_failures"] == 1
+    assert observed["kernel"]["state"] == "PARTIAL"
+    assert result["inventory_state"] == "INCOMPLETE"
+    assert result["counts"]["metadata_unavailable"] == 1
+    assert "detail unavailable" not in json.dumps(result)
+
+
+def test_kernel_detail_must_match_the_listed_identity():
+    def fetch(url, token):
+        if url.startswith("/api/kernels?"):
+            return [kernel_listing()], ""
+        return {"id": "SZLHOLDINGS/szl-other", "sha": SHA, "private": False}, ""
+    inventory, observed = estate.collect_inventory("", fetch)
+    result = estate.build_manifest(inventory, observed, {})
+    assert observed["kernel"]["detail_failures"] == 1
+    assert observed["kernel"]["state"] == "PARTIAL"
+    assert result["rows"][0]["hub_revision"] is None
+    assert result["counts"]["metadata_unavailable"] == 1
+
+
+def test_kernel_detail_requests_are_bounded(monkeypatch):
+    monkeypatch.setattr(estate, "MAX_DETAIL_REQUESTS", 1)
+    def fetch(url, token):
+        if not url.startswith("/api/kernels"):
+            return [], ""
+        if url.startswith("/api/kernels?"):
+            return [kernel_listing("szl-kernels"), kernel_listing("szl-formulas")], ""
+        return {"id": url.split("/api/kernels/")[1], "sha": SHA, "private": False}, ""
+    inventory, observed = estate.collect_inventory("", fetch)
+    assert observed["kernel"]["detail_requests"] == 1
+    assert observed["kernel"]["state"] == "PARTIAL"
+    assert observed["kernel"]["error_type"] == "ValueError"
+    result = estate.build_manifest(inventory, observed, {})
+    assert result["inventory_state"] == "INCOMPLETE"
+    assert result["counts"]["metadata_unavailable"] == 1
+
+
 @pytest.mark.parametrize("link", [
     '<https://other.example/api/models?author=SZLHOLDINGS&full=true>; rel="next"',
     '<http://huggingface.co/api/models?author=SZLHOLDINGS&full=true>; rel="next"',
