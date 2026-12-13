@@ -12,7 +12,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "chaski"))
-import train_chaski as chaski  # noqa: E402
+import train_chaski as chaski
 
 
 BASE_SHA = "a" * 40

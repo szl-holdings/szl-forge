@@ -25,7 +25,7 @@ from urllib.parse import urlsplit
 # Isolated Python excludes the script directory from sys.path. Admit only this
 # verifier's resolved sibling directory, never CWD, --space-root or PYTHONPATH.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from verify_release import (  # noqa: E402
+from verify_release import (
     ARTIFACT_NAMES,
     MAX_ARTIFACT_BYTES,
     SHA1,

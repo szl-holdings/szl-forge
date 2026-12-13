@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import sign_receipt as sr  # noqa: E402
+import sign_receipt as sr
 
 # The bnb-4bit is the SAME Qwen2.5-1.5B-Instruct weights, quantized for QLoRA.
 BASE_TRAIN = "unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit"

@@ -1055,7 +1055,7 @@ class MLLPClientReceiverTransport(MLLPReceiverBase):
 class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
     """Reject redirects so credentials and trust do not cross origins."""
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise urllib.error.HTTPError(req.full_url, code, "redirect denied", headers, fp)
 
 

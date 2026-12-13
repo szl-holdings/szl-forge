@@ -46,7 +46,7 @@ def _test_id(test) -> str:
 
 def _readiness_differences(limit: int = 64) -> dict:
     """Report exact archived versus recomputed differences without changing either."""
-    from v2.research import mutation  # noqa: PLC0415
+    from v2.research import mutation
 
     recorded = json.loads(mutation.RESULTS_PATH.read_text(encoding="utf-8"))
     good = {fid: fx["gates"] for fid, fx in recorded["known_good"].items()}
@@ -141,7 +141,7 @@ def _assert_recorded_tree(case: unittest.TestCase, recorded, recomputed, path: s
 
 def _portable_readiness_suite(suite: unittest.TestSuite) -> tuple[unittest.TestSuite, int]:
     """Replace one exact-float assertion on Linux; keep all other tests."""
-    from v2.tests.test_readiness import RecordedRunTest  # noqa: PLC0415
+    from v2.tests.test_readiness import RecordedRunTest
 
     class PortableRecordedRunTest(RecordedRunTest):
         def test_aggregation_recomputes(self):
@@ -149,7 +149,7 @@ def _portable_readiness_suite(suite: unittest.TestSuite) -> tuple[unittest.TestS
             good = {fid: fx["gates"] for fid, fx in recorded["known_good"].items()}
             broken = {m["id"]: m["pass2_behavior"]["gates"]
                       for m in recorded["artifact_mutants"]}
-            from v2.research import mutation  # noqa: PLC0415
+            from v2.research import mutation
             recomputed = mutation.readiness(good, broken)
             _assert_recorded_tree(self, recorded["readiness"], recomputed, "readiness")
 
@@ -171,8 +171,8 @@ def _portable_readiness_suite(suite: unittest.TestSuite) -> tuple[unittest.TestS
 def run(root: Path) -> dict:
     os.chdir(root)
     sys.path.insert(0, str(root))
-    from v2.research import registry  # noqa: E402
-    from v2.tests import _support  # noqa: E402
+    from v2.research import registry
+    from v2.tests import _support
 
     if registry.ROOT.resolve() != root.resolve():
         raise SystemExit(f"imported v2 from {registry.ROOT}, expected {root}; refusing")

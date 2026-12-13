@@ -8,8 +8,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "khipu"))
-import eval_khipu  # noqa: E402
-import sanity_gate  # noqa: E402
+import eval_khipu
+import sanity_gate
 
 O1 = "node://khipu-synthetic/1"
 O2 = "node://khipu-synthetic/2"

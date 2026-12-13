@@ -26,7 +26,7 @@ VERIFY_SPEC = importlib.util.spec_from_file_location(
 release = importlib.util.module_from_spec(VERIFY_SPEC)
 VERIFY_SPEC.loader.exec_module(release)
 sys.path.insert(0, str(ROOT))
-import verify_live as live  # noqa: E402
+import verify_live as live
 SOURCE = "a" * 40
 DEGRADED = {
     "listener_running": 0,

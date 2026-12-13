@@ -37,10 +37,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         self._send(200 if self.path in ("/", "/health") else 404, availability())
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         state = availability()
         if state["status"] != "READY":
             self._send(503, {"error": "UNAVAILABLE", "base_model": BASE_MODEL})
@@ -66,7 +66,7 @@ class Handler(BaseHTTPRequestHandler):
             },
         )
 
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
+    def log_message(self, format: str, *args: Any) -> None:
         print("[tinku-serve]", args[0] if args else format)
 
 

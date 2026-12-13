@@ -20,7 +20,7 @@ from typing import Any, Sequence
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
-from oac_operational_health import (  # noqa: E402
+from oac_operational_health import (
     FEATURE_SPECS,
     MODEL_AUTHORITY,
     MODEL_PURPOSE,

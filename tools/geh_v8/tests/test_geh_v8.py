@@ -10,8 +10,8 @@ import pytest
 
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
-import szl_geh_v8 as geh  # noqa: E402
-import szl_geh_verify as ver  # noqa: E402
+import szl_geh_v8 as geh
+import szl_geh_verify as ver
 
 LEAN = Path(os.environ.get("GEH_LEAN_PROJECT", HERE / "geh-lean"))
 

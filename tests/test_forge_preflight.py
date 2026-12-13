@@ -9,7 +9,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
-import forge_preflight  # noqa: F401 - proves the module imports without torch/unsloth
+import forge_preflight
 from forge_preflight import main, run_preflight
 
 GOOD_DATASET = os.path.join(ROOT, "szl_dataset.jsonl")

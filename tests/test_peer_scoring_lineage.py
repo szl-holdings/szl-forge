@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from forge.evolution.populora import (  # noqa: E402
+from forge.evolution.populora import (
     Adapter,
     AdapterParams,
     NullTrainingPlugin,
@@ -31,7 +31,7 @@ from forge.evolution.populora import (  # noqa: E402
     PopulationLedger,
     merge_base,
 )
-from forge.evaluation.peer_panel import (  # noqa: E402
+from forge.evaluation.peer_panel import (
     PeerPanel,
     RungScore,
     Shard,

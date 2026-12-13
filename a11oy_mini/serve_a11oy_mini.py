@@ -18,7 +18,7 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import convert_a11oy_mini_gguf as convert  # noqa: E402
+import convert_a11oy_mini_gguf as convert
 
 
 def local_gguf() -> Path | None:
@@ -72,13 +72,13 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         if self.path in ("/", "/health", "/v1/models"):
             self._send(200, availability())
             return
         self._send(404, {"detail": "not found"})
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         state = availability()
         if state["status"] != "READY":
             self._send(
@@ -113,7 +113,7 @@ class Handler(BaseHTTPRequestHandler):
             },
         )
 
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
+    def log_message(self, format: str, *args: Any) -> None:
         print("[a11oy-mini-serve]", args[0] if args else format)
 
 

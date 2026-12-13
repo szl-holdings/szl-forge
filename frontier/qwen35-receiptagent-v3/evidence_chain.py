@@ -360,7 +360,7 @@ def _embedded_public_key(authentication: Mapping[str, Any]) -> Ed25519PublicKey:
             authentication["publicKeySpkiBase64"], validate=True
         )
         key = serialization.load_der_public_key(der)
-    except Exception as exc:  # noqa: BLE001 - normalize cryptographic parser failures
+    except Exception as exc:
         raise EvidenceError("embedded public key is not valid base64 DER SPKI") from exc
     if not isinstance(key, Ed25519PublicKey):
         raise EvidenceError("embedded public key is not Ed25519")
@@ -790,7 +790,7 @@ def verify_receipt(
             signature,
             canonical_json(_signature_document(wrapper)).encode("utf-8"),
         )
-    except Exception as exc:  # noqa: BLE001 - normalize crypto/base64 failures
+    except Exception as exc:
         raise EvidenceError("receipt Ed25519 signature verification failed") from exc
     unsigned = dict(wrapper)
     claimed_receipt_sha = _sha(unsigned.pop("receiptSha256"), "receipt digest")

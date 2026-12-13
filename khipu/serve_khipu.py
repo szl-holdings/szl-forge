@@ -74,10 +74,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         self._send(200 if self.path in ("/", "/health") else 404, availability())
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         state = availability()
         if state["status"] != "READY":
             self._send(
@@ -95,7 +95,7 @@ class Handler(BaseHTTPRequestHandler):
         text = generate(prompt, int(body.get("max_new_tokens") or 256))
         self._send(200, {"base_model": BASE_MODEL, "text": text, "proposal_only": True})
 
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
+    def log_message(self, format: str, *args: Any) -> None:
         print("[khipu-serve]", args[0] if args else format)
 
 

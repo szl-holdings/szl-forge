@@ -223,14 +223,14 @@ def register_contract_routes(
 ) -> dict[str, Any]:
     """Add exact GET routes ahead of Gradio's fallback after launch."""
 
-    async def source_attestation(refresh: int = 0):  # noqa: ANN202
+    async def source_attestation(refresh: int = 0):
         payload, status_code = build_source_attestation(force=refresh == 1)
         return _json_response(payload, status_code=status_code)
 
-    async def health():  # noqa: ANN202
+    async def health():
         return _json_response(build_health(status_provider))
 
-    async def runtime_status(refresh: int = 0):  # noqa: ANN202
+    async def runtime_status(refresh: int = 0):
         return _json_response(build_runtime_status(status_provider, force=refresh == 1))
 
     contracts = (

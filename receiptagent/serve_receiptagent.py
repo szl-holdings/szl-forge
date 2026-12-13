@@ -176,10 +176,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         self._send(200 if self.path in ("/", "/health") else 404, availability())
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         try:
             try:
                 length = int(self.headers.get("Content-Length", "0"))
@@ -197,7 +197,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._send(200, response)
 
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
+    def log_message(self, format: str, *args: Any) -> None:
         print("[receiptagent-serve]", args[0] if args else format)
 
 

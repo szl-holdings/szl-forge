@@ -10,7 +10,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-import offline_ci_intake as intake  # noqa: E402
+import offline_ci_intake as intake
 
 EXPECTED_SAMPLE_SHA256 = "068141c3d027b75f4ddd3c871180eda95111fd19f61f3e2a6635f919604dd351"
 

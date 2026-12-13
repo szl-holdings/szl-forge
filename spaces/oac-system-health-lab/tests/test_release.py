@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 SPACE_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SPACE_ROOT))
-import verify_release as release  # noqa: E402
+import verify_release as release
 
 
 class ReleaseContractTests(unittest.TestCase):

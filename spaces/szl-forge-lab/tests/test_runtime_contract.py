@@ -64,7 +64,7 @@ class RuntimeContractTests(unittest.TestCase):
         app = FastAPI()
 
         @app.get("/{full_path:path}")
-        async def fallback(full_path: str):  # noqa: ARG001
+        async def fallback(full_path: str):
             return HTMLResponse("<html>fallback</html>")
 
         result = contract.register_contract_routes(app, get_status)

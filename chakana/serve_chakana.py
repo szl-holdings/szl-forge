@@ -104,13 +104,13 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", "0"))
         return json.loads(self.rfile.read(length) or b"{}")
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         if self.path in ("/", "/health", "/v1/models"):
             self._send(200, availability())
             return
         self._send(404, {"detail": "not found"})
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         state = availability()
         if state["status"] != "READY":
             self._send(
@@ -174,7 +174,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._send(404, {"detail": "not found"})
 
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
+    def log_message(self, format: str, *args: Any) -> None:
         print("[chakana-serve]", args[0] if args else format)
 
 

@@ -28,9 +28,9 @@ if (
 ):
     sys.path.insert(0, str(SOURCE_ROOT))
 
-from owned_agent_control import __version__  # noqa: E402
-import owned_agent_control.controller as controller  # noqa: E402
-from owned_agent_control.controller import (  # noqa: E402
+from owned_agent_control import __version__
+import owned_agent_control.controller as controller
+from owned_agent_control.controller import (
     CONTEXT_EVIDENCE_SCHEMA,
     PROGRAM_VERSION,
     ContextGenerationError,
