@@ -98,6 +98,10 @@ def _effective_training_values(config: dict) -> dict:
     if not isinstance(pack, bool):
         fail_closed("LAUNCH_CONFIG_INVALID: pack must be a boolean")
     values["pack"] = pack
+    steps = config.get("max_steps", -1)
+    if type(steps) is not int or (steps != -1 and steps < 1):
+        fail_closed("LAUNCH_CONFIG_INVALID: max_steps must be a positive integer when supplied")
+    values["max_steps"] = steps
     return values
 
 

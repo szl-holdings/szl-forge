@@ -312,6 +312,14 @@ def evaluate(
         codes.append("LAUNCH_SAMPLE_CAP_FORBIDDEN")
         errors.append("max_samples cannot shrink a corpus that cleared the launch floor")
 
+    # A bounded optimizer-step budget is part of admission, not an optional
+    # hint. A bool/float/string or nonpositive limit must fail before GPU load.
+    if "max_steps" in config:
+        steps = config["max_steps"]
+        if type(steps) is not int or steps < 1:
+            codes.append("LAUNCH_CONFIG_INVALID")
+            errors.append("max_steps must be a positive integer when supplied")
+
     student_id, student_revision, pin_codes, pin_errors = _pin(_student_pin(config), "student")
     codes.extend(pin_codes)
     errors.extend(pin_errors)
