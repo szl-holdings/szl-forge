@@ -98,6 +98,10 @@ def _effective_training_values(config: dict) -> dict:
     if not isinstance(pack, bool):
         fail_closed("LAUNCH_CONFIG_INVALID: pack must be a boolean")
     values["pack"] = pack
+    steps = config.get("max_steps", -1)
+    if type(steps) is not int or (steps != -1 and steps < 1):
+        fail_closed("LAUNCH_CONFIG_INVALID: max_steps must be a positive integer when supplied")
+    values["max_steps"] = steps
     return values
 
 
@@ -300,6 +304,7 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
             gradient_accumulation_steps=args["grad_accum"],
             num_train_epochs=args["epochs"],
             learning_rate=args["lr"],
+            max_steps=args["max_steps"],
             logging_steps=10,
             save_steps=200,
             save_total_limit=3,
@@ -362,6 +367,7 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
         "seqlen": args["seqlen"],
         "pack": args["pack"],
         "seed": args["seed"],
+        "max_steps": args["max_steps"],
         "steps": int(trainer.state.global_step),
         "final_loss": float(
             trainer.state.log_history[-1].get("train_loss", float("nan"))
