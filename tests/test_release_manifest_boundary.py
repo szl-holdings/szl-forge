@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -86,13 +87,46 @@ class ReleaseManifestBoundaryTests(unittest.TestCase):
         result, body = self.invoke()
         self.assertEqual(result.returncode, 0, result.stderr)
         output = json.loads(body)
-        self.assertEqual(output["schema"], "szl.run-manifest/v1")
+        self.assertEqual(output["schema"], "szl.run-manifest/v2")
         self.assertEqual(output["eval"], VALID)
         self.assertEqual(output["subject"]["git_sha"], self.revision)
         self.assertEqual(output["subject"]["workflow_run"], RUN)
         self.assertIs(output["signatures"]["manifest"], False)
         self.assertIs(output["conformance"]["all_vectors_passed"], False)
         self.assertEqual(output["chain"]["prev_hash"], "genesis")
+
+    def test_subject_records_no_host_path(self):
+        result, body = self.invoke()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output = json.loads(body)
+        self.assertNotIn("model_dir", output["subject"])
+        path = output["subject"]["path"]
+        self.assertEqual(path["scope"], "EXTERNAL")
+        self.assertIsNone(path["value"])
+        self.assertEqual(path["kind"], "directory")
+        # Content identity must be present and explicitly null, not silently absent.
+        self.assertIn("sha256", path)
+        self.assertIsNone(path["sha256"])
+        text = body.decode("utf-8")
+        self.assertNotIn(str(Path(tempfile.gettempdir())), text)
+        self.assertNotIn("Users\\", text)
+        self.assertNotIn("Users/", text)
+        self.assertNotIn("\\", text)
+
+    def test_repo_relative_target_is_recorded_as_posix_relative(self):
+        record = EMITTER.receipt_path(ROOT / "scripts")
+        self.assertEqual(record["scope"], "REPO")
+        self.assertEqual(record["value"], "scripts")
+        self.assertEqual(record["kind"], "directory")
+        self.assertIsNone(record["sha256"])
+        self.assertNotIn(str(ROOT), json.dumps(record))
+
+    def test_file_target_carries_content_identity(self):
+        record = EMITTER.receipt_path(SCRIPT)
+        self.assertEqual(record["scope"], "REPO")
+        self.assertEqual(record["value"], "scripts/emit_run_manifest.py")
+        self.assertEqual(record["kind"], "file")
+        self.assertEqual(record["sha256"], hashlib.sha256(SCRIPT.read_bytes()).hexdigest())
 
     def test_false_is_preserved_not_promoted(self):
         result, body = self.invoke(evaluation={**VALID, "heldout_passed": False,
