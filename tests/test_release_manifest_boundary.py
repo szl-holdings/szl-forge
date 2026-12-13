@@ -7,7 +7,6 @@ import importlib.util
 import io
 import json
 import os
-import re
 from pathlib import Path
 import subprocess
 import sys
@@ -109,7 +108,7 @@ class ReleaseManifestBoundaryTests(unittest.TestCase):
         self.assertNotIn(str(Path(tempfile.gettempdir())), text)
         self.assertNotIn("Users\\", text)
         self.assertNotIn("Users/", text)
-        self.assertIsNone(re.search(r"[A-Za-z]:[\\/]", text), text)
+        self.assertNotIn("\\", text)
 
     def test_repo_relative_target_is_recorded_as_posix_relative(self):
         record = EMITTER.receipt_path(ROOT / "scripts")
