@@ -28,6 +28,7 @@ REGISTRY = Path(__file__).resolve().parents[1] / "publishing/kernel-hub-ownershi
 MAX_PAGE_BYTES = 8_000_000
 MAX_PAGES = 25
 MAX_ITEMS = 2500
+MAX_DETAIL_REQUESTS = 50
 
 # Preserve the v1 generator declarations without inventing source repository paths.
 DATASET_GENERATORS_KNOWN = {
@@ -137,6 +138,29 @@ def next_page(link, api):
     return target
 
 
+def hydrate_kernel_details(items, token, state, fetch=hf):
+    """Kernel listings carry only id and files; revision and visibility live on
+    the detail endpoint. Unread details stay explicitly unavailable."""
+    state["detail_requests"] = state["detail_failures"] = 0
+    for item in items:
+        if isinstance(item.get("sha"), str) and isinstance(item.get("private"), bool):
+            continue
+        if state["detail_requests"] >= MAX_DETAIL_REQUESTS:
+            raise ValueError("kernel detail budget exceeded")
+        state["detail_requests"] += 1
+        try:
+            detail, _ = fetch(f"/api/kernels/{item['id']}", token)
+        except (OSError, ValueError):
+            state["detail_failures"] += 1
+            continue
+        if not isinstance(detail, dict) or detail.get("id") != item["id"]:
+            state["detail_failures"] += 1
+            continue
+        for field in ("sha", "private", "lastModified"):
+            if field in detail:
+                item[field] = detail[field]
+
+
 def collect_inventory(token, fetch=hf):
     """Record collection failures separately from an observed empty namespace."""
     inventory, coverage = {}, {}
@@ -169,6 +193,10 @@ def collect_inventory(token, fetch=hf):
                     items.append(item)
                 state["pages"] += 1
                 url = next_page(link, api)
+            if kind == "kernel":
+                hydrate_kernel_details(items, token, state, fetch)
+                if state["detail_failures"]:
+                    state["state"] = "PARTIAL"
         except (OSError, ValueError) as error:
             # Do not serialize exception text, URLs or tokens into a review artifact.
             state["state"] = "PARTIAL" if items else "UNAVAILABLE"
@@ -304,6 +332,7 @@ def build_manifest(inventory, coverage, kernel_sources, authenticated=False):
             "not_bound_means": "explicit gap with owner and next inspection - never silently zero",
             "binding_means": "declared source mapping only; source revision and artifact equivalence not verified",
             "weight_files_mean": "recognized filenames only; no claim of training, payload integrity or quality",
+            "kernel_metadata": "revision and visibility read from the kernel detail endpoint; the listing omits them",
             "qualification": "NOT_REASSESSED; existing declared labels are not new measurement or approval",
             "visibility": "review private and unknown-visibility rows before sharing or publication",
         },
