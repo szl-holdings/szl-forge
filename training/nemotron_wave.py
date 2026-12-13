@@ -223,6 +223,7 @@ def train_after_gates(
         "seqlen": args["seqlen"],
         "pack": args["pack"],
         "seed": args["seed"],
+        "max_steps": args["max_steps"],
         "steps": int(trainer.state.global_step),
         "final_loss": float(
             trainer.state.log_history[-1].get("train_loss", float("nan"))

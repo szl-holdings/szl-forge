@@ -304,6 +304,7 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
             gradient_accumulation_steps=args["grad_accum"],
             num_train_epochs=args["epochs"],
             learning_rate=args["lr"],
+            max_steps=args["max_steps"],
             logging_steps=10,
             save_steps=200,
             save_total_limit=3,
@@ -366,6 +367,7 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
         "seqlen": args["seqlen"],
         "pack": args["pack"],
         "seed": args["seed"],
+        "max_steps": args["max_steps"],
         "steps": int(trainer.state.global_step),
         "final_loss": float(
             trainer.state.log_history[-1].get("train_loss", float("nan"))
