@@ -102,6 +102,28 @@ def _effective_training_values(config: dict) -> dict:
     if type(steps) is not int or (steps != -1 and steps < 1):
         fail_closed("LAUNCH_CONFIG_INVALID: max_steps must be a positive integer when supplied")
     values["max_steps"] = steps
+    save_steps = config.get("save_steps", 200)
+    if type(save_steps) is not int or save_steps < 1:
+        fail_closed(
+            "LAUNCH_CONFIG_INVALID: save_steps must be a positive integer when supplied"
+        )
+    values["save_steps"] = save_steps
+    save_total_limit = config.get("save_total_limit", 3)
+    if type(save_total_limit) is not int or save_total_limit < 1:
+        fail_closed(
+            "LAUNCH_CONFIG_INVALID: save_total_limit must be a positive integer when supplied"
+        )
+    values["save_total_limit"] = save_total_limit
+    save_strategy = config.get("save_strategy", "steps")
+    if save_strategy not in ("steps", "epoch", "no"):
+        fail_closed(
+            "LAUNCH_CONFIG_INVALID: save_strategy must be one of steps, epoch, no"
+        )
+    values["save_strategy"] = save_strategy
+    resume_from_checkpoint = config.get("resume_from_checkpoint", False)
+    if not isinstance(resume_from_checkpoint, bool):
+        fail_closed("LAUNCH_CONFIG_INVALID: resume_from_checkpoint must be a boolean")
+    values["resume_from_checkpoint"] = resume_from_checkpoint
     return values
 
 
@@ -306,8 +328,9 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
             learning_rate=args["lr"],
             max_steps=args["max_steps"],
             logging_steps=10,
-            save_steps=200,
-            save_total_limit=3,
+            save_steps=args["save_steps"],
+            save_total_limit=args["save_total_limit"],
+            save_strategy=args["save_strategy"],
             **compat.precision_kwargs(torch),
             packing=args["pack"],
             max_length=args["seqlen"],
@@ -348,8 +371,20 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
     if args["log_repo_id"]:
         threading.Thread(target=_forward_logs, daemon=True).start()
 
+    resume = None
+    if args["resume_from_checkpoint"]:
+        checkpoints = sorted(
+            (path for path in Path(args["out"]).glob("checkpoint-*") if path.is_dir()),
+            key=lambda path: int(path.name.rsplit("-", 1)[-1]),
+        )
+        if checkpoints:
+            resume = str(checkpoints[-1])
+            print(f"resuming from {resume}")
+        else:
+            print("resume requested but no checkpoint-* present; starting fresh")
+
     print("training start")
-    trainer.train()
+    trainer.train(resume_from_checkpoint=resume)
     trainer.save_model(str(args["out"]))
     tokenizer.save_pretrained(str(args["out"]))
 
@@ -368,6 +403,7 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
         "pack": args["pack"],
         "seed": args["seed"],
         "max_steps": args["max_steps"],
+        "save_steps": args["save_steps"],
         "steps": int(trainer.state.global_step),
         "final_loss": float(
             trainer.state.log_history[-1].get("train_loss", float("nan"))
