@@ -26,7 +26,7 @@ def test_dir_digest_matches_bakeoff_named_n_algorithm(tmp_path: Path) -> None:
         expected.update(payload)
     assert MODULE.dir_digest(tmp_path) == expected.hexdigest()
     sys.path.insert(0, str(ROOT / "chaski"))
-    import bakeoff_named_n  # noqa: E402
+    import bakeoff_named_n
 
     assert bakeoff_named_n.sha256_adapter(tmp_path) == MODULE.dir_digest(tmp_path)
 

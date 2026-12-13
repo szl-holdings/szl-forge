@@ -91,7 +91,7 @@ def scan_occurrences(root: Path, files) -> dict[str, list[str]]:
 def _import_v2(root: Path):
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
-    from v2.research import registry  # noqa: PLC0415
+    from v2.research import registry
 
     if registry.ROOT.resolve() != root.resolve():
         raise SystemExit(f"imported v2 from {registry.ROOT}, expected {root}; refusing")
@@ -146,7 +146,7 @@ class Context:
     def recomputed(self) -> dict[str, set[str]]:
         if self._recomputed is None:
             registry = _import_v2(self.root)
-            from v2.research import freeze, mutation  # noqa: PLC0415
+            from v2.research import freeze, mutation
 
             artifact = json.loads((registry.V2 / "ops-health" / freeze.MODEL_NAME).read_text(encoding="utf-8"))
             kernel_text = registry.KERNEL_PATH.read_bytes().decode("utf-8")
@@ -163,7 +163,7 @@ class Context:
         """Digests inside the verified governed-receipt directory, plus its directory digest."""
         if self._chain is None:
             _import_v2(self.root)
-            from v2.research import search  # noqa: PLC0415
+            from v2.research import search
 
             trace = json.loads((self.root / "v2/results/search_trace.json").read_text(encoding="utf-8"))
             receipts_dir = self.root / trace["receipts_dir_relpath"]

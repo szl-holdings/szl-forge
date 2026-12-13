@@ -18,7 +18,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-import oac_operational_health as kernel_module  # noqa: E402
+import oac_operational_health as kernel_module
 
 MODEL = ROOT / "operational-model" / "artifacts" / "model.json"
 RECEIPT = ROOT / "operational-model" / "artifacts" / "model-receipt.json"

@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import candidate_lib as lib  # noqa: E402
+import candidate_lib as lib
 
 
 def response_only_labels(full, prompt, max_length):

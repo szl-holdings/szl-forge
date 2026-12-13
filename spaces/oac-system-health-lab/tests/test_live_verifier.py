@@ -12,8 +12,8 @@ from unittest.mock import Mock, patch
 
 SPACE_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SPACE_ROOT))
-import verify_live as live  # noqa: E402
-import verify_release as release  # noqa: E402
+import verify_live as live
+import verify_release as release
 
 APPLICATION_SHA = "1234567890abcdef1234567890abcdef12345678"
 

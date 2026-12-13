@@ -873,7 +873,7 @@ def publish_and_verify(
             probes=probes,
             static=static,
         )
-    except Exception:  # noqa: BLE001 - preserve failed smoke evidence on any error
+    except Exception:
         plan["smoke_verification"]["state"] = "FAILED"
         raise
     plan["smoke_verification"]["state"] = "VERIFIED"

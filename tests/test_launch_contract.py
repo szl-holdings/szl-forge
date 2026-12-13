@@ -39,7 +39,7 @@ TRAIN = _load("szl_train_wave_under_test", ROOT / "training" / "train_wave.py")
 DPO = _load("szl_dpo_wave_under_test", ROOT / "training" / "dpo_wave.py")
 PREFLIGHT = _load("szl_training_preflight_under_test", ROOT / "training" / "preflight" / "preflight.py")
 sys.path.insert(0, str(ROOT / "tools"))
-import forge_preflight  # noqa: E402
+import forge_preflight
 
 
 def _row(user: str, answer: str | None = None) -> dict:

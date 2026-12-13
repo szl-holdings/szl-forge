@@ -129,7 +129,7 @@ class _MockHandler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             return
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         state: _MockState = self.server.state  # type: ignore[attr-defined]
         if self.path.startswith("/health"):
             self._send(200, {"status": "ok"})
@@ -139,7 +139,7 @@ class _MockHandler(BaseHTTPRequestHandler):
             return
         self._send(404, {"error": "not found"})
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         state: _MockState = self.server.state  # type: ignore[attr-defined]
         payload = self._read_json()
         if self.path.startswith("/pause") or self.path.startswith("/resume"):

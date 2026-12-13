@@ -12,7 +12,7 @@ from typing import Mapping
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from tools import publish_receiptagent_v3_public_card as writer  # noqa: E402
+from tools import publish_receiptagent_v3_public_card as writer
 
 WORKFLOW_PATH = ".github/workflows/publish-receiptagent-v3-public-card.yml"
 

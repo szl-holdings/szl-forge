@@ -58,7 +58,7 @@ def _package_versions() -> Dict[str, str]:
 def _cuda_state() -> Dict[str, Any]:
     """Import torch only if installed; never fail, never guess."""
     try:
-        import torch  # noqa: PLC0415 - intentional lazy optional import
+        import torch
     except Exception:
         return {
             "status": "UNAVAILABLE",

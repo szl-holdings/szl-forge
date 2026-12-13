@@ -63,7 +63,7 @@ def _prefix_lines(data: bytes, rows: int) -> bytes:
 
 def regenerate(root: Path, manifest_path: Path, out_dir: Path, *, compare_on_disk: bool) -> dict:
     sys.path.insert(0, str(root))
-    from v2.research import generator, make_data, registry, stage2  # noqa: E402  (frozen code)
+    from v2.research import generator, make_data, registry, stage2
 
     if registry.ROOT.resolve() != root.resolve():
         raise SystemExit(f"imported v2 from {registry.ROOT}, expected {root}; refusing")

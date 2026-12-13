@@ -16,11 +16,11 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import oac_clinical_resources  # noqa: E402
-import oac_stack_api as api  # noqa: E402
-import oac_stack_integration as integration  # noqa: E402
-from oac_operational_health import OperationalHealthKernel  # noqa: E402
-from oac_stack_integration import ClinicalKernel, ControlEvidenceModel  # noqa: E402
+import oac_clinical_resources
+import oac_stack_api as api
+import oac_stack_integration as integration
+from oac_operational_health import OperationalHealthKernel
+from oac_stack_integration import ClinicalKernel, ControlEvidenceModel
 
 
 FRONTEND = Path(__file__).resolve().parents[1] / "frontend"

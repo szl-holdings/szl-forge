@@ -47,10 +47,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None:
         self._send(200 if self.path in ("/", "/health") else 404, availability())
 
-    def do_POST(self) -> None:  # noqa: N802
+    def do_POST(self) -> None:
         state = availability()
         if state["status"] != "READY":
             self._send(
@@ -79,7 +79,7 @@ class Handler(BaseHTTPRequestHandler):
         text = tokenizer.decode(tokens[0], skip_special_tokens=True)
         self._send(200, {"base_model": base, "text": text, "proposal_only": True})
 
-    def log_message(self, format: str, *args: Any) -> None:  # noqa: A003
+    def log_message(self, format: str, *args: Any) -> None:
         print("[qwen35-v2-serve]", args[0] if args else format)
 
 

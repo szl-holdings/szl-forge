@@ -19,9 +19,9 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 pytest.importorskip("szl_nemo", reason="szl-nemo kernel not installed in this lane")
 
-from nemo_doctrine_gate import check_pair, gate_dataset, main  # noqa: E402
+from nemo_doctrine_gate import check_pair, gate_dataset, main
 
-from szl_nemo import verify_chain  # noqa: E402
+from szl_nemo import verify_chain
 
 R3_MIRROR = "R3_persona_finetune_affirm"
 

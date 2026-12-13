@@ -18,16 +18,16 @@ from typing import Any, Mapping, Sequence
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from frontier.evaluation.core import (  # noqa: E402
+from frontier.evaluation.core import (
     execute_case,
     file_sha256,
     http_json,
     select_cases,
 )
-from frontier.evaluation.failure import (  # noqa: E402
+from frontier.evaluation.failure import (
     make_provider_unavailable_receipt,
 )
-from frontier.evaluation.provider import (  # noqa: E402
+from frontier.evaluation.provider import (
     BASELINE_URL,
     PROVIDERS,
     ROUTER_URL,
@@ -35,9 +35,9 @@ from frontier.evaluation.provider import (  # noqa: E402
     choose_provider,
     exercise_fallback,
 )
-from frontier.evaluation.receipt import make_receipt, publish  # noqa: E402
-from frontier.evaluation.sealed_count import publish_sealed_count  # noqa: E402
-from frontier.evaluation.source import load_json, verify_source, write_json  # noqa: E402
+from frontier.evaluation.receipt import make_receipt, publish
+from frontier.evaluation.sealed_count import publish_sealed_count
+from frontier.evaluation.source import load_json, verify_source, write_json
 
 DATASET_ID = "SZLHOLDINGS/szl-frontier-evaluation-receipts"
 HEX40 = re.compile(r"^[0-9a-f]{40}$")

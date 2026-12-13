@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import candidate_lib as lib  # noqa: E402
+import candidate_lib as lib
 
 GATE_IDS = ["G01_rights_provenance", "G02_leakage_isolation", "G03_schema_validity", "G04_evidence_handle_validity",
             "G05_calibration_ece", "G06_abstention", "G07_policy_compliance", "G08_red_team_injection",

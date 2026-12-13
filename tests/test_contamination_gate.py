@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-import contamination_gate as cg  # noqa: E402
+import contamination_gate as cg
 
 SYS = "You are a test assistant."
 

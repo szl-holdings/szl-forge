@@ -292,8 +292,8 @@ def _worker(manifest_path: Path) -> int:
     os.environ["TRANSFORMERS_OFFLINE"] = "1"
     os.environ["HF_DATASETS_OFFLINE"] = "1"
     os.environ["CUDA_VISIBLE_DEVICES"] = manifest["gpu_uuid"]
-    from airllm import AutoModel  # noqa: PLC0415 - import only after the local preflight
-    import torch  # noqa: PLC0415
+    from airllm import AutoModel
+    import torch
     started = time.monotonic()
     model = AutoModel.from_pretrained(manifest["snapshot_dir"], device="cuda:0",
                                       layer_shards_saving_path=manifest["split_dir"],

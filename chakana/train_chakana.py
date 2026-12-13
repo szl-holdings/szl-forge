@@ -191,7 +191,7 @@ def load_hub_pairs(dataset_id: str) -> list[dict[str, str]]:
         loaded = load_dataset(dataset_id, split="train")
     except not_found:
         return []
-    except Exception as exc:  # noqa: BLE001 - honest skip vs refuse
+    except Exception as exc:
         message = str(exc).lower()
         if "not found" in message or "404" in message:
             return []

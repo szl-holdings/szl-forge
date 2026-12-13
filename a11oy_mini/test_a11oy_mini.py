@@ -17,8 +17,8 @@ ROOT = HERE.parent
 README = HERE / "README.md"
 
 sys.path.insert(0, str(HERE))
-import convert_a11oy_mini_gguf as convert  # noqa: E402
-import eval_a11oy_mini as evaluate  # noqa: E402
+import convert_a11oy_mini_gguf as convert
+import eval_a11oy_mini as evaluate
 
 
 class A11oyMiniKitTests(unittest.TestCase):
@@ -207,7 +207,7 @@ class A11oyMiniKitTests(unittest.TestCase):
             converter.write_text("# stub\n", encoding="utf-8")
             outfile = Path(tmp) / convert.F16_NAME
 
-            def fake_run(cmd, cwd=None):  # noqa: ANN001
+            def fake_run(cmd, cwd=None):
                 self.assertEqual(str(converter), cmd[1])
                 self.assertEqual(str(merged), cmd[2])
                 self.assertIn("--outtype", cmd)

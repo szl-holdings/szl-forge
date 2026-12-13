@@ -22,7 +22,7 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from oac_live_transport_bridge import (  # noqa: E402
+from oac_live_transport_bridge import (
     FileDropTransport,
     IngestOutcome,
     IngestRejected,

@@ -10,7 +10,7 @@ import pytest
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import candidate_lib as lib  # noqa: E402
+import candidate_lib as lib
 
 
 def test_candidate_contract_fields():

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CHASKI = ROOT / "chaski"
 BAKEOFF = CHASKI / "bakeoff_named_n.py"
 sys.path.insert(0, str(CHASKI))
-import bakeoff_named_n as bakeoff  # noqa: E402
+import bakeoff_named_n as bakeoff
 
 CANONICAL_BASE = bakeoff.CANONICAL_BASE
 PARENT_HUB = bakeoff.PARENT_HUB

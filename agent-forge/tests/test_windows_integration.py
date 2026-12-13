@@ -10,7 +10,7 @@ SOURCE_ROOT = Path(__file__).resolve().parents[1] / "src"
 if os.environ.get("OAC_TEST_INSTALLED_PACKAGE") != "1" and str(SOURCE_ROOT) not in sys.path:
     sys.path.insert(0, str(SOURCE_ROOT))
 
-from owned_agent_control.controller import self_test  # noqa: E402
+from owned_agent_control.controller import self_test
 
 
 @unittest.skipUnless(os.name == "nt", "requires real Windows Job Object enforcement")
