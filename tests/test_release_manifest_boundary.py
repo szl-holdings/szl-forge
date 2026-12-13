@@ -104,6 +104,9 @@ class ReleaseManifestBoundaryTests(unittest.TestCase):
         self.assertEqual(path["scope"], "EXTERNAL")
         self.assertIsNone(path["value"])
         self.assertEqual(path["kind"], "directory")
+        # Content identity must be present and explicitly null, not silently absent.
+        self.assertIn("sha256", path)
+        self.assertIsNone(path["sha256"])
         text = body.decode("utf-8")
         self.assertNotIn(str(Path(tempfile.gettempdir())), text)
         self.assertNotIn("Users\\", text)
@@ -115,6 +118,7 @@ class ReleaseManifestBoundaryTests(unittest.TestCase):
         self.assertEqual(record["scope"], "REPO")
         self.assertEqual(record["value"], "scripts")
         self.assertEqual(record["kind"], "directory")
+        self.assertIsNone(record["sha256"])
         self.assertNotIn(str(ROOT), json.dumps(record))
 
     def test_file_target_carries_content_identity(self):

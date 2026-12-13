@@ -157,22 +157,21 @@ def sha256_file(p: pathlib.Path) -> str:
 def receipt_path(target: pathlib.Path, root: pathlib.Path = ROOT) -> dict:
     """Record where an input lived without binding the receipt to one host.
 
-    Navigation is repo-relative POSIX. A target outside the checkout keeps only
-    its scope and content identity, never the host path. Directory contents are
-    bound by model_bom_sha256 rather than by this field.
+    Navigation is repo-relative POSIX; a target outside the checkout records
+    scope only, never the host path. Content identity is the file digest, and it
+    is explicitly null for a directory or an absent target: a directory's
+    contents are bound by model_bom_sha256, not by this field.
     """
     resolved = pathlib.Path(target).resolve()
     root = pathlib.Path(root).resolve()
     inside = resolved.is_relative_to(root)
     kind = "directory" if resolved.is_dir() else "file" if resolved.is_file() else "absent"
-    record = {
+    return {
         "scope": "REPO" if inside else "EXTERNAL",
         "value": resolved.relative_to(root).as_posix() if inside else None,
         "kind": kind,
+        "sha256": sha256_file(resolved) if kind == "file" else None,
     }
-    if kind == "file":
-        record["sha256"] = sha256_file(resolved)
-    return record
 
 
 def main() -> int:
