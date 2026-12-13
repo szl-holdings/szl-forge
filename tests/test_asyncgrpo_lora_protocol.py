@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from _symlink_support import SYMLINK_SKIP_REASON, SYMLINK_SUPPORTED
+
 from frontier.asyncgrpo_lora_protocol import (
     ProtocolError,
     ProtocolServer,
@@ -35,6 +37,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertGreaterEqual(measured["adapterOnlySyncPauseSeconds"], 0.0)
         self.assertGreaterEqual(measured["mergedSyncPauseSeconds"], 0.0)
 
+    @unittest.skipUnless(SYMLINK_SUPPORTED, SYMLINK_SKIP_REASON)
     def test_symlink_escape_is_rejected_at_use(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "run"

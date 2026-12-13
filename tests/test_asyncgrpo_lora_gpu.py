@@ -9,6 +9,8 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from _symlink_support import SYMLINK_SKIP_REASON, SYMLINK_SUPPORTED
+
 from frontier.asyncgrpo_lora_contract import EvaluationContractError
 from frontier.asyncgrpo_lora_gpu import (
     GPU_FIELDS,
@@ -399,6 +401,7 @@ class GpuBackendTests(unittest.TestCase):
             finally:
                 server.close()
 
+    @unittest.skipUnless(SYMLINK_SUPPORTED, SYMLINK_SKIP_REASON)
     def test_load_lora_rejects_symlink_and_partial_before_http(self) -> None:
         client = VllmEvalClient("127.0.0.1", 1)
         with tempfile.TemporaryDirectory() as tmp:
@@ -505,6 +508,7 @@ class GpuBackendTests(unittest.TestCase):
             for server in servers:
                 server.close()
 
+    @unittest.skipUnless(SYMLINK_SUPPORTED, SYMLINK_SKIP_REASON)
     def test_materialize_refuses_symlink_source(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
