@@ -11,6 +11,8 @@ Emits exactly the schema the model-publish-gate publish job checks:
   conformance.all_vectors_passed (True only with --conformance-passed, set by
                                   the conformance job after run_vectors.py)
   release.kind                   (patch|minor|major; 'major' needs allow_major)
+  subject.path                   (scope+repo-relative value; a host path is never
+                                  recorded, and content identity is a digest)
 
 Fail-closed: exit 1 if required inputs are missing/malformed.
 Stdlib only. Timestamps are UTC ISO-8601; canonical JSON (sorted keys) so the
@@ -152,6 +154,27 @@ def sha256_file(p: pathlib.Path) -> str:
     return h.hexdigest()
 
 
+def receipt_path(target: pathlib.Path, root: pathlib.Path = ROOT) -> dict:
+    """Record where an input lived without binding the receipt to one host.
+
+    Navigation is repo-relative POSIX. A target outside the checkout keeps only
+    its scope and content identity, never the host path. Directory contents are
+    bound by model_bom_sha256 rather than by this field.
+    """
+    resolved = pathlib.Path(target).resolve()
+    root = pathlib.Path(root).resolve()
+    inside = resolved.is_relative_to(root)
+    kind = "directory" if resolved.is_dir() else "file" if resolved.is_file() else "absent"
+    record = {
+        "scope": "REPO" if inside else "EXTERNAL",
+        "value": resolved.relative_to(root).as_posix() if inside else None,
+        "kind": kind,
+    }
+    if kind == "file":
+        record["sha256"] = sha256_file(resolved)
+    return record
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model-dir", required=True)
@@ -183,10 +206,10 @@ def main() -> int:
     git_sha = a.git_sha
 
     manifest = {
-        "schema": "szl.run-manifest/v1",
+        "schema": "szl.run-manifest/v2",
         "issued_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "subject": {
-            "model_dir": str(md),
+            "path": receipt_path(md),
             "git_sha": git_sha,
             "workflow_run": a.workflow_run,
         },
