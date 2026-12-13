@@ -22,6 +22,13 @@ def run(cmd, cwd=None):
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
+def converter_record(llama_cpp):
+    """Identify the converter by filename and revision; a host directory is not evidence."""
+    conv = Path(llama_cpp) / "convert_hf_to_gguf.py"
+    code, out = run(["git", "-C", str(llama_cpp), "rev-parse", "HEAD"])
+    return {"path": conv.name, "git_rev": out.strip() if code == 0 else None}
+
+
 def find_bin(root, *names):
     for n in names:
         for pat in (n, n + ".exe"):
@@ -66,8 +73,7 @@ def main():
               "agreement": None, "threshold": gates["quant_parity_min"], "detail": "no llama.cpp"}
     if args.llama_cpp and (Path(args.llama_cpp) / "convert_hf_to_gguf.py").is_file():
         conv = Path(args.llama_cpp) / "convert_hf_to_gguf.py"
-        code, out = run(["git", "-C", str(args.llama_cpp), "rev-parse", "HEAD"])
-        manifest["converter"] = {"path": str(conv), "git_rev": out.strip() if code == 0 else None}
+        manifest["converter"] = converter_record(args.llama_cpp)
         f16 = gguf_dir / f"{slug}-F16.gguf"
         code, out = run([sys.executable, str(conv), str(merged), "--outtype", "f16", "--outfile", str(f16)])
         if code != 0 or not f16.is_file():
