@@ -18,11 +18,15 @@ import datetime as dt
 import hashlib
 import json
 from pathlib import Path
+import re
 import sys
 
 POLICY_SCHEMA = "szl.estate-visibility-policy/v1"
 RECEIPT_SCHEMA = "szl.estate-visibility-receipt/v1"
 TYPES = {"model", "dataset", "space", "kernel"}
+KEY_PATTERN = re.compile(
+    r"(?:model|dataset|space|kernel)/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z"
+)
 ASSET_LIMIT = 100
 
 
@@ -52,8 +56,8 @@ def load_policy(policy):
     allow = policy.get("public_allowlist")
     if not isinstance(allow, list):
         raise SystemExit("policy: PUBLIC_ALLOWLIST_REQUIRED")
-    if not all(isinstance(asset, str) and asset for asset in allow):
-        raise SystemExit("policy: ALLOWLIST_ENTRIES_MUST_BE_ASSET_IDS")
+    if not all(isinstance(key, str) and KEY_PATTERN.match(key) for key in allow):
+        raise SystemExit("policy: ALLOWLIST_ENTRIES_MUST_BE_TYPED_ASSET_KEYS")
     if len(set(allow)) != len(allow):
         raise SystemExit("policy: DUPLICATE_ALLOWLIST_ENTRY")
     pending = policy.get("public_pending_review", [])
@@ -64,8 +68,8 @@ def load_policy(policy):
         if not isinstance(entry, dict) or not set(entry) >= {"asset", "review_by"}:
             raise SystemExit("policy: MALFORMED_PENDING_REVIEW_ENTRY")
         asset = entry["asset"]
-        if not isinstance(asset, str) or not asset:
-            raise SystemExit("policy: PENDING_REVIEW_ENTRY_NEEDS_ASSET")
+        if not isinstance(asset, str) or not KEY_PATTERN.match(asset):
+            raise SystemExit("policy: PENDING_REVIEW_ENTRY_NEEDS_TYPED_ASSET_KEY")
         if asset in deadlines:
             raise SystemExit("policy: DUPLICATE_PENDING_REVIEW_ENTRY")
         if asset in allow:
@@ -89,10 +93,11 @@ def observe(manifest):
         if kind not in TYPES or not isinstance(asset, str) or "/" not in asset:
             raise SystemExit("manifest: MALFORMED_ROW_IDENTITY")
         if not isinstance(private, bool):
-            raise SystemExit(f"manifest: UNKNOWN_VISIBILITY for {asset}")
-        if asset in observed:
+            raise SystemExit(f"manifest: UNKNOWN_VISIBILITY for {kind}/{asset}")
+        key = f"{kind}/{asset}"
+        if key in observed:
             raise SystemExit("manifest: DUPLICATE_ASSET_IDENTITY")
-        observed[asset] = private
+        observed[key] = private
     return observed, manifest.get("inventory_state"), manifest.get("collection_scope")
 
 

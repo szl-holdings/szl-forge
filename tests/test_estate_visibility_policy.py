@@ -19,15 +19,23 @@ SPEC.loader.exec_module(visibility)
 NOW = datetime(2026, 12, 14, tzinfo=timezone.utc)
 
 
+def key(name, kind="model"):
+    return f"{kind}/SZLHOLDINGS/{name}"
+
+
 def manifest(*rows, state="COMPLETE_OBSERVED_SCOPE", scope="TOKEN_VISIBLE"):
     return {
         "inventory_state": state,
         "collection_scope": scope,
         "rows": [
-            {"type": "model", "asset": f"SZLHOLDINGS/{name}", "private": private}
-            for name, private in rows
+            {"type": kind, "asset": f"SZLHOLDINGS/{name}", "private": private}
+            for name, private, kind in rows
         ],
     }
+
+
+def row(name, private, kind="model"):
+    return (name, private, kind)
 
 
 def policy(**fields):
@@ -45,48 +53,60 @@ def observed(*rows, **kwargs):
 
 
 def test_private_estate_passes():
-    assets, state, scope = observed(("hidden", True))
+    assets, state, scope = observed(row("hidden", True))
     result = visibility.check(assets, set(), {}, NOW)
     assert result["undeclared_public"] == []
     assert (state, scope) == ("COMPLETE_OBSERVED_SCOPE", "TOKEN_VISIBLE")
 
 
 def test_public_asset_without_a_declared_contract_is_a_violation():
-    assets, _, _ = observed(("shown", False))
+    assets, _, _ = observed(row("shown", False))
     result = visibility.check(assets, set(), {}, NOW)
     assert result["undeclared_public"] == [
-        "SZLHOLDINGS/shown (no declared public contract)"
+        f"{key('shown')} (no declared public contract)"
     ]
 
 
 def test_allowlisted_public_asset_is_declared():
-    assets, _, _ = observed(("shown", False))
-    assert (
-        visibility.check(assets, {"SZLHOLDINGS/shown"}, {}, NOW)["undeclared_public"]
-        == []
-    )
+    assets, _, _ = observed(row("shown", False))
+    assert visibility.check(assets, {key("shown")}, {}, NOW)["undeclared_public"] == []
 
 
 def test_live_review_deadline_holds_exposure_open():
-    assets, _, _ = observed(("shown", False))
-    deadlines = {"SZLHOLDINGS/shown": NOW + timedelta(days=7)}
+    assets, _, _ = observed(row("shown", False))
+    deadlines = {key("shown"): NOW + timedelta(days=7)}
     assert visibility.check(assets, set(), deadlines, NOW)["undeclared_public"] == []
 
 
 def test_expired_review_deadline_cannot_renew_exposure():
-    assets, _, _ = observed(("shown", False))
-    deadlines = {"SZLHOLDINGS/shown": NOW - timedelta(seconds=1)}
+    assets, _, _ = observed(row("shown", False))
+    deadlines = {key("shown"): NOW - timedelta(seconds=1)}
     result = visibility.check(assets, set(), deadlines, NOW)
     assert result["expired_public_review"] == [
-        "SZLHOLDINGS/shown (review deadline passed)"
+        f"{key('shown')} (review deadline passed)"
     ]
     assert result["undeclared_public"] == []
 
 
 def test_allowlisted_asset_that_is_private_is_reported():
-    assets, _, _ = observed(("hidden", True))
-    result = visibility.check(assets, {"SZLHOLDINGS/hidden"}, {}, NOW)
-    assert result["allowlisted_but_private"] == ["SZLHOLDINGS/hidden"]
+    assets, _, _ = observed(row("hidden", True))
+    assert visibility.check(assets, {key("hidden")}, {}, NOW)[
+        "allowlisted_but_private"
+    ] == [key("hidden")]
+
+
+def test_one_name_in_two_namespaces_is_two_assets():
+    assets, _, _ = observed(
+        row("wave-logs", False, "dataset"), row("wave-logs", True, "model")
+    )
+    assert assets == {
+        key("wave-logs", "dataset"): False,
+        key("wave-logs", "model"): True,
+    }
+    result = visibility.check(assets, {key("wave-logs", "model")}, {}, NOW)
+    assert result["undeclared_public"] == [
+        f"{key('wave-logs', 'dataset')} (no declared public contract)"
+    ]
 
 
 @pytest.mark.parametrize(
@@ -94,28 +114,31 @@ def test_allowlisted_asset_that_is_private_is_reported():
     [
         {"schema": "wrong"},
         {"schema": "szl.estate-visibility-policy/v1"},
-        policy(public_allowlist="SZLHOLDINGS/a"),
+        policy(public_allowlist="model/SZLHOLDINGS/a"),
         policy(public_allowlist=[""]),
-        policy(public_allowlist=["SZLHOLDINGS/a", "SZLHOLDINGS/a"]),
-        policy(public_pending_review=[{"asset": "SZLHOLDINGS/a"}]),
+        policy(public_allowlist=["SZLHOLDINGS/a"]),
+        policy(public_allowlist=["widget/SZLHOLDINGS/a"]),
+        policy(public_allowlist=[key("a"), key("a")]),
+        policy(public_pending_review=[{"asset": key("a")}]),
         policy(
             public_pending_review=[{"asset": "", "review_by": "2027-01-01T00:00:00Z"}]
         ),
         policy(
             public_pending_review=[
-                {"asset": "SZLHOLDINGS/a", "review_by": "not-a-date"}
-            ]
-        ),
-        policy(
-            public_pending_review=[
-                {"asset": "SZLHOLDINGS/a", "review_by": "2027-01-01T00:00:00Z"},
-                {"asset": "SZLHOLDINGS/a", "review_by": "2027-01-01T00:00:00Z"},
-            ]
-        ),
-        policy(
-            public_allowlist=["SZLHOLDINGS/a"],
-            public_pending_review=[
                 {"asset": "SZLHOLDINGS/a", "review_by": "2027-01-01T00:00:00Z"}
+            ]
+        ),
+        policy(public_pending_review=[{"asset": key("a"), "review_by": "not-a-date"}]),
+        policy(
+            public_pending_review=[
+                {"asset": key("a"), "review_by": "2027-01-01T00:00:00Z"},
+                {"asset": key("a"), "review_by": "2027-01-01T00:00:00Z"},
+            ]
+        ),
+        policy(
+            public_allowlist=[key("a")],
+            public_pending_review=[
+                {"asset": key("a"), "review_by": "2027-01-01T00:00:00Z"}
             ],
         ),
     ],
@@ -162,7 +185,7 @@ def _write(path, payload):
 def test_cli_passes_a_fully_declared_private_estate(tmp_path, capsys):
     args = [
         "--manifest",
-        str(_write(tmp_path / "m.json", manifest(("hidden", True)))),
+        str(_write(tmp_path / "m.json", manifest(row("hidden", True)))),
         "--policy",
         str(_write(tmp_path / "p.json", policy())),
         "--output",
@@ -178,7 +201,7 @@ def test_cli_passes_a_fully_declared_private_estate(tmp_path, capsys):
 def test_cli_fails_on_undeclared_public(tmp_path, capsys):
     args = [
         "--manifest",
-        str(_write(tmp_path / "m.json", manifest(("shown", False)))),
+        str(_write(tmp_path / "m.json", manifest(row("shown", False)))),
         "--policy",
         str(_write(tmp_path / "p.json", policy())),
         "--output",
@@ -197,7 +220,7 @@ def test_cli_refuses_an_anonymous_collection(tmp_path, capsys):
         str(
             _write(
                 tmp_path / "m.json",
-                manifest(("hidden", True), scope="ANONYMOUS_PUBLIC"),
+                manifest(row("hidden", True), scope="ANONYMOUS_PUBLIC"),
             )
         ),
         "--policy",

@@ -1,6 +1,7 @@
 {
   "schema": "szl.estate-visibility-policy/v1",
   "effective": "2026-12-14",
+  "key_format": "type/owner/name, because one repository name can exist in several Hub namespaces",
   "rule": "A Hugging Face asset is private unless it appears in public_allowlist with the public contract it serves. Every public asset outside that list is a violation, never a silent default.",
   "public_allowlist": [],
   "public_pending_review": [],
