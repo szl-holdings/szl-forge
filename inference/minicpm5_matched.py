@@ -11,8 +11,6 @@ import base64
 import os
 import platform
 import secrets
-import signal
-import subprocess
 import sys
 import tempfile
 import time
@@ -20,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from inference import minicpm5_gguf as g
+from inference.process_session import ProcessSession
 
 ROOT = Path(__file__).resolve().parents[1]
 GGUF_RUNNER_SHA = "e94f91230c25e712ae77b076a3bfabe60704ae70b244c8c8b12fb781dfa9a573"
@@ -169,24 +168,11 @@ def validate_pair(record: dict[str, Any]) -> None:
 
 def execute_child(command: list[str], timeout: float) -> int:
     """Kill the entire owned session on timeout, including a native grandchild."""
-    child = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.DEVNULL, start_new_session=True)
-    try:
-        return child.wait(timeout=timeout)
-    finally:
+    with ProcessSession(command, cwd=ROOT) as session:
         try:
-            os.killpg(child.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
-        try:
-            child.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            pass
-        # The group may outlive its leader; cleanup must not depend on poll().
-        try:
-            os.killpg(child.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-        child.wait(timeout=5)
+            return session.wait(timeout=timeout)
+        finally:
+            session.terminate_tree()
 
 
 def run(revision: str, output: Path) -> int:

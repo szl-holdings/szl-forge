@@ -10,23 +10,29 @@ from inference import minicpm5_matched as m
 
 
 class CleanupTests(unittest.TestCase):
+    """The contract is "the whole tree is terminated", not "killpg was called".
+
+    The previous form patched os.killpg, which does not exist on Windows, so the
+    tests failed there before any assertion ran. Asserting the session contract
+    keeps one test body valid on every platform; the mechanism itself is covered
+    by tests/test_process_session.py.
+    """
+
     def test_normal_child_exit_still_cleans_native_group(self):
-        with patch.object(m.subprocess, 'Popen') as start, patch.object(m.os, 'killpg') as kill:
-            child = start.return_value
-            child.pid = 12345
-            child.wait.return_value = 2
+        with patch.object(m, 'ProcessSession') as session_type:
+            session = session_type.return_value.__enter__.return_value
+            session.wait.return_value = 2
             self.assertEqual(m.execute_child(['fixture'], 10), 2)
-            self.assertTrue(start.call_args.kwargs['start_new_session'])
-            self.assertEqual([c.args for c in kill.call_args_list], [(12345, m.signal.SIGTERM), (12345, m.signal.SIGKILL)])
+            self.assertEqual(session_type.call_args.args[0], ['fixture'])
+            session.terminate_tree.assert_called_once()
 
     def test_timeout_cleans_entire_group_and_is_not_a_success(self):
-        with patch.object(m.subprocess, 'Popen') as start, patch.object(m.os, 'killpg') as kill:
-            child = start.return_value
-            child.pid = 12345
-            child.wait.side_effect = [subprocess.TimeoutExpired('fixture', 10), 1, 1]
+        with patch.object(m, 'ProcessSession') as session_type:
+            session = session_type.return_value.__enter__.return_value
+            session.wait.side_effect = subprocess.TimeoutExpired('fixture', 10)
             with self.assertRaises(subprocess.TimeoutExpired):
                 m.execute_child(['fixture'], 10)
-            self.assertEqual(kill.call_count, 2)
+            session.terminate_tree.assert_called_once()
 
     def test_preflight_never_reaches_process_or_network_for_bad_source(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(m, 'execute_child') as execute:
