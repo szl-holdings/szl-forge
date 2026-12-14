@@ -5,6 +5,11 @@
   "rule": "A Hugging Face asset is private unless an allowlist entry names the public contract it serves. A bare asset id is rejected: an undeclared allowlist entry is the same silent default this policy exists to prevent.",
   "public_allowlist": [
     {
+      "asset": "dataset/SZLHOLDINGS/SZLHOLDINGS",
+      "contract": "organization profile repository in the dataset namespace; public by Hub convention, no training payload",
+      "owner": "szl-holdings/szl-forge"
+    },
+    {
       "asset": "dataset/SZLHOLDINGS/a11oy-verifiable-corpus",
       "contract": "declared verifiable corpus backing the a11oy public surface",
       "owner": "szl-holdings/a11oy"
@@ -37,6 +42,11 @@
     {
       "asset": "model/SZLHOLDINGS/SZLHOLDINGS",
       "contract": "organization profile repository; public by Hub convention",
+      "owner": "szl-holdings/szl-forge"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/README",
+      "contract": "static organization profile README Space that renders the Hub org page; public by Hub convention",
       "owner": "szl-holdings/szl-forge"
     },
     {
