@@ -72,6 +72,41 @@ def test_incomplete_collection_is_never_a_pass(kwargs):
     assert result["verdict"] == "INCOMPLETE"
 
 
+def big_baseline(count=12):
+    return {f"model/SZLHOLDINGS/m{i}": SHA_A for i in range(count)}
+
+
+def test_wholesale_disappearance_is_a_collection_fault_not_deletion():
+    """2026-12-14: CI observed 73 of 534 assets with every namespace COMPLETE."""
+    rows = [("model", f"m{i}", SHA_A) for i in range(2)]
+    result = drift.compare(big_baseline(12), manifest(*rows))
+    assert len(result["removed"]) == 10
+    assert result["collapse_suspected"] is True
+    assert result["verdict"] == "INCOMPLETE"
+
+
+def test_small_reviewed_removal_is_not_accused_of_collapsing():
+    result = drift.compare(big_baseline(12), manifest(*[("model", f"m{i}", SHA_A) for i in range(11)]))
+    assert len(result["removed"]) == 1
+    assert result["collapse_suspected"] is False
+    assert result["verdict"] == "REGRESSION"
+
+
+def test_collapse_message_is_written_to_the_receipt():
+    receipt = Path("/tmp/collapse-receipt.json")
+    if receipt.exists():
+        receipt.unlink()
+    manifest_path = Path("/tmp/collapse-manifest.json")
+    manifest_path.write_text(json.dumps(manifest(("model", "m0", SHA_A))), encoding="utf-8")
+    baseline_path = Path("/tmp/collapse-baseline.json")
+    baseline_path.write_text(json.dumps(baseline_file(records(big_baseline(12)))), encoding="utf-8")
+    assert drift.main(["--baseline", str(baseline_path), "--manifest", str(manifest_path),
+                       "--output", str(receipt)]) == 2
+    written = json.loads(receipt.read_text())
+    assert written["collapse_suspected"] is True
+    assert written["removed_ratio"] == 0.9167
+
+
 def test_baseline_projection_keeps_identity_not_the_row_set():
     baseline = drift.baseline_from_manifest(manifest(("model", "szl-kernels", SHA_A)))
     assert baseline["schema"] == drift.BASELINE_SCHEMA

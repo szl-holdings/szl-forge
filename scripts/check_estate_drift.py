@@ -35,6 +35,14 @@ from pathlib import Path
 import sys
 
 BASELINE_SCHEMA = "szl.estate-drift-baseline/v1"
+# A wholesale disappearance is a collection fault far more often than a real
+# deletion: on 2026-12-14 a CI run observed 0 models, 0 datasets, 0 kernels and
+# 73 of 86 spaces yet reported every namespace COMPLETE. Reporting that as
+# REGRESSION sends someone hunting for deleted assets that were never deleted.
+COLLAPSE_RATIO = 0.5
+# A handful of removals is a normal reviewed deletion even on a tiny baseline,
+# so the ratio alone must not accuse a small estate of collapsing.
+COLLAPSE_MIN_REMOVED = 5
 RECEIPT_SCHEMA = "szl.estate-drift-receipt/v1"
 TYPES = ("model", "dataset", "space", "kernel")
 
@@ -107,7 +115,12 @@ def compare(baseline_assets, manifest):
     )
     metadata_unavailable = manifest["counts"].get("metadata_unavailable")
     incomplete = manifest.get("inventory_state") != "COMPLETE_OBSERVED_SCOPE"
+    collapsed = (bool(baseline_assets)
+                 and len(removed) >= COLLAPSE_MIN_REMOVED
+                 and len(removed) / len(baseline_assets) >= COLLAPSE_RATIO)
     if incomplete or not isinstance(metadata_unavailable, int) or metadata_unavailable:
+        verdict = "INCOMPLETE"
+    elif collapsed:
         verdict = "INCOMPLETE"
     elif removed or revoked:
         verdict = "REGRESSION"
@@ -124,6 +137,8 @@ def compare(baseline_assets, manifest):
         "metadata_unavailable": metadata_unavailable,
         "inventory_state": manifest.get("inventory_state"),
         "current_counts": manifest.get("counts"),
+        "collapse_suspected": collapsed,
+        "removed_ratio": round(len(removed) / len(baseline_assets), 4) if baseline_assets else None,
     }
 
 
@@ -169,7 +184,13 @@ def main(argv=None):
                       ("verdict", "added", "removed", "repinned", "revision_revoked")}, indent=1))
     print(f"drift receipt -> {receipt}")
     if result["verdict"] == "INCOMPLETE":
-        print("::error::estate collection incomplete or metadata unavailable")
+        if result["collapse_suspected"]:
+            print(f"::error::implausible collapse: {len(result['removed'])} of "
+                  f"{len(result['removed']) + len(result['repinned'])} baseline assets were not "
+                  "observed. Treat as a collection fault, not deletion, and check the collector "
+                  "before refreshing the baseline.")
+        else:
+            print("::error::estate collection incomplete or metadata unavailable")
         return 2
     if result["verdict"] == "REGRESSION":
         print("::error::estate lost assets or pinned revisions; review before refreshing the baseline")
