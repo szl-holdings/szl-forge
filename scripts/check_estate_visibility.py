@@ -53,13 +53,21 @@ def load_policy(policy):
     """Return the declared public surface; nothing here defaults to public."""
     if not isinstance(policy, dict) or policy.get("schema") != POLICY_SCHEMA:
         raise SystemExit("policy: UNRECOGNIZED_SCHEMA")
-    allow = policy.get("public_allowlist")
-    if not isinstance(allow, list):
+    declared = policy.get("public_allowlist")
+    if not isinstance(declared, list):
         raise SystemExit("policy: PUBLIC_ALLOWLIST_REQUIRED")
-    if not all(isinstance(key, str) and KEY_PATTERN.match(key) for key in allow):
-        raise SystemExit("policy: ALLOWLIST_ENTRIES_MUST_BE_TYPED_ASSET_KEYS")
-    if len(set(allow)) != len(allow):
-        raise SystemExit("policy: DUPLICATE_ALLOWLIST_ENTRY")
+    allow = set()
+    for entry in declared:
+        if not isinstance(entry, dict):
+            raise SystemExit("policy: ALLOWLIST_ENTRIES_MUST_DECLARE_A_CONTRACT")
+        key, contract = entry.get("asset"), entry.get("contract")
+        if not isinstance(key, str) or not KEY_PATTERN.match(key):
+            raise SystemExit("policy: ALLOWLIST_ENTRIES_MUST_BE_TYPED_ASSET_KEYS")
+        if not isinstance(contract, str) or len(contract.strip()) < 12:
+            raise SystemExit("policy: ALLOWLIST_ENTRY_NEEDS_A_NAMED_CONTRACT")
+        if key in allow:
+            raise SystemExit("policy: DUPLICATE_ALLOWLIST_ENTRY")
+        allow.add(key)
     pending = policy.get("public_pending_review", [])
     if not isinstance(pending, list):
         raise SystemExit("policy: PENDING_REVIEW_MUST_BE_A_LIST")
@@ -75,7 +83,7 @@ def load_policy(policy):
         if asset in allow:
             raise SystemExit("policy: ASSET_BOTH_ALLOWLISTED_AND_PENDING")
         deadlines[asset] = _deadline(entry["review_by"])
-    return set(allow), deadlines
+    return allow, deadlines
 
 
 def observe(manifest):

@@ -115,10 +115,27 @@ def test_one_name_in_two_namespaces_is_two_assets():
         {"schema": "wrong"},
         {"schema": "szl.estate-visibility-policy/v1"},
         policy(public_allowlist="model/SZLHOLDINGS/a"),
-        policy(public_allowlist=[""]),
-        policy(public_allowlist=["SZLHOLDINGS/a"]),
-        policy(public_allowlist=["widget/SZLHOLDINGS/a"]),
-        policy(public_allowlist=[key("a"), key("a")]),
+        policy(public_allowlist=["model/SZLHOLDINGS/a"]),
+        policy(public_allowlist=[{"asset": key("a")}]),
+        policy(public_allowlist=[{"asset": key("a"), "contract": "   "}]),
+        policy(public_allowlist=[{"asset": key("a"), "contract": "too short"}]),
+        policy(public_allowlist=[{"asset": "", "contract": "a real public contract"}]),
+        policy(
+            public_allowlist=[
+                {"asset": "SZLHOLDINGS/a", "contract": "a real public contract"}
+            ]
+        ),
+        policy(
+            public_allowlist=[
+                {"asset": "widget/SZLHOLDINGS/a", "contract": "a real public contract"}
+            ]
+        ),
+        policy(
+            public_allowlist=[
+                {"asset": key("a"), "contract": "a real public contract"},
+                {"asset": key("a"), "contract": "a second contract claim"},
+            ]
+        ),
         policy(public_pending_review=[{"asset": key("a")}]),
         policy(
             public_pending_review=[{"asset": "", "review_by": "2027-01-01T00:00:00Z"}]
@@ -136,7 +153,9 @@ def test_one_name_in_two_namespaces_is_two_assets():
             ]
         ),
         policy(
-            public_allowlist=[key("a")],
+            public_allowlist=[
+                {"asset": key("a"), "contract": "a real public contract"}
+            ],
             public_pending_review=[
                 {"asset": key("a"), "review_by": "2027-01-01T00:00:00Z"}
             ],
@@ -146,6 +165,17 @@ def test_one_name_in_two_namespaces_is_two_assets():
 def test_unusable_policy_is_rejected(payload):
     with pytest.raises(SystemExit):
         visibility.load_policy(payload)
+
+
+def test_a_declared_contract_is_accepted():
+    allow, deadlines = visibility.load_policy(
+        policy(
+            public_allowlist=[
+                {"asset": key("a"), "contract": "public product surface for vertical a"}
+            ]
+        )
+    )
+    assert allow == {key("a")} and deadlines == {}
 
 
 @pytest.mark.parametrize(
