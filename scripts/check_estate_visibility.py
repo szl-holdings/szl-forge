@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""Fail-closed private-by-default check for the Hugging Face artifact estate.
+
+`scripts/check_estate_drift.py` compares an *anonymous* collection against the
+committed baseline and decides loss and movement. An anonymous collection cannot
+see private assets, so it can never decide visibility. This reads an
+authenticated collection and enforces the declared visibility policy: an asset
+is private unless the policy names the public contract it serves.
+
+A pass means only that every observed public asset is declared. It is not
+qualification, promotion, source/artifact equivalence or production readiness.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+
+POLICY_SCHEMA = "szl.estate-visibility-policy/v1"
+RECEIPT_SCHEMA = "szl.estate-visibility-receipt/v1"
+TYPES = {"model", "dataset", "space", "kernel"}
+KEY_PATTERN = re.compile(
+    r"(?:model|dataset|space|kernel)/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z"
+)
+ASSET_LIMIT = 100
+
+
+def load_json(path, label):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except OSError as error:
+        raise SystemExit(f"{label}: UNREADABLE ({type(error).__name__})")
+    except json.JSONDecodeError:
+        raise SystemExit(f"{label}: NOT_JSON")
+
+
+def _deadline(value):
+    if not isinstance(value, str):
+        raise SystemExit("policy: REVIEW_DEADLINE_MUST_BE_ISO_8601")
+    try:
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        raise SystemExit("policy: REVIEW_DEADLINE_MUST_BE_ISO_8601")
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=dt.timezone.utc)
+
+
+def load_policy(policy):
+    """Return the declared public surface; nothing here defaults to public."""
+    if not isinstance(policy, dict) or policy.get("schema") != POLICY_SCHEMA:
+        raise SystemExit("policy: UNRECOGNIZED_SCHEMA")
+    declared = policy.get("public_allowlist")
+    if not isinstance(declared, list):
+        raise SystemExit("policy: PUBLIC_ALLOWLIST_REQUIRED")
+    allow = set()
+    for entry in declared:
+        if not isinstance(entry, dict):
+            raise SystemExit("policy: ALLOWLIST_ENTRIES_MUST_DECLARE_A_CONTRACT")
+        key, contract = entry.get("asset"), entry.get("contract")
+        if not isinstance(key, str) or not KEY_PATTERN.match(key):
+            raise SystemExit("policy: ALLOWLIST_ENTRIES_MUST_BE_TYPED_ASSET_KEYS")
+        if not isinstance(contract, str) or len(contract.strip()) < 12:
+            raise SystemExit("policy: ALLOWLIST_ENTRY_NEEDS_A_NAMED_CONTRACT")
+        if key in allow:
+            raise SystemExit("policy: DUPLICATE_ALLOWLIST_ENTRY")
+        allow.add(key)
+    pending = policy.get("public_pending_review", [])
+    if not isinstance(pending, list):
+        raise SystemExit("policy: PENDING_REVIEW_MUST_BE_A_LIST")
+    deadlines = {}
+    for entry in pending:
+        if not isinstance(entry, dict) or not set(entry) >= {"asset", "review_by"}:
+            raise SystemExit("policy: MALFORMED_PENDING_REVIEW_ENTRY")
+        asset = entry["asset"]
+        if not isinstance(asset, str) or not KEY_PATTERN.match(asset):
+            raise SystemExit("policy: PENDING_REVIEW_ENTRY_NEEDS_TYPED_ASSET_KEY")
+        if asset in deadlines:
+            raise SystemExit("policy: DUPLICATE_PENDING_REVIEW_ENTRY")
+        if asset in allow:
+            raise SystemExit("policy: ASSET_BOTH_ALLOWLISTED_AND_PENDING")
+        deadlines[asset] = _deadline(entry["review_by"])
+    return allow, deadlines
+
+
+def observe(manifest):
+    """Read visibility from an authenticated collection; unknown is fatal."""
+    if not isinstance(manifest, dict):
+        raise SystemExit("manifest: NOT_AN_OBJECT")
+    rows = manifest.get("rows")
+    if not isinstance(rows, list):
+        raise SystemExit("manifest: ROW_LIST_REQUIRED")
+    observed = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            raise SystemExit("manifest: MALFORMED_ROW")
+        kind, asset, private = row.get("type"), row.get("asset"), row.get("private")
+        if kind not in TYPES or not isinstance(asset, str) or "/" not in asset:
+            raise SystemExit("manifest: MALFORMED_ROW_IDENTITY")
+        if not isinstance(private, bool):
+            raise SystemExit(f"manifest: UNKNOWN_VISIBILITY for {kind}/{asset}")
+        key = f"{kind}/{asset}"
+        if key in observed:
+            raise SystemExit("manifest: DUPLICATE_ASSET_IDENTITY")
+        observed[key] = private
+    return observed, manifest.get("inventory_state"), manifest.get("collection_scope")
+
+
+def check(observed, allow, deadlines, now):
+    """Every public asset needs a declared contract or a live review deadline."""
+    undeclared, expired, allowlisted_but_private = [], [], []
+    public = [asset for asset, private in observed.items() if not private]
+    for asset in sorted(public):
+        deadline = deadlines.get(asset)
+        if asset in allow:
+            continue
+        if deadline is not None and deadline >= now:
+            continue
+        reason = (
+            "review deadline passed"
+            if deadline is not None
+            else "no declared public contract"
+        )
+        (expired if deadline is not None else undeclared).append(f"{asset} ({reason})")
+    for asset in sorted(allow):
+        if observed.get(asset) is True:
+            allowlisted_but_private.append(asset)
+    return {
+        "undeclared_public": undeclared,
+        "expired_public_review": expired,
+        "allowlisted_but_private": allowlisted_but_private,
+        "public": sorted(public),
+    }
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--manifest", required=True)
+    ap.add_argument("--policy", default="publishing/estate-visibility-policy.json")
+    ap.add_argument(
+        "--output", required=True, help="new visibility receipt; never overwritten"
+    )
+    args = ap.parse_args(argv)
+
+    receipt = Path(args.output)
+    if receipt.exists():
+        ap.error("output already exists; choose a new receipt")
+
+    allow, deadlines = load_policy(load_json(args.policy, "policy"))
+    manifest = load_json(args.manifest, "manifest")
+    observed, inventory_state, scope = observe(manifest)
+    result = check(observed, allow, deadlines, dt.datetime.now(dt.timezone.utc))
+
+    violations = len(result["undeclared_public"]) + len(result["expired_public_review"])
+    incomplete = inventory_state != "COMPLETE_OBSERVED_SCOPE"
+    anonymous = scope != "TOKEN_VISIBLE"
+    state = "HOLD" if (violations or incomplete or anonymous) else "PASS"
+    document = {
+        "schema": RECEIPT_SCHEMA,
+        "checked_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "state": state,
+        "collection_scope": scope,
+        "inventory_state": inventory_state,
+        "manifest_sha256": hashlib.sha256(Path(args.manifest).read_bytes()).hexdigest(),
+        "counts": {
+            "observed": len(observed),
+            "public": len(result["public"]),
+            "private": len(observed) - len(result["public"]),
+            "allowlisted": len(allow),
+            "pending_review": len(deadlines),
+            "undeclared_public": len(result["undeclared_public"]),
+            "expired_public_review": len(result["expired_public_review"]),
+            "allowlisted_but_private": len(result["allowlisted_but_private"]),
+        },
+        "undeclared_public": result["undeclared_public"][:ASSET_LIMIT],
+        "undeclared_public_truncated": len(result["undeclared_public"]) > ASSET_LIMIT,
+        "expired_public_review": result["expired_public_review"][:ASSET_LIMIT],
+        "allowlisted_but_private": result["allowlisted_but_private"][:ASSET_LIMIT],
+        "policy": {
+            "default": "private unless the policy names the public contract it serves",
+            "anonymous_collection": "cannot see private assets and is never a pass",
+            "review": "a passed review_by deadline is a violation, so exposure cannot be renewed by inaction",
+            "authority": "GitHub source and protected CI remain authoritative; visibility is not promotion",
+        },
+    }
+    receipt.write_text(
+        json.dumps(document, indent=1, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    print(json.dumps(document["counts"], indent=1))
+    print(f"visibility receipt -> {receipt}")
+
+    if anonymous:
+        print(
+            "::error::collection is not TOKEN_VISIBLE; private assets are invisible, so visibility is undecidable"
+        )
+        return 2
+    if incomplete:
+        print("::error::estate collection incomplete or metadata unavailable")
+        return 2
+    if violations:
+        print(f"::error::{violations} public assets have no declared public contract")
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

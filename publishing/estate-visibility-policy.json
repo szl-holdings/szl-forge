@@ -1,0 +1,256 @@
+{
+  "schema": "szl.estate-visibility-policy/v1",
+  "effective": "2026-12-14",
+  "key_format": "type/owner/name, because one repository name can exist in several Hub namespaces",
+  "rule": "A Hugging Face asset is private unless an allowlist entry names the public contract it serves. A bare asset id is rejected: an undeclared allowlist entry is the same silent default this policy exists to prevent.",
+  "public_allowlist": [
+    {
+      "asset": "dataset/SZLHOLDINGS/a11oy-verifiable-corpus",
+      "contract": "declared verifiable corpus backing the a11oy public surface",
+      "owner": "szl-holdings/a11oy"
+    },
+    {
+      "asset": "dataset/SZLHOLDINGS/energy-attested-runs",
+      "contract": "energy-attestation evidence read by a public Space",
+      "owner": "szl-holdings/szl-forge"
+    },
+    {
+      "asset": "dataset/SZLHOLDINGS/killinchu-osint-corpus",
+      "contract": "OSINT corpus behind the public killinchu product; 61k+ downloads",
+      "owner": "szl-holdings/killinchu"
+    },
+    {
+      "asset": "dataset/SZLHOLDINGS/model-eval-receipts",
+      "contract": "published evaluation evidence for the managed model surface",
+      "owner": "szl-holdings/szl-forge"
+    },
+    {
+      "asset": "dataset/SZLHOLDINGS/szl-lake",
+      "contract": "declared lake corpus referenced by Space sources",
+      "owner": "szl-holdings/szl-forge"
+    },
+    {
+      "asset": "model/SZLHOLDINGS/SZL-Khipu-1.5B-GGUF",
+      "contract": "published quantized release of SZL-Khipu-1.5B; 15k+ downloads",
+      "owner": "szl-holdings/szl-forge"
+    },
+    {
+      "asset": "model/SZLHOLDINGS/SZLHOLDINGS",
+      "contract": "organization profile repository; public by Hub convention",
+      "owner": "szl-holdings/szl-forge"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/a11oy",
+      "contract": "public a11oy product surface served from GitHub szl-holdings/a11oy",
+      "owner": "szl-holdings/a11oy"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/anatomy",
+      "contract": "public anatomy product surface served from GitHub szl-holdings/anatomy",
+      "owner": "szl-holdings/anatomy"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/ayllu",
+      "contract": "public ayllu product surface served from GitHub szl-holdings/ayllu",
+      "owner": "szl-holdings/ayllu"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/counsel",
+      "contract": "public counsel product surface served from GitHub szl-holdings/counsel",
+      "owner": "szl-holdings/counsel"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/finance",
+      "contract": "public finance product surface served from GitHub szl-holdings/finance",
+      "owner": "szl-holdings/finance"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/killinchu",
+      "contract": "public killinchu product surface served from GitHub szl-holdings/killinchu",
+      "owner": "szl-holdings/killinchu"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/lyte",
+      "contract": "public lyte product surface served from GitHub szl-holdings/lyte-lattice",
+      "owner": "szl-holdings/lyte-lattice"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/nexus",
+      "contract": "public nexus product surface served from GitHub szl-holdings/nexus",
+      "owner": "szl-holdings/nexus"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/szl-frontier",
+      "contract": "public szl-frontier product surface served from GitHub szl-holdings/szl-frontier",
+      "owner": "szl-holdings/szl-frontier"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/szl-khipu",
+      "contract": "public szl-khipu product surface served from GitHub szl-holdings/szl-khipu",
+      "owner": "szl-holdings/szl-khipu"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/terra",
+      "contract": "public terra product surface served from GitHub szl-holdings/terra",
+      "owner": "szl-holdings/terra"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/the-grid",
+      "contract": "public the-grid product surface served from GitHub szl-holdings/the-grid",
+      "owner": "szl-holdings/the-grid"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/vertical-services",
+      "contract": "public vertical-services product surface served from GitHub szl-holdings/vertical-services",
+      "owner": "szl-holdings/vertical-services"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/yarqa",
+      "contract": "public yarqa product surface served from GitHub szl-holdings/yarqa",
+      "owner": "szl-holdings/yarqa"
+    }
+  ],
+  "public_pending_review": [
+    {
+      "asset": "space/SZLHOLDINGS/a11oy-factory",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/amaru",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/counsel-assurance",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/frontier-console",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/frontier-showcase",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/khipu-hologram",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/khipu-playground",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/khipu-proof-loom",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/khipu-yachay",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/living-anatomy",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/prove-it",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/puriq-markets",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/rosie",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/sentra",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/szl-atelier",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/szl-brand-campaign",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/szl-cram-demo",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/szl-frontier-deck",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/szl-marketing",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/szl-marketing-1-1",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/szl-muhu-frontier",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/szl-provenance-pitch",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/terra-assurance",
+      "review_by": "2027-01-13T00:00:00Z",
+      "owner": "szl-holdings",
+      "reason": "public product surface with no declared source binding; name the source repository or make it private before the deadline"
+    }
+  ],
+  "review_rule": "public_pending_review entries carry the owning decision and a review_by date. A passed deadline is a violation, so exposure can never be renewed by inaction.",
+  "scope": "Decision only. scripts/check_estate_drift.py owns loss and movement; this file governs visibility and grants no promotion, equivalence or production permission.",
+  "authority": "GitHub source and protected CI remain authoritative."
+}
