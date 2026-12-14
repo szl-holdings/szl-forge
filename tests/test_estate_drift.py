@@ -316,6 +316,7 @@ def test_committed_baseline_is_valid_and_matches_the_live_estate():
     baseline = json.loads(committed.read_text(encoding="utf-8"))
     assets = drift.validate_baseline(baseline)
     private = drift.baseline_expected_private(baseline)
+    tracked = set(assets) | private
     # Private-by-default scope is still tracked even though anonymous collection cannot see it.
-    assert len(assets | private) > 100
-    assert all(key.split("/", 1)[0] in drift.TYPES for key in assets | private)
+    assert len(tracked) > 100
+    assert all(key.split("/", 1)[0] in drift.TYPES for key in tracked)
