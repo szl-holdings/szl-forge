@@ -1,21 +1,34 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360">
-  <defs>
-    <linearGradient id="gguf" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#fbbf24"/>
-      <stop offset="0.5" stop-color="#C9B787"/>
-      <stop offset="1" stop-color="#b45309"/>
-    </linearGradient>
-    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="10"/>
-    </filter>
-    <radialGradient id="fade" cx="0.5" cy="0.5" r="0.75">
-      <stop offset="0" stop-color="#14100a"/>
-      <stop offset="1" stop-color="#080605"/>
-    </radialGradient>
-  </defs>
-  <rect width="1200" height="360" fill="url(#fade)"/>
-  <path d="M0 225 C 170 140, 330 290, 500 200 S 800 110, 980 200 S 1140 275, 1200 200" fill="none" stroke="url(#gguf)" stroke-width="7" opacity="0.55" filter="url(#glow)"/>
-  <path d="M0 225 C 170 140, 330 290, 500 200 S 800 110, 980 200 S 1140 275, 1200 200" fill="none" stroke="url(#gguf)" stroke-width="1.6"/>
-  <path d="M0 165 C 190 240, 370 105, 550 180 S 860 275, 1030 165 S 1150 125, 1200 175" fill="none" stroke="url(#gguf)" stroke-width="5" opacity="0.32" filter="url(#glow)"/>
-  <path d="M0 165 C 190 240, 370 105, 550 180 S 860 275, 1030 165 S 1150 125, 1200 175" fill="none" stroke="url(#gguf)" stroke-width="1" opacity="0.7"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-labelledby="title desc">
+<title id="title">KHIPU / GGUF | dated demand and evidence</title>
+<desc id="desc">Hub reported 15,445 downloads at the December 14, 2026 observation. Research only. Parent abstention 2 of 6 remains a release blocker.</desc>
+<defs><linearGradient id="gguf" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#C9B787"/></linearGradient><filter id="glow"><feGaussianBlur stdDeviation="6"/></filter><radialGradient id="fade"><stop offset="0" stop-color="#142b30"/><stop offset="1" stop-color="#080f1b"/></radialGradient></defs>
+<rect width="1200" height="360" rx="18" fill="url(#fade)"/>
+<path d="M30 307H1170" stroke="#35505a" opacity=".7"/>
+<rect x="28" y="27" width="530" height="263" rx="16" fill="#101c2b" stroke="#294653"/>
+<rect x="579" y="27" width="593" height="263" rx="16" fill="#101c2b" stroke="#294653"/>
+<text x="54" y="65" fill="#98b9be" font-size="15" font-weight="700" font-family="Arial, sans-serif">SZL HOLDINGS  /  EVIDENCE SERIES</text>
+<text x="54" y="108" fill="#f6fbff" font-size="34" font-weight="700" font-family="Arial, sans-serif">KHIPU / GGUF</text>
+<text x="54" y="174" fill="#fbbf24" font-size="62" font-weight="700" font-family="Arial, sans-serif">15,445</text>
+<text x="56" y="202" fill="#b2c7ce" font-size="14" font-weight="700" font-family="Arial, sans-serif">HUB DOWNLOADS / DATED OBSERVATION</text>
+<text x="56" y="236" fill="#ffbd82" font-size="20" font-weight="700" font-family="Arial, sans-serif">Research only  /  release blocked</text>
+<text x="56" y="263" fill="#9fb4c4" font-size="15" font-weight="400" font-family="Arial, sans-serif">Not unique users or quality evidence</text>
+<text x="605" y="63" fill="#9ec9c8" font-size="16" font-weight="700" font-family="Arial, sans-serif">ARTIFACT FOOTPRINT</text>
+<text x="605" y="106" fill="#e1ebf2" font-size="17" font-weight="700" font-family="Arial, sans-serif">F16</text>
+<rect x="775" y="92" width="263" height="19" rx="9" fill="#26394b"/>
+<rect x="775" y="92" width="263.0" height="19" rx="9" fill="#fbbf24"/>
+<text x="1060" y="107" fill="#e1ebf2" font-size="15" font-weight="700" font-family="Arial, sans-serif">3.09 GB</text>
+<text x="605" y="149" fill="#e1ebf2" font-size="17" font-weight="700" font-family="Arial, sans-serif">Q8_0</text>
+<rect x="775" y="135" width="263" height="19" rx="9" fill="#26394b"/>
+<rect x="775" y="135" width="140.0" height="19" rx="9" fill="#fbbf24"/>
+<text x="1060" y="150" fill="#e1ebf2" font-size="15" font-weight="700" font-family="Arial, sans-serif">1.65 GB</text>
+<text x="605" y="192" fill="#e1ebf2" font-size="17" font-weight="700" font-family="Arial, sans-serif">Q5_K_M</text>
+<rect x="775" y="178" width="263" height="19" rx="9" fill="#26394b"/>
+<rect x="775" y="178" width="95.6" height="19" rx="9" fill="#fbbf24"/>
+<text x="1060" y="193" fill="#e1ebf2" font-size="15" font-weight="700" font-family="Arial, sans-serif">1.13 GB</text>
+<text x="605" y="235" fill="#e1ebf2" font-size="17" font-weight="700" font-family="Arial, sans-serif">Q4_K_M</text>
+<rect x="775" y="221" width="263" height="19" rx="9" fill="#26394b"/>
+<rect x="775" y="221" width="83.8" height="19" rx="9" fill="#fbbf24"/>
+<text x="1060" y="236" fill="#e1ebf2" font-size="15" font-weight="700" font-family="Arial, sans-serif">0.99 GB</text>
+<text x="605" y="278" fill="#ffc18c" font-size="15" font-weight="400" font-family="Arial, sans-serif">File sizes only; not comparative quality or speed.</text>
+<text x="31" y="337" fill="#a2c1c5" font-size="14" font-weight="700" font-family="Arial, sans-serif">CAPTURE  2026-12-14 12:32 UTC   |   HUB COUNTERS AND RECORDED EVIDENCE   |   NO PRODUCTION CLAIM</text>
 </svg>
