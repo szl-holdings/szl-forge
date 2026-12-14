@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from _symlink_support import SYMLINK_SKIP_REASON, SYMLINK_SUPPORTED
+
 SOURCE = Path(__file__).resolve().parents[1] / "tools" / "check_public_space_release_parity.py"
 spec = importlib.util.spec_from_file_location("space_parity", SOURCE)
 parity = importlib.util.module_from_spec(spec)
@@ -154,6 +156,7 @@ class PublicSpaceReleaseTests(unittest.TestCase):
                 self.assertFalse(report["space_repository_parity"])
                 self.assertIn(report["reason"], {"SPACE_ID_INVALID", "SPACE_REVISION_INVALID"})
 
+    @unittest.skipUnless(SYMLINK_SUPPORTED, SYMLINK_SKIP_REASON)
     def test_local_symlink_is_unavailable_not_read(self):
         (self.root / "app.py").unlink()
         (self.root / "app.py").symlink_to(self.root / "README.md")

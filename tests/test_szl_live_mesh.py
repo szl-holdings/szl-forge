@@ -13,6 +13,8 @@ from email.message import Message
 from pathlib import Path
 from unittest.mock import patch
 
+from _symlink_support import SYMLINK_SKIP_REASON, SYMLINK_SUPPORTED
+
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("szl_live_mesh_v4_test", ROOT / "tools" / "szl_live_mesh.py")
 if SPEC is None or SPEC.loader is None:
@@ -542,6 +544,7 @@ class TransportAndOutputTests(unittest.TestCase):
                 M._write_new(path, "different")
             self.assertEqual(path.read_bytes(), b"{}\n")
 
+    @unittest.skipUnless(SYMLINK_SUPPORTED, SYMLINK_SKIP_REASON)
     def test_symlink_target_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             original = Path(tmp) / "original"
@@ -552,6 +555,7 @@ class TransportAndOutputTests(unittest.TestCase):
                 M._write_new(link, "bad")
             self.assertEqual(original.read_text(), "keep")
 
+    @unittest.skipUnless(SYMLINK_SUPPORTED, SYMLINK_SKIP_REASON)
     def test_symlink_parent_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
