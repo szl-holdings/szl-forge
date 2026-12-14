@@ -171,9 +171,9 @@ class MatchedTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "result.json"
             output.write_text('{"status":"EXECUTED"}')
-            with patch.object(m.subprocess, "run") as child, contextlib_redirect():
+            with patch.object(m, "ProcessSession") as session, contextlib_redirect():
                 self.assertEqual(m.run("not-a-sha", output), 1)
-                child.assert_not_called()
+                session.assert_not_called()
             self.assertEqual(g.loads(output.read_bytes())["status"], "INCOMPLETE")
 
 
