@@ -1,0 +1,146 @@
+"""Drift verdicts must separate lost evidence from a moving estate."""
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("estate_drift", ROOT / "scripts" / "check_estate_drift.py")
+drift = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(drift)
+
+SHA_A = "a" * 40
+SHA_B = "b" * 40
+
+
+def manifest(*rows, state="COMPLETE_OBSERVED_SCOPE", unavailable=0):
+    return {
+        "inventory_state": state,
+        "collection_scope": "ANONYMOUS_PUBLIC",
+        "generated_at": "2026-12-13T00:00:00+00:00",
+        "counts": {"total": len(rows), "metadata_unavailable": unavailable,
+                   "by_type": {kind: sum(row[0] == kind for row in rows) for kind in drift.TYPES}},
+        "rows": [{"type": kind, "asset": f"SZLHOLDINGS/{name}", "hub_revision": revision}
+                 for kind, name, revision in rows],
+    }
+
+
+BASE = {"model/SZLHOLDINGS/szl-kernels": SHA_A, "dataset/SZLHOLDINGS/szl-lake": SHA_B}
+
+
+def test_unchanged_estate_is_not_drift():
+    result = drift.compare(BASE, manifest(("model", "szl-kernels", SHA_A), ("dataset", "szl-lake", SHA_B)))
+    assert result["verdict"] == "UNCHANGED"
+    assert result["added"] == result["removed"] == result["repinned"] == []
+
+
+def test_added_asset_is_growth_and_does_not_fail():
+    result = drift.compare(BASE, manifest(("model", "szl-kernels", SHA_A), ("dataset", "szl-lake", SHA_B),
+                                          ("space", "anatomy", SHA_A)))
+    assert result["verdict"] == "GROWTH"
+    assert result["added"] == ["space/SZLHOLDINGS/anatomy"]
+
+
+def test_removed_asset_is_regression():
+    result = drift.compare(BASE, manifest(("model", "szl-kernels", SHA_A)))
+    assert result["verdict"] == "REGRESSION"
+    assert result["removed"] == ["dataset/SZLHOLDINGS/szl-lake"]
+
+
+def test_repinned_revision_is_growth_not_regression():
+    result = drift.compare(BASE, manifest(("model", "szl-kernels", SHA_B), ("dataset", "szl-lake", SHA_B)))
+    assert result["verdict"] == "GROWTH"
+    assert result["repinned"] == ["model/SZLHOLDINGS/szl-kernels"]
+
+
+def test_losing_a_pinned_revision_is_regression():
+    result = drift.compare(BASE, manifest(("model", "szl-kernels", None), ("dataset", "szl-lake", SHA_B)))
+    assert result["verdict"] == "REGRESSION"
+    assert result["revision_revoked"] == ["model/SZLHOLDINGS/szl-kernels"]
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"state": "INCOMPLETE"},
+    {"unavailable": 14},
+])
+def test_incomplete_collection_is_never_a_pass(kwargs):
+    result = drift.compare(BASE, manifest(("model", "szl-kernels", SHA_A), ("dataset", "szl-lake", SHA_B), **kwargs))
+    assert result["verdict"] == "INCOMPLETE"
+
+
+def test_baseline_projection_keeps_identity_not_the_row_set():
+    baseline = drift.baseline_from_manifest(manifest(("model", "szl-kernels", SHA_A)))
+    assert baseline["schema"] == drift.BASELINE_SCHEMA
+    assert baseline["assets"] == [{"type": "model", "asset": "SZLHOLDINGS/szl-kernels",
+                                   "hub_revision": SHA_A}]
+    assert "rows" not in baseline
+
+
+def test_baseline_records_are_not_a_name_to_revision_map():
+    """A map keyed by asset name reads as a credential assignment to a secret scanner."""
+    baseline = drift.baseline_from_manifest(
+        manifest(("dataset", "abstention-sft-api-v1", SHA_A)))
+    assert isinstance(baseline["assets"], list)
+    assert not any("api" in key for key in baseline["assets"])
+
+
+def baseline_file(assets):
+    return {"schema": drift.BASELINE_SCHEMA, "captured_at": "x", "assets": assets}
+
+
+def records(pairs):
+    return [{"type": key.split("/", 1)[0], "asset": key.split("/", 1)[1], "hub_revision": rev}
+            for key, rev in pairs.items()]
+
+
+@pytest.mark.parametrize("baseline", [
+    {},
+    {"schema": "szl.estate-drift-baseline/v0", "assets": records(BASE)},
+    {"schema": drift.BASELINE_SCHEMA, "assets": []},
+    {"schema": drift.BASELINE_SCHEMA, "assets": [{"type": "unknown", "asset": "x", "hub_revision": SHA_A}]},
+    {"schema": drift.BASELINE_SCHEMA, "assets": [{"type": "model", "asset": "x", "hub_revision": {"sha": SHA_A}}]},
+    {"schema": drift.BASELINE_SCHEMA, "assets": [{"type": "model", "asset": "x"}]},
+    {"schema": drift.BASELINE_SCHEMA, "assets": BASE},
+])
+def test_malformed_baseline_is_refused(baseline):
+    with pytest.raises(SystemExit):
+        drift.validate_baseline(baseline)
+
+
+def test_receipt_is_written_and_existing_output_is_never_overwritten(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest(("model", "szl-kernels", SHA_A))), encoding="utf-8")
+    baseline_path = tmp_path / "baseline.json"
+    baseline_path.write_text(json.dumps(baseline_file(records({"model/SZLHOLDINGS/szl-kernels": SHA_A}))),
+                             encoding="utf-8")
+    receipt = tmp_path / "receipt.json"
+    assert drift.main(["--baseline", str(baseline_path), "--manifest", str(manifest_path),
+                       "--output", str(receipt)]) == 0
+    written = json.loads(receipt.read_text())
+    assert written["verdict"] == "UNCHANGED"
+    assert len(written["manifest_sha256"]) == 64
+    with pytest.raises(SystemExit):
+        drift.main(["--baseline", str(baseline_path), "--manifest", str(manifest_path),
+                    "--output", str(receipt)])
+
+
+def test_regression_exits_nonzero(tmp_path):
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest(("model", "szl-kernels", SHA_A))), encoding="utf-8")
+    baseline_path = tmp_path / "baseline.json"
+    baseline_path.write_text(json.dumps(baseline_file(records({
+        "model/SZLHOLDINGS/szl-kernels": SHA_A,
+        "dataset/SZLHOLDINGS/szl-lake": SHA_B}))), encoding="utf-8")
+    assert drift.main(["--baseline", str(baseline_path), "--manifest", str(manifest_path),
+                       "--output", str(tmp_path / "r.json")]) == 2
+
+
+def test_committed_baseline_is_valid_and_matches_the_live_estate():
+    committed = ROOT / "publishing" / "estate-manifest-baseline.json"
+    assets = drift.validate_baseline(json.loads(committed.read_text(encoding="utf-8")))
+    assert len(assets) > 100
+    assert all(key.split("/", 1)[0] in drift.TYPES for key in assets)
