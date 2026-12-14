@@ -1,3 +1,18 @@
+# Checkout line endings are part of the evidence model.
+#
+# Tests in this repo hash the bytes of files in the working tree and compare
+# them against committed blobs and pinned sha256 values. Git for Windows ships
+# core.autocrlf=true, which rewrites LF to CRLF on checkout, so those comparisons
+# fail on an otherwise correct checkout: measured 2026-12-13 on a Windows host,
+# core.autocrlf=true produced 148 suite failures, of which 102 were byte
+# comparisons (willay/card/README.md: blob 7308 bytes, working tree 7377, delta
+# 69 = one CR per line). With core.autocrlf=false the same tree is byte
+# identical and those 102 pass.
+#
+# Rather than depend on every developer's local git config, the default below
+# makes the working tree LF regardless of core.autocrlf.
+* text=auto eol=lf
+
 frontier/qwen35-receiptagent-v3/** text eol=lf
 frontier/qwen35-receiptagent-v4-json/** text eol=lf
 tools/validate_sft_dataset.py text eol=lf
@@ -21,3 +36,144 @@ tests/fixtures/receiptagent_v3_card/** text eol=lf
 tools/salad_eval_selection.py text eol=lf
 docs/receipts/salad-eval-selection-20261116/discovery-audit.py text eol=lf
 docs/receipts/salad-job-repair-20261116/commands.json text eol=lf
+
+# Committed bytes that already contain CRLF. -text disables every filter so
+# checkout reproduces the blob exactly; without these overrides the global
+# eol=lf above would rewrite 135 files and break their own pins.
+# Regenerate with: git ls-tree -r --name-only HEAD | while read -r f; do
+#   git cat-file blob "HEAD:$f" | grep -qU $'\r' && echo "$f"; done
+chaski-5050/card/receipts-training-2026-11-26.png -text
+chaski-r2/card/receipts-training-2026-11-26.png -text
+chaski/bakeoff_named_n.receipt.20260913-8ep.json -text
+chaski/bakeoff_named_n.receipt.20260913-r3.json -text
+chaski/bakeoff_named_n.receipt.20260913-smoke.json -text
+chaski/bakeoff_named_n.receipt.json -text
+chaski/training_receipt_5050.20260913-8ep.json -text
+chaski/training_receipt_5050.20260913-r3.json -text
+chaski/training_receipt_5050.20260913-smoke.json -text
+chaski/training_receipt_5050.json -text
+chaski_r2/a11oy_mini_r2_gguf/Modelfile.a11oy-r2.gguf -text
+chaski_r2/a11oy_mini_r2_gguf/evidence/2026-09-24-native-cuda/receipt.json -text
+chaski_r2/a11oy_mini_r2_gguf/evidence/2026-09-24-native-cuda/repro/local_artifact_bindings.json -text
+chaski_r2/a11oy_mini_r2_gguf/evidence/2026-09-24-native-cuda/repro/source/chaski/bakeoff_named_n.receipt.json -text
+chaski_r2/a11oy_mini_r2_gguf/evidence/2026-09-24-native-cuda/repro/source/gate_a11oy_gguf.py -text
+chaski_r2/a11oy_mini_r2_gguf/evidence/2026-09-24-native-cuda/repro/source_manifest.json -text
+chaski_r2/a11oy_mini_r2_gguf/evidence/2026-09-24-native-cuda/server.stderr.log -text
+chaski_r2/a11oy_mini_r2_gguf/gguf_gate_receipt.json -text
+chaski_r2/a11oy_mini_r2_gguf/gguf_receipt.json -text
+chaski_r2/a11oy_mini_r2_gguf/hub_put_receipt.json -text
+chaski_r4/bakeoff_canonical_four_way_r4.py -text
+chaski_r4/bakeoff_canonical_four_way_r4.receipt.json -text
+chaski_r4/bakeoff_four_way_receipt.json -text
+chaski_r4/evidence/canonical_rerun_20261001_140615.receipt.json -text
+chaski_r4/evidence/geh/geh_article12_log.jsonl -text
+chaski_r4/evidence/geh/geh_chain.jsonl -text
+chaski_r4/evidence/geh/geh_proof_receipt_owner20261001001603a0a6b.json -text
+chaski_r4/evidence/geh/geh_proof_receipt_owner20261001001603a0a6p.json -text
+chaski_r4/evidence/geh/geh_proof_receipt_owner202610010016292794b.json -text
+chaski_r4/evidence/geh/geh_proof_receipt_owner202610010016292794p.json -text
+chaski_r4/evidence/geh/geh_proof_receipt_owner202610011325389c10b.json -text
+chaski_r4/evidence/geh/geh_proof_receipt_owner202610011325389c10p.json -text
+chaski_r4/evidence/geh/geh_proof_receipt_owner202610011326121a44b.json -text
+chaski_r4/evidence/geh/geh_proof_receipt_owner202610011326121a44p.json -text
+chaski_r4/evidence/geh/geh_proof_receipt_owner20261001140551c8bfb.json -text
+chaski_r4/evidence/geh/geh_proof_receipt_owner20261001140551c8bfp.json -text
+chaski_r4/evidence/geh/geh_proof_receipt_owner202610011406153943b.json -text
+chaski_r4/evidence/geh/geh_proof_receipt_owner202610011406153943p.json -text
+chaski_r4/evidence/geh/geh_tooluse_spec.v2.json -text
+chaski_r4/evidence/geh_v8_runbook_20260930_223440.json -text
+chaski_r4/evidence/geh_v8_runbook_20260930_234032.json -text
+chaski_r4/evidence/geh_v8_runbook_20261001_001603.json -text
+chaski_r4/evidence/geh_v8_runbook_20261001_132538.json -text
+chaski_r4/evidence/geh_v8_runbook_20261001_140551.json -text
+chaski_r4/evidence/publication_receipt_20261001_171009.json -text
+chaski_r4/evidence/r4_receipt_20260916_091416.json -text
+chaski_r4/training_plan.json -text
+chaski_r4/training_receipt.json -text
+docs/leader-study-r1.md -text
+docs/model-card-proof-20261113/training-raw/dc3c265d6129fb03a64f9bd77ced1864af542db511a7b7b91ca47c4baaed2a78.json -text
+docs/parity-guard-proof-v0/build_log.txt -text
+docs/proposals/leader-study-upgrade-plan-w27loop8-20261123.md -text
+eval/baselines/refusal.json -text
+eval/frontier-practices/proposed_ledger_rows.csv -text
+eval/run_heldout.py -text
+extend_curriculum.py -text
+frontier/evaluation/gate_runs/WILLAY_375a007ec961_20260915T031707Z_receipt.json -text
+frontier/evaluation/gate_runs/WILLAY_375a007ec961_20260915T034832Z_receipt.json -text
+frontier/evaluation/gate_runs/WILLAY_375a007ec961_20260915T035511Z_receipt.json -text
+frontier/evaluation/gate_runs/WILLAY_375a007ec961_20260915T040417Z_heldout.json -text
+frontier/evaluation/gate_runs/WILLAY_375a007ec961_20260915T040417Z_receipt.json -text
+frontier/evaluation/gate_runs/WILLAY_375a007ec961_20260915T040944Z_heldout.json -text
+frontier/evaluation/gate_runs/WILLAY_375a007ec961_20260915T040944Z_receipt.json -text
+frontier/evaluation/gate_runs/brain-navigator-r2_ad510c4b0542_20260915T031652Z_receipt.json -text
+frontier/evaluation/gate_runs/brain-navigator-r2_ad510c4b0542_20260915T034822Z_receipt.json -text
+frontier/evaluation/gate_runs/brain-navigator-r2_ad510c4b0542_20260915T035351Z_receipt.json -text
+frontier/evaluation/gate_runs/brain-navigator-r2_ad510c4b0542_20260915T040318Z_heldout.json -text
+frontier/evaluation/gate_runs/brain-navigator-r2_ad510c4b0542_20260915T040318Z_receipt.json -text
+frontier/evaluation/gate_runs/brain-navigator-r2_ad510c4b0542_20260915T040842Z_heldout.json -text
+frontier/evaluation/gate_runs/brain-navigator-r2_ad510c4b0542_20260915T040842Z_receipt.json -text
+frontier/evaluation/gate_runs/chaski-5050_63ea80915ccb_20260915T031718Z_heldout.json -text
+frontier/evaluation/gate_runs/chaski-5050_63ea80915ccb_20260915T031718Z_receipt.json -text
+frontier/evaluation/gate_runs/chaski-5050_63ea80915ccb_20260915T041028Z_heldout.json -text
+frontier/evaluation/gate_runs/chaski-5050_63ea80915ccb_20260915T041028Z_receipt.json -text
+frontier/evaluation/gate_runs/chaski-r2_4ef29684c56d_20260915T093042Z_heldout.json -text
+frontier/evaluation/gate_runs/chaski-r2_4ef29684c56d_20260915T093042Z_receipt.json -text
+frontier/evaluation/gate_runs/khipu-r3_89807a2680e2_20260915T031556Z_receipt.json -text
+frontier/evaluation/gate_runs/khipu-r3_89807a2680e2_20260915T034629Z_receipt.json -text
+frontier/evaluation/gate_runs/khipu-r3_89807a2680e2_20260915T034813Z_receipt.json -text
+frontier/evaluation/gate_runs/khipu-r3_89807a2680e2_20260915T035344Z_receipt.json -text
+frontier/evaluation/gate_runs/khipu-r3_89807a2680e2_20260915T040223Z_heldout.json -text
+frontier/evaluation/gate_runs/khipu-r3_89807a2680e2_20260915T040223Z_receipt.json -text
+frontier/evaluation/gate_runs/khipu-r3_89807a2680e2_20260915T040737Z_heldout.json -text
+frontier/evaluation/gate_runs/khipu-r3_89807a2680e2_20260915T040737Z_receipt.json -text
+frontier/evaluation/identity_bindings/evals/szl-receiptagent-qwen35-0.8b-v3_108835f16226_dev_named_n.receipt.json -text
+frontier/khipu-abstain-20260908/eval_receipt.signed.json -text
+frontier/khipu-abstain-20260908/owner_pubkey.json -text
+frontier/khipu-abstain-20260908/training_receipt.signed.json -text
+frontier/khipu-c2-20260915/README.md -text
+frontier/khipu-c2-20260915/eval_receipt.signed.json -text
+frontier/khipu-c2-20260915/lane_l2_hidden_c2.json -text
+frontier/khipu-c2-20260915/lane_l3_wrong_suite_failclosed.json -text
+frontier/khipu-c2-20260915/owner_pubkey.json -text
+frontier/khipu-c2-20260915/training_receipt.signed.json -text
+frontier/minicpm5/evidence/2026-09-08-matched-f16-q4.json.gz -text
+frontier/minicpm5/evidence/2026-09-08-rtx5050-dev12/baseline-v1.json -text
+frontier/minicpm5/evidence/2026-09-08-rtx5050-dev12/comparison.json -text
+frontier/minicpm5/evidence/2026-09-08-rtx5050-dev12/explicit-lookup-v2.json -text
+frontier/minicpm5/evidence/2026-09-08-rtx5050-dev12/manifest.json -text
+frontier/minicpm5/evidence/2026-09-08-rtx5050-dev12/source/candidate/inference/minicpm5_qualification.py -text
+frontier/minicpm5/evidence/2026-09-08-rtx5050-dev12/source/candidate/inference/verify_minicpm5_report.py -text
+frontier/nemotron-a6000-early-stop-20261025/INTEGRATION_HANDOFF.md -text
+frontier/nemotron-a6000-early-stop-20261025/README.md -text
+frontier/nemotron-a6000-early-stop-20261025/early_stop.py -text
+frontier/nemotron-a6000-early-stop-20261025/test_early_stop.py -text
+gate_a11oy_gguf.py -text
+hub_put_a11oy.py -text
+khipu/eval_receipt.signed.json -text
+khipu/owner_pubkey.json -text
+khipu/rebirth-khipu.ps1 -text
+khipu/training_receipt.signed.json -text
+operational/evidence_lab/LICENSE -text
+rebirth.ps1 -text
+receiptagent-v2/qual_v2_salvage.20260913.log -text
+receiptagent-v2/qual_v2_salvage_receipt.20260913.json -text
+receiptagent-v2/salvage_fix.20260913.log -text
+receiptagent/rebirth-receiptagent.ps1 -text
+spaces/szl-forge-lab/foundation/data/RESULTS.md -text
+spaces/szl-forge-lab/foundation/data/protocol.json -text
+spaces/szl-forge-lab/foundation/data/summary.json -text
+spaces/szl-forge-lab/foundation/social-preview.png -text
+tests/fixtures/hf-evidence-audit-20261126/SZL-Khipu-1.5B.live-20261126T1911ET.README.md -text
+tests/fixtures/hf-evidence-audit-20261126/brain-navigator-r2.live-20261126T1911ET.README.md -text
+tests/test_omen_pipeline_selective_risk.py -text
+tools/geh_v8/evidence_sandbox/runbook_windows_ps51/geh_chain.jsonl -text
+tools/geh_v8/evidence_sandbox/runbook_windows_ps51/geh_proof_receipt_owner202610010155b.json -text
+tools/geh_v8/evidence_sandbox/runbook_windows_ps51/geh_proof_receipt_owner202610010155p.json -text
+tools/geh_v8/evidence_sandbox/runbook_windows_ps51/geh_tooluse_spec.v2.json -text
+tools/geh_v8/evidence_sandbox/runbook_windows_ps51/geh_v8_runbook_20261001_015508.json -text
+tools/geh_v8/geh_v8_runbook.ps1 -text
+tools/hf_core_stack_receipt.py -text
+tools/publish_oac_hub.py -text
+training/w29/forge-v3-candidate.json -text
+training/w29/forge-v3-candidate/admission.json -text
+update_a11oy_card.py -text
