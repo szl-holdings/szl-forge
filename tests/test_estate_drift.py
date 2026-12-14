@@ -181,6 +181,55 @@ def test_a_partial_probe_may_not_downgrade_the_verdict():
     assert result["verdict"] == "INCOMPLETE"
 
 
+def with_private(*keys):
+    return [{"type": key.split("/", 1)[0], "asset": key.split("/", 1)[1]} for key in keys]
+
+
+def test_a_known_private_asset_that_stays_hidden_is_not_a_removal():
+    """14 kernel-hub assets are private; hiding them must not read as loss."""
+    expected = {"kernel/SZLHOLDINGS/szl-kernels"}
+    result = drift.compare(BASE, manifest(("model", "szl-kernels", SHA_A),
+                                         ("dataset", "szl-lake", SHA_B)),
+                           probe=lambda kind, name: "private", expected_private=expected)
+    assert result["verdict"] == "UNCHANGED"
+    assert result["removed"] == []
+    assert result["hidden_expected"] == ["kernel/SZLHOLDINGS/szl-kernels"]
+
+
+def test_a_known_private_asset_that_is_deleted_is_still_a_regression():
+    """Hiding is expected; deletion is not, and the probe can tell them apart."""
+    result = drift.compare(BASE, manifest(("model", "szl-kernels", SHA_A),
+                                         ("dataset", "szl-lake", SHA_B)),
+                           probe=lambda kind, name: "gone",
+                           expected_private={"kernel/SZLHOLDINGS/szl-kernels"})
+    assert result["verdict"] == "REGRESSION"
+
+
+def test_a_refresh_carries_private_assets_and_keeps_watching_them(monkeypatch):
+    monkeypatch.setattr(drift, "probe_hub_visibility", lambda kind, name: "private")
+    previous = {"schema": drift.BASELINE_SCHEMA, "captured_at": "x",
+                "assets": records(BASE), "private_assets": with_private("kernel/SZLHOLDINGS/szl-kernels")}
+    carried = drift.carry_forward_private(previous, manifest(("model", "szl-kernels", SHA_A)))
+    assert carried == {"dataset/SZLHOLDINGS/szl-lake", "kernel/SZLHOLDINGS/szl-kernels"}
+    refreshed = drift.baseline_from_manifest(manifest(("model", "szl-kernels", SHA_A)), carried)
+    assert {"type": "kernel", "asset": "SZLHOLDINGS/szl-kernels"} in refreshed["private_assets"]
+
+
+def test_a_refresh_refuses_to_bury_a_deletion(monkeypatch):
+    monkeypatch.setattr(drift, "probe_hub_visibility", lambda kind, name: "gone")
+    previous = {"schema": drift.BASELINE_SCHEMA, "captured_at": "x", "assets": records(BASE)}
+    with pytest.raises(SystemExit):
+        drift.carry_forward_private(previous, manifest(("model", "szl-kernels", SHA_A)))
+
+
+def test_a_refresh_refuses_an_asset_that_answers_publicly(monkeypatch):
+    """If it answers 200 the collection is wrong, so the baseline must not move."""
+    monkeypatch.setattr(drift, "probe_hub_visibility", lambda kind, name: "visible")
+    previous = {"schema": drift.BASELINE_SCHEMA, "captured_at": "x", "assets": records(BASE)}
+    with pytest.raises(SystemExit):
+        drift.carry_forward_private(previous, manifest(("model", "szl-kernels", SHA_A)))
+
+
 def test_scope_narrowing_warns_and_exits_zero(monkeypatch, tmp_path):
     monkeypatch.setattr(drift, "probe_hub_visibility", lambda kind, name: "private")
     manifest_path = tmp_path / "manifest.json"

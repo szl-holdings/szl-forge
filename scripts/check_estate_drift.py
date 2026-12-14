@@ -25,7 +25,15 @@ asset, 401/403 means it became private, 404 means it is gone.
 Baseline shape (publishing/estate-manifest-baseline.json):
   {"schema": "szl.estate-drift-baseline/v1", "scope", "captured_at",
    "counts": {...},
-   "assets": [{"type": "model", "asset": "SZLHOLDINGS/x", "hub_revision": "<sha|null>"}, ...]}
+   "assets": [{"type": "model", "asset": "SZLHOLDINGS/x", "hub_revision": "<sha|null>"}, ...],
+   "private_assets": [{"type": "kernel", "asset": "SZLHOLDINGS/y"}, ...]}
+
+"assets" is what anonymous collection observes. "private_assets" is what it
+cannot observe but must not forget: 14 kernel-hub artifacts went private on
+2026-12-14 and vanished from anonymous listings. Dropping them from the baseline
+would delete the only record that a deletion needs to be compared against, so a
+refresh carries them forward, and only after probing confirms each is private. A
+404 during carry-forward refuses the refresh.
 
 Assets are records rather than a name->revision map on purpose. Several estate
 dataset names end in "-sft-api-vN"; as JSON map keys they read as credential
@@ -79,7 +87,7 @@ def load_json(path, label):
         raise SystemExit(f"{label}: NOT_JSON")
 
 
-def baseline_from_manifest(manifest):
+def baseline_from_manifest(manifest, private_assets=()):
     """Compact projection: identity plus revision, not the whole row set."""
     records, seen = [], set()
     for row in manifest["rows"]:
@@ -90,12 +98,14 @@ def baseline_from_manifest(manifest):
         records.append({"type": row["type"], "asset": row["asset"],
                         "hub_revision": row["hub_revision"]})
     records.sort(key=lambda record: (record["type"], record["asset"]))
+    carried = sorted({(key.split("/", 1)[0], key.split("/", 1)[1]) for key in private_assets})
     return {
         "schema": BASELINE_SCHEMA,
         "scope": manifest.get("collection_scope"),
         "captured_at": manifest.get("generated_at"),
         "counts": manifest.get("counts"),
         "assets": records,
+        "private_assets": [{"type": kind, "asset": asset} for kind, asset in carried],
     }
 
 
@@ -184,13 +194,31 @@ def removal_verdict(sample):
     return "INCOMPLETE"
 
 
-def compare(baseline_assets, manifest, probe=None, sample_limit=PROBE_CEILING, now=None):
+def baseline_expected_private(baseline):
+    """Assets the baseline knows are hidden from anonymous collection."""
+    records = baseline.get("private_assets") or []
+    if not isinstance(records, list):
+        raise SystemExit("baseline: PRIVATE_ASSET_LIST_REQUIRED")
+    keys = set()
+    for record in records:
+        if not isinstance(record, dict) or set(record) != {"type", "asset"}:
+            raise SystemExit("baseline: MALFORMED_PRIVATE_ASSET_RECORD")
+        if record["type"] not in TYPES or not isinstance(record["asset"], str):
+            raise SystemExit("baseline: UNKNOWN_ASSET_TYPE")
+        keys.add(f"{record['type']}/{record['asset']}")
+    return keys
+
+
+def compare(baseline_assets, manifest, probe=None, sample_limit=PROBE_CEILING, now=None,
+            expected_private=frozenset()):
     """Separate loss from movement. Nothing here is inferred from counts."""
     current = {}
     for row in manifest["rows"]:
         current[f"{row['type']}/{row['asset']}"] = row["hub_revision"]
     added = sorted(set(current) - set(baseline_assets))
-    removed = sorted(set(baseline_assets) - set(current))
+    vanished = sorted((set(baseline_assets) | set(expected_private)) - set(current))
+    removed = [key for key in vanished if key not in expected_private]
+    hidden = [key for key in vanished if key in expected_private]
     repinned = sorted(
         key for key in set(current) & set(baseline_assets)
         if current[key] != baseline_assets[key]
@@ -206,15 +234,28 @@ def compare(baseline_assets, manifest, probe=None, sample_limit=PROBE_CEILING, n
                  and len(removed) / len(baseline_assets) >= COLLAPSE_RATIO)
     age = manifest_age_seconds(manifest, now)
     visibility = None
-    if removed and probe:
+    if (removed or hidden) and probe:
         visibility = classify_removals(removed, probe, sample_limit)
         visibility["manifest_age_seconds"] = age
         visibility["fresh"] = age is not None and age <= PROBE_FRESH_SECONDS
+        visibility["hidden_sampled"] = visibility["hidden_gone"] = 0
+        visibility["hidden_private"] = visibility["hidden_visible"] = 0
+        visibility["hidden_unknown"] = 0
+        if hidden:
+            checked = classify_removals(hidden, probe, sample_limit)
+            visibility["hidden_sampled"] = checked["sampled"]
+            visibility["hidden_gone"] = checked["gone"]
+            visibility["hidden_private"] = checked["private"]
+            visibility["hidden_visible"] = checked["visible"]
+            visibility["hidden_unknown"] = checked["unknown"]
+    hidden_gone = visibility["hidden_gone"] if visibility else 0
     if incomplete or not isinstance(metadata_unavailable, int) or metadata_unavailable:
         verdict = "INCOMPLETE"
     elif revoked:
         verdict = "REGRESSION"
-    elif visibility is not None:
+    elif hidden_gone:
+        verdict = "REGRESSION"
+    elif visibility is not None and removed:
         verdict = removal_verdict(visibility)
     elif collapsed:
         verdict = "INCOMPLETE"
@@ -228,6 +269,7 @@ def compare(baseline_assets, manifest, probe=None, sample_limit=PROBE_CEILING, n
         "verdict": verdict,
         "added": added,
         "removed": removed,
+        "hidden_expected": hidden,
         "repinned": repinned,
         "revision_revoked": revoked,
         "metadata_unavailable": metadata_unavailable,
@@ -239,6 +281,28 @@ def compare(baseline_assets, manifest, probe=None, sample_limit=PROBE_CEILING, n
     }
 
 
+def carry_forward_private(previous, manifest):
+    """An asset the new collection cannot see is carried only if it is private.
+
+    A refresh must never bury a deletion: 404 refuses the refresh, and so does an
+    asset that answers 200 (the collection is then wrong or stale, not the
+    baseline).
+    """
+    current = {f"{row['type']}/{row['asset']}" for row in manifest["rows"]}
+    previous_keys = set(validate_baseline(previous)) | baseline_expected_private(previous)
+    carried, refusals = set(), []
+    for key in sorted(previous_keys - current):
+        asset_type, asset_id = key.split("/", 1)
+        conclusion = probe_hub_visibility(asset_type, asset_id)
+        if conclusion == "private":
+            carried.add(key)
+        else:
+            refusals.append(f"{key}={conclusion}")
+    if refusals:
+        raise SystemExit("refresh: REFUSED, unresolved assets: " + ", ".join(refusals[:10]))
+    return carried
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--baseline", default="publishing/estate-manifest-baseline.json")
@@ -247,6 +311,9 @@ def main(argv=None):
     ap.add_argument("--probe-visibility", action="store_true",
                     help="probe vanished assets to separate a collection fault from a "
                          "visibility change from a real deletion")
+    ap.add_argument("--carry-forward", metavar="PATH",
+                    help="with --refresh-baseline: keep assets the new collection cannot see, "
+                         "but only after probing them private")
     ap.add_argument("--refresh-baseline", metavar="PATH",
                     help="write a new baseline from --manifest instead of comparing")
     args = ap.parse_args(argv)
@@ -260,14 +327,22 @@ def main(argv=None):
         target = Path(args.refresh_baseline)
         if target.exists():
             ap.error("baseline already exists; review the change instead of overwriting it")
-        target.write_text(json.dumps(baseline_from_manifest(manifest), indent=1, sort_keys=True) + "\n",
-                          encoding="utf-8")
+        carry = set()
+        if args.carry_forward:
+            carry = carry_forward_private(
+                load_json(args.carry_forward, "carry-forward baseline"), manifest)
+        target.write_text(
+            json.dumps(baseline_from_manifest(manifest, carry), indent=1, sort_keys=True) + "\n",
+            encoding="utf-8")
         print(f"baseline written -> {target}")
         return 0
 
     baseline = load_json(args.baseline, "baseline")
-    result = compare(validate_baseline(baseline), manifest,
-                     probe=probe_hub_visibility if args.probe_visibility else None)
+    assets = validate_baseline(baseline)
+    expected_private = baseline_expected_private(baseline)
+    result = compare(assets, manifest,
+                     probe=probe_hub_visibility if args.probe_visibility else None,
+                     expected_private=expected_private)
     result.update({
         "schema": RECEIPT_SCHEMA,
         "checked_at": dt.datetime.now(dt.timezone.utc).isoformat(),
