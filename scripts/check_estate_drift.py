@@ -54,8 +54,16 @@ COLLAPSE_RATIO = 0.5
 # A handful of removals is a normal reviewed deletion even on a tiny baseline,
 # so the ratio alone must not accuse a small estate of collapsing.
 COLLAPSE_MIN_REMOVED = 5
-# Probing is bounded on purpose: the point is a classification, not a sweep.
-PROBE_SAMPLE_LIMIT = 12
+# Every removal is probed, not just a collapse: on 2026-12-14 the real event was
+# 40 of 534 assets at 7.5%, which never reached the collapse threshold and so was
+# reported as loss without a single probe. The ceiling only bounds the request
+# count; a partial sample may not downgrade the verdict, because the unprobed
+# remainder could hold the deleted asset.
+PROBE_CEILING = 200
+# An asset that answers 200 now only proves the collector missed it when the
+# probe is contemporaneous with the collection. Probing an artifact replayed
+# hours later says something about the Hub, not about that run.
+PROBE_FRESH_SECONDS = 300
 PROBE_USER_AGENT = "szl-estate-drift/1 (+https://github.com/szl-holdings/szl-forge)"
 PROBE_APIS = {"model": "models", "dataset": "datasets", "space": "spaces", "kernel": "kernels"}
 RECEIPT_SCHEMA = "szl.estate-drift-receipt/v1"
@@ -130,10 +138,26 @@ def probe_hub_visibility(asset_type, asset_id, timeout=20):
         return "unknown"
 
 
-def classify_removals(removed, probe, limit=PROBE_SAMPLE_LIMIT):
-    """Sample the vanished assets. A probe never decides the verdict by raising."""
+def manifest_age_seconds(manifest, now=None):
+    """How old the collection is, or None when it does not say."""
+    generated = manifest.get("generated_at")
+    if not isinstance(generated, str):
+        return None
+    try:
+        captured = dt.datetime.fromisoformat(generated)
+    except ValueError:
+        return None
+    if captured.tzinfo is None:
+        return None
+    now = now or dt.datetime.now(dt.timezone.utc)
+    return max(0, int((now - captured).total_seconds()))
+
+
+def classify_removals(removed, probe, limit=PROBE_CEILING):
+    """Probe the vanished assets. A probe never decides the verdict by raising."""
     sample = removed[:limit]
     tally = {"sampled": len(sample), "unprobed": len(removed) - len(sample),
+             "complete": len(sample) == len(removed),
              "visible": 0, "private": 0, "gone": 0, "unknown": 0}
     for key in sample:
         asset_type, asset_id = key.split("/", 1)
@@ -147,18 +171,20 @@ def classify_removals(removed, probe, limit=PROBE_SAMPLE_LIMIT):
     return tally
 
 
-def collapse_verdict(sample):
+def removal_verdict(sample):
     """Precedence follows strength of evidence about what happened."""
-    if sample["visible"]:
-        return "COLLECTION_FAULT"
     if sample["gone"]:
         return "REGRESSION"
+    if sample["visible"]:
+        return "COLLECTION_FAULT" if sample["fresh"] else "INCOMPLETE"
+    if sample["unknown"] or not sample["complete"]:
+        return "INCOMPLETE"
     if sample["private"]:
         return "SCOPE_NARROWED"
     return "INCOMPLETE"
 
 
-def compare(baseline_assets, manifest, probe=None, sample_limit=PROBE_SAMPLE_LIMIT):
+def compare(baseline_assets, manifest, probe=None, sample_limit=PROBE_CEILING, now=None):
     """Separate loss from movement. Nothing here is inferred from counts."""
     current = {}
     for row in manifest["rows"]:
@@ -178,15 +204,21 @@ def compare(baseline_assets, manifest, probe=None, sample_limit=PROBE_SAMPLE_LIM
     collapsed = (bool(baseline_assets)
                  and len(removed) >= COLLAPSE_MIN_REMOVED
                  and len(removed) / len(baseline_assets) >= COLLAPSE_RATIO)
-    visibility = (classify_removals(removed, probe, sample_limit)
-                  if collapsed and probe else None)
+    age = manifest_age_seconds(manifest, now)
+    visibility = None
+    if removed and probe:
+        visibility = classify_removals(removed, probe, sample_limit)
+        visibility["manifest_age_seconds"] = age
+        visibility["fresh"] = age is not None and age <= PROBE_FRESH_SECONDS
     if incomplete or not isinstance(metadata_unavailable, int) or metadata_unavailable:
         verdict = "INCOMPLETE"
-    elif collapsed and visibility is None:
-        verdict = "INCOMPLETE"
+    elif revoked:
+        verdict = "REGRESSION"
+    elif visibility is not None:
+        verdict = removal_verdict(visibility)
     elif collapsed:
-        verdict = collapse_verdict(visibility)
-    elif removed or revoked:
+        verdict = "INCOMPLETE"
+    elif removed:
         verdict = "REGRESSION"
     elif added or repinned:
         verdict = "GROWTH"
@@ -253,7 +285,17 @@ def main(argv=None):
                       ("verdict", "added", "removed", "repinned", "revision_revoked")}, indent=1))
     print(f"drift receipt -> {receipt}")
     if result["verdict"] == "INCOMPLETE":
-        if result["collapse_suspected"]:
+        sample = result["visibility_sample"]
+        if sample and sample["visible"] and not sample["fresh"]:
+            print(f"::error::inconclusive: {sample['visible']} probed assets answer 200 now, but "
+                  f"the manifest is {sample['manifest_age_seconds']}s old, so a visibility change "
+                  "since collection explains it. This says nothing about that run: re-collect and "
+                  "re-compare before concluding the collector missed anything.")
+        elif sample and (sample["unknown"] or not sample["complete"]):
+            print(f"::error::inconclusive: {sample['unknown']} of {sample['sampled']} probes were "
+                  f"unknown and {sample['unprobed']} removals went unprobed, so loss cannot be "
+                  "separated from hiding.")
+        elif result["collapse_suspected"]:
             print(f"::error::implausible collapse: {len(result['removed'])} of "
                   f"{len(result['removed']) + len(result['repinned'])} baseline assets were not "
                   "observed and no probe was taken. Treat it as a collection fault or a visibility "
@@ -263,21 +305,28 @@ def main(argv=None):
         return 2
     if result["verdict"] == "COLLECTION_FAULT":
         sample = result["visibility_sample"]
-        print(f"::error::collection fault: {sample['visible']} of {sample['sampled']} sampled "
+        print(f"::error::not evidence of loss: {sample['visible']} of {sample['sampled']} probed "
               f"vanished assets answer anonymously right now ({sample['private']} are private, "
-              f"{sample['gone']} are gone), so the collector missed visible assets and "
-              f"{len(result['removed'])} assets did not vanish. Fix the collector before "
-              "refreshing the baseline.")
+              f"{sample['gone']} are gone). Either the collector missed a visible asset or the "
+              f"manifest predates the change to the other {len(result['removed'])}. Re-collect and "
+              "re-compare before concluding anything was lost.")
         return 2
     if result["verdict"] == "SCOPE_NARROWED":
         sample = result["visibility_sample"]
-        print(f"::warning::estate scope narrowed: {sample['private']} of {sample['sampled']} "
-              f"sampled vanished assets exist but are private, and {len(result['removed'])} assets "
-              "stopped answering anonymously. No evidence was lost. Record the new scope by "
-              "refreshing the baseline in a reviewed change.")
+        print(f"::warning::estate scope narrowed: all {sample['private']} probed vanished assets "
+              f"exist and are private, so the {len(result['removed'])} assets that stopped "
+              "answering anonymously are not lost. Record the new scope by refreshing the baseline "
+              "in a reviewed change.")
         return 0
     if result["verdict"] == "REGRESSION":
-        print("::error::estate lost assets or pinned revisions; review before refreshing the baseline")
+        sample = result["visibility_sample"]
+        if sample and sample["gone"]:
+            print(f"::error::estate lost assets: {sample['gone']} of {sample['sampled']} probed "
+                  "vanished assets answer 404, so they are gone, not hidden. Review before "
+                  "refreshing the baseline.")
+        else:
+            print("::error::estate lost assets or pinned revisions; review before refreshing the "
+                  "baseline")
         return 2
     if result["verdict"] == "GROWTH":
         print("::notice::estate grew or re-pinned; refresh the baseline in a reviewed change")

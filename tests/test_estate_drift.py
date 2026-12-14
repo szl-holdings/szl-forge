@@ -1,6 +1,7 @@
 """Drift verdicts must separate lost evidence from a moving estate."""
 from __future__ import annotations
 
+import datetime as dt
 import importlib.util
 import json
 from pathlib import Path
@@ -13,6 +14,10 @@ SPEC = importlib.util.spec_from_file_location("estate_drift", ROOT / "scripts" /
 drift = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(drift)
 
+# The fixture manifest is generated at this instant; probing it "now" is what a
+# workflow does seconds after collection.
+GENERATED_AT = dt.datetime(2026, 12, 13, 0, 0, 0, tzinfo=dt.timezone.utc)
+FRESH = GENERATED_AT + dt.timedelta(seconds=10)
 SHA_A = "a" * 40
 SHA_B = "b" * 40
 
@@ -21,7 +26,7 @@ def manifest(*rows, state="COMPLETE_OBSERVED_SCOPE", unavailable=0):
     return {
         "inventory_state": state,
         "collection_scope": "ANONYMOUS_PUBLIC",
-        "generated_at": "2026-12-13T00:00:00+00:00",
+        "generated_at": GENERATED_AT.isoformat(),
         "counts": {"total": len(rows), "metadata_unavailable": unavailable,
                    "by_type": {kind: sum(row[0] == kind for row in rows) for kind in drift.TYPES}},
         "rows": [{"type": kind, "asset": f"SZLHOLDINGS/{name}", "hub_revision": revision}
@@ -118,8 +123,19 @@ def test_private_assets_are_a_scope_change_not_lost_evidence():
 
 def test_vanished_asset_that_still_answers_is_a_collection_fault():
     rows = [("model", "m0", SHA_A)]
-    result = drift.compare(big_baseline(12), manifest(*rows), probe=lambda kind, name: "visible")
+    result = drift.compare(big_baseline(12), manifest(*rows), probe=lambda kind, name: "visible",
+                           now=FRESH)
     assert result["verdict"] == "COLLECTION_FAULT"
+    assert result["visibility_sample"]["fresh"] is True
+
+
+def test_a_stale_manifest_cannot_blame_the_collector():
+    """A 200 from hours later is a change since collection, not a missed asset."""
+    rows = [("model", "m0", SHA_A)]
+    result = drift.compare(big_baseline(12), manifest(*rows), probe=lambda kind, name: "visible",
+                           now=GENERATED_AT + dt.timedelta(hours=2))
+    assert result["visibility_sample"]["fresh"] is False
+    assert result["verdict"] == "INCOMPLETE"
 
 
 def test_deleted_asset_is_still_a_regression_after_probing():
@@ -145,6 +161,24 @@ def test_probe_sample_is_bounded_and_the_rest_is_declared_unprobed():
     assert tally["sampled"] == 12
     assert tally["unprobed"] == 28
     assert tally["private"] == 12
+
+
+def test_a_small_removal_is_probed_too_not_just_a_collapse():
+    """2026-12-14 16:37Z: 40 of 534 assets vanished (7.5%) and were never probed."""
+    assert drift.compare(BASE, manifest(("model", "szl-kernels", SHA_A)),
+                         probe=lambda kind, name: "private")["verdict"] == "SCOPE_NARROWED"
+    assert drift.compare(BASE, manifest(("model", "szl-kernels", SHA_A)),
+                         probe=lambda kind, name: "gone")["verdict"] == "REGRESSION"
+
+
+def test_a_partial_probe_may_not_downgrade_the_verdict():
+    """The unprobed remainder could be the deleted asset, so private is not enough."""
+    rows = [("model", "m0", SHA_A)]
+    result = drift.compare(big_baseline(40), manifest(*rows),
+                           probe=lambda kind, name: "private", sample_limit=12)
+    assert result["visibility_sample"]["complete"] is False
+    assert result["visibility_sample"]["unprobed"] == 27
+    assert result["verdict"] == "INCOMPLETE"
 
 
 def test_scope_narrowing_warns_and_exits_zero(monkeypatch, tmp_path):
