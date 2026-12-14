@@ -9,7 +9,7 @@ name: publish to PyPI
 #      Publishing (OIDC). No API token exists anywhere in this estate.
 #
 # Owner-side registration (once per package, on pypi.org):
-#   Publisher: GitHub  Owner: szl-holdings  Repository: szl-trust
+#   Publisher: GitHub  Owner: szl-holdings  Repository: szl-forge
 #   Workflow: publish-pypi.yml  Environment: <see SZL_PACKAGES below>
 #   For a package that does not exist yet, register it as a PENDING publisher
 #   at the organization level so the project is owned by the org on creation.
@@ -101,7 +101,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    name: Publish szl-trust to PyPI (Trusted Publishing)
+    name: Publish szl-forge-inference to PyPI (Trusted Publishing)
     needs: build
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
