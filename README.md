@@ -63,6 +63,15 @@ offline check reports `"ok": false` with a `ModuleNotFoundError`. Then, without
 credentials or network access, verify the repository-declared model and kernel
 portfolio from this checkout:
 
+## What this is NOT
+
+- The repository is not itself a weight repository; it contains software, curriculum, schemas, and evidence.
+- A training recipe does not prove that a run completed or that its output matches a published model.
+- The kit outside the separately bounded `clinical-gateway/` surface is not for clinical use and may not receive PHI, patient data, or clinical result content.
+- `clinical-gateway/` is not site-validated or authorized for real PHI or clinical use, and it is not evidence of physical-analyzer interoperability or LIS/EHR delivery.
+- `SZL-Forge-1.5B-ReceiptAgent` is proposal-only, not promoted, and not independently certified.
+- Autonomous and high-stakes use of `SZL-Khipu-1.5B` is prohibited; its held-out abstention is 2/6.
+
 ```bash
 python -m pip install -e '.[test]'
 python tools/verify_model_portfolio.py --offline
