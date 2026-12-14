@@ -1,0 +1,10 @@
+{
+  "schema": "szl.estate-visibility-policy/v1",
+  "effective": "2026-12-14",
+  "rule": "A Hugging Face asset is private unless it appears in public_allowlist with the public contract it serves. Every public asset outside that list is a violation, never a silent default.",
+  "public_allowlist": [],
+  "public_pending_review": [],
+  "review_rule": "public_pending_review entries carry the owning decision, the contract they serve and a review_by date. A passed deadline is a violation, so exposure can never be renewed by inaction.",
+  "scope": "Decision only. scripts/check_estate_drift.py owns loss and movement; this file governs visibility and grants no promotion, equivalence or production permission.",
+  "authority": "GitHub source and protected CI remain authoritative."
+}
