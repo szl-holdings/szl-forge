@@ -21,6 +21,14 @@ Compact Khipu quantizations for research on retrieval-plan proposals over contro
 
 [Explore in Command Lab](https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab) · [Build](https://github.com/szl-holdings/szl-forge/tree/main/khipu-gguf) · [Evidence](https://github.com/szl-holdings/szl-forge/blob/2b4d7a0f69e68d60cb0f35f09c9bac837d66acdc/khipu-gguf/card/README.md)
 
+![Dated Hub demand, research evidence and release boundary](https://raw.githubusercontent.com/szl-holdings/szl-forge/main/khipu-gguf/card/holo-banner.svg)
+
+## Demand and evidence snapshot
+
+**15,445 Hub-reported downloads** for `SZLHOLDINGS/SZL-Khipu-1.5B-GGUF`, observed through the authenticated Hub listing on 2026-12-14 at 12:32 UTC. This dated counter is not a live metric, unique-user count, benchmark, or release approval. Repository visibility at capture: private.
+
+The parent model's recorded abstention result remains **2/6**. Research scope and existing release restrictions are unchanged.
+
 ## Before you use it
 
 - Proposal-only use. The controller retains authorization, execution, and trusted receipt signing.
