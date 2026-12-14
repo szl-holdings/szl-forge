@@ -79,7 +79,8 @@ jobs:
           python scripts/check_estate_drift.py \
             --manifest "${RUNNER_TEMP}/estate-manifest.json" \
             --baseline publishing/estate-manifest-baseline.json \
-            --output "${RUNNER_TEMP}/estate-drift-receipt.json"
+            --output "${RUNNER_TEMP}/estate-drift-receipt.json" \
+            --probe-visibility
       - name: Summarise
         if: always()
         run: |
@@ -97,6 +98,10 @@ jobs:
           print(f"- revision revoked: {len(r['revision_revoked'])}")
           print(f"- metadata unavailable: {r['metadata_unavailable']}")
           print(f"- inventory state: {r['inventory_state']}")
+          if r.get("visibility_sample"):
+              s = r["visibility_sample"]
+              print(f"- sampled {s['sampled']} of {len(r['removed'])} vanished: "
+                    f"{s['visible']} visible, {s['private']} private, {s['gone']} gone")
           PY
       - name: Upload inventory and drift receipt
         if: always()

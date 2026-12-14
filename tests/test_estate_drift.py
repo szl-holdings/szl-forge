@@ -72,6 +72,95 @@ def test_incomplete_collection_is_never_a_pass(kwargs):
     assert result["verdict"] == "INCOMPLETE"
 
 
+def big_baseline(count=12):
+    return {f"model/SZLHOLDINGS/m{i}": SHA_A for i in range(count)}
+
+
+def test_wholesale_disappearance_is_a_collection_fault_not_deletion():
+    """2026-12-14: CI observed 73 of 534 assets with every namespace COMPLETE."""
+    rows = [("model", f"m{i}", SHA_A) for i in range(2)]
+    result = drift.compare(big_baseline(12), manifest(*rows))
+    assert len(result["removed"]) == 10
+    assert result["collapse_suspected"] is True
+    assert result["verdict"] == "INCOMPLETE"
+
+
+def test_small_reviewed_removal_is_not_accused_of_collapsing():
+    result = drift.compare(big_baseline(12), manifest(*[("model", f"m{i}", SHA_A) for i in range(11)]))
+    assert len(result["removed"]) == 1
+    assert result["collapse_suspected"] is False
+    assert result["verdict"] == "REGRESSION"
+
+
+def test_collapse_message_is_written_to_the_receipt():
+    receipt = Path("/tmp/collapse-receipt.json")
+    if receipt.exists():
+        receipt.unlink()
+    manifest_path = Path("/tmp/collapse-manifest.json")
+    manifest_path.write_text(json.dumps(manifest(("model", "m0", SHA_A))), encoding="utf-8")
+    baseline_path = Path("/tmp/collapse-baseline.json")
+    baseline_path.write_text(json.dumps(baseline_file(records(big_baseline(12)))), encoding="utf-8")
+    assert drift.main(["--baseline", str(baseline_path), "--manifest", str(manifest_path),
+                       "--output", str(receipt)]) == 2
+    written = json.loads(receipt.read_text())
+    assert written["collapse_suspected"] is True
+    assert written["removed_ratio"] == 0.9167
+
+
+def test_private_assets_are_a_scope_change_not_lost_evidence():
+    """2026-12-14: 461 assets stopped answering anonymously and 401 said why."""
+    rows = [("model", "m0", SHA_A)]
+    result = drift.compare(big_baseline(12), manifest(*rows), probe=lambda kind, name: "private")
+    assert result["verdict"] == "SCOPE_NARROWED"
+    assert result["visibility_sample"]["private"] == 11
+    assert len(result["removed"]) == 11
+
+
+def test_vanished_asset_that_still_answers_is_a_collection_fault():
+    rows = [("model", "m0", SHA_A)]
+    result = drift.compare(big_baseline(12), manifest(*rows), probe=lambda kind, name: "visible")
+    assert result["verdict"] == "COLLECTION_FAULT"
+
+
+def test_deleted_asset_is_still_a_regression_after_probing():
+    rows = [("model", "m0", SHA_A)]
+    result = drift.compare(big_baseline(12), manifest(*rows), probe=lambda kind, name: "gone")
+    assert result["verdict"] == "REGRESSION"
+
+
+def test_a_probe_that_cannot_answer_never_becomes_a_pass():
+    rows = [("model", "m0", SHA_A)]
+
+    def explode(kind, name):
+        raise OSError("probe unavailable")
+
+    result = drift.compare(big_baseline(12), manifest(*rows), probe=explode)
+    assert result["verdict"] == "INCOMPLETE"
+    assert result["visibility_sample"]["unknown"] == 11
+
+
+def test_probe_sample_is_bounded_and_the_rest_is_declared_unprobed():
+    tally = drift.classify_removals([f"model/SZLHOLDINGS/m{i}" for i in range(40)],
+                                    lambda kind, name: "private", limit=12)
+    assert tally["sampled"] == 12
+    assert tally["unprobed"] == 28
+    assert tally["private"] == 12
+
+
+def test_scope_narrowing_warns_and_exits_zero(monkeypatch, tmp_path):
+    monkeypatch.setattr(drift, "probe_hub_visibility", lambda kind, name: "private")
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest(("model", "m0", SHA_A))), encoding="utf-8")
+    baseline_path = tmp_path / "baseline.json"
+    baseline_path.write_text(json.dumps(baseline_file(records(big_baseline(12)))), encoding="utf-8")
+    receipt = tmp_path / "receipt.json"
+    assert drift.main(["--baseline", str(baseline_path), "--manifest", str(manifest_path),
+                       "--output", str(receipt), "--probe-visibility"]) == 0
+    written = json.loads(receipt.read_text())
+    assert written["verdict"] == "SCOPE_NARROWED"
+    assert written["visibility_sample"]["sampled"] == 11
+
+
 def test_baseline_projection_keeps_identity_not_the_row_set():
     baseline = drift.baseline_from_manifest(manifest(("model", "szl-kernels", SHA_A)))
     assert baseline["schema"] == drift.BASELINE_SCHEMA

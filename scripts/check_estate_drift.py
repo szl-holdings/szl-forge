@@ -8,10 +8,19 @@ estate moving, which is worth reporting but must not fail a scheduled job that
 nobody is watching.
 
 Verdicts:
-  UNCHANGED   no difference
-  GROWTH      assets added, or revisions re-pinned; reported, exit 0
-  REGRESSION  assets removed, or metadata/revision lost; exit 2
-  INCOMPLETE  collection did not complete; exit 2
+  UNCHANGED       no difference
+  GROWTH          assets added, or revisions re-pinned; reported, exit 0
+  REGRESSION      assets removed, or metadata/revision lost; exit 2
+  INCOMPLETE      collection did not complete; exit 2
+  COLLECTION_FAULT a vanished asset still answers anonymously: the collector
+                  missed it, so nothing was lost; exit 2
+  SCOPE_NARROWED  assets stopped answering anonymously but still exist: the Hub
+                  visibility narrowed, which a reviewed baseline refresh records;
+                  warning, exit 0
+
+A disappearance is not self-describing. Probing the vanished assets makes the
+verdict evidence instead of a guess: 200 means the collector missed a visible
+asset, 401/403 means it became private, 404 means it is gone.
 
 Baseline shape (publishing/estate-manifest-baseline.json):
   {"schema": "szl.estate-drift-baseline/v1", "scope", "captured_at",
@@ -33,8 +42,22 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+import urllib.error
+import urllib.request
 
 BASELINE_SCHEMA = "szl.estate-drift-baseline/v1"
+# A wholesale disappearance is a collection fault far more often than a real
+# deletion: on 2026-12-14 a CI run observed 0 models, 0 datasets, 0 kernels and
+# 73 of 86 spaces yet reported every namespace COMPLETE. Reporting that as
+# REGRESSION sends someone hunting for deleted assets that were never deleted.
+COLLAPSE_RATIO = 0.5
+# A handful of removals is a normal reviewed deletion even on a tiny baseline,
+# so the ratio alone must not accuse a small estate of collapsing.
+COLLAPSE_MIN_REMOVED = 5
+# Probing is bounded on purpose: the point is a classification, not a sweep.
+PROBE_SAMPLE_LIMIT = 12
+PROBE_USER_AGENT = "szl-estate-drift/1 (+https://github.com/szl-holdings/szl-forge)"
+PROBE_APIS = {"model": "models", "dataset": "datasets", "space": "spaces", "kernel": "kernels"}
 RECEIPT_SCHEMA = "szl.estate-drift-receipt/v1"
 TYPES = ("model", "dataset", "space", "kernel")
 
@@ -90,7 +113,52 @@ def validate_baseline(baseline):
     return assets
 
 
-def compare(baseline_assets, manifest):
+def probe_hub_visibility(asset_type, asset_id, timeout=20):
+    """Ask the Hub whether a vanished asset is visible, private, or gone."""
+    url = f"https://huggingface.co/api/{PROBE_APIS[asset_type]}/{asset_id}"
+    request = urllib.request.Request(url, headers={"User-Agent": PROBE_USER_AGENT})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout):
+            return "visible"
+    except urllib.error.HTTPError as error:
+        if error.code in (401, 403):
+            return "private"
+        if error.code == 404:
+            return "gone"
+        return "unknown"
+    except (OSError, ValueError):
+        return "unknown"
+
+
+def classify_removals(removed, probe, limit=PROBE_SAMPLE_LIMIT):
+    """Sample the vanished assets. A probe never decides the verdict by raising."""
+    sample = removed[:limit]
+    tally = {"sampled": len(sample), "unprobed": len(removed) - len(sample),
+             "visible": 0, "private": 0, "gone": 0, "unknown": 0}
+    for key in sample:
+        asset_type, asset_id = key.split("/", 1)
+        try:
+            conclusion = probe(asset_type, asset_id)
+        except (OSError, ValueError, KeyError, TypeError):
+            conclusion = "unknown"
+        if conclusion not in ("visible", "private", "gone"):
+            conclusion = "unknown"
+        tally[conclusion] += 1
+    return tally
+
+
+def collapse_verdict(sample):
+    """Precedence follows strength of evidence about what happened."""
+    if sample["visible"]:
+        return "COLLECTION_FAULT"
+    if sample["gone"]:
+        return "REGRESSION"
+    if sample["private"]:
+        return "SCOPE_NARROWED"
+    return "INCOMPLETE"
+
+
+def compare(baseline_assets, manifest, probe=None, sample_limit=PROBE_SAMPLE_LIMIT):
     """Separate loss from movement. Nothing here is inferred from counts."""
     current = {}
     for row in manifest["rows"]:
@@ -107,8 +175,17 @@ def compare(baseline_assets, manifest):
     )
     metadata_unavailable = manifest["counts"].get("metadata_unavailable")
     incomplete = manifest.get("inventory_state") != "COMPLETE_OBSERVED_SCOPE"
+    collapsed = (bool(baseline_assets)
+                 and len(removed) >= COLLAPSE_MIN_REMOVED
+                 and len(removed) / len(baseline_assets) >= COLLAPSE_RATIO)
+    visibility = (classify_removals(removed, probe, sample_limit)
+                  if collapsed and probe else None)
     if incomplete or not isinstance(metadata_unavailable, int) or metadata_unavailable:
         verdict = "INCOMPLETE"
+    elif collapsed and visibility is None:
+        verdict = "INCOMPLETE"
+    elif collapsed:
+        verdict = collapse_verdict(visibility)
     elif removed or revoked:
         verdict = "REGRESSION"
     elif added or repinned:
@@ -124,6 +201,9 @@ def compare(baseline_assets, manifest):
         "metadata_unavailable": metadata_unavailable,
         "inventory_state": manifest.get("inventory_state"),
         "current_counts": manifest.get("counts"),
+        "collapse_suspected": collapsed,
+        "visibility_sample": visibility,
+        "removed_ratio": round(len(removed) / len(baseline_assets), 4) if baseline_assets else None,
     }
 
 
@@ -132,6 +212,9 @@ def main(argv=None):
     ap.add_argument("--baseline", default="publishing/estate-manifest-baseline.json")
     ap.add_argument("--manifest", required=True)
     ap.add_argument("--output", required=True, help="new drift receipt; never overwritten")
+    ap.add_argument("--probe-visibility", action="store_true",
+                    help="probe vanished assets to separate a collection fault from a "
+                         "visibility change from a real deletion")
     ap.add_argument("--refresh-baseline", metavar="PATH",
                     help="write a new baseline from --manifest instead of comparing")
     args = ap.parse_args(argv)
@@ -151,7 +234,8 @@ def main(argv=None):
         return 0
 
     baseline = load_json(args.baseline, "baseline")
-    result = compare(validate_baseline(baseline), manifest)
+    result = compare(validate_baseline(baseline), manifest,
+                     probe=probe_hub_visibility if args.probe_visibility else None)
     result.update({
         "schema": RECEIPT_SCHEMA,
         "checked_at": dt.datetime.now(dt.timezone.utc).isoformat(),
@@ -169,8 +253,29 @@ def main(argv=None):
                       ("verdict", "added", "removed", "repinned", "revision_revoked")}, indent=1))
     print(f"drift receipt -> {receipt}")
     if result["verdict"] == "INCOMPLETE":
-        print("::error::estate collection incomplete or metadata unavailable")
+        if result["collapse_suspected"]:
+            print(f"::error::implausible collapse: {len(result['removed'])} of "
+                  f"{len(result['removed']) + len(result['repinned'])} baseline assets were not "
+                  "observed and no probe was taken. Treat it as a collection fault or a visibility "
+                  "change, not a deletion, and probe before refreshing the baseline.")
+        else:
+            print("::error::estate collection incomplete or metadata unavailable")
         return 2
+    if result["verdict"] == "COLLECTION_FAULT":
+        sample = result["visibility_sample"]
+        print(f"::error::collection fault: {sample['visible']} of {sample['sampled']} sampled "
+              f"vanished assets answer anonymously right now ({sample['private']} are private, "
+              f"{sample['gone']} are gone), so the collector missed visible assets and "
+              f"{len(result['removed'])} assets did not vanish. Fix the collector before "
+              "refreshing the baseline.")
+        return 2
+    if result["verdict"] == "SCOPE_NARROWED":
+        sample = result["visibility_sample"]
+        print(f"::warning::estate scope narrowed: {sample['private']} of {sample['sampled']} "
+              f"sampled vanished assets exist but are private, and {len(result['removed'])} assets "
+              "stopped answering anonymously. No evidence was lost. Record the new scope by "
+              "refreshing the baseline in a reviewed change.")
+        return 0
     if result["verdict"] == "REGRESSION":
         print("::error::estate lost assets or pinned revisions; review before refreshing the baseline")
         return 2
