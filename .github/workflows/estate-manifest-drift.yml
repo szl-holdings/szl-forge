@@ -1,0 +1,110 @@
+# Copyright 2026 SZL Holdings. SPDX-License-Identifier: Apache-2.0
+name: Estate manifest drift
+
+# The estate manifest only ever ran when someone invoked it by hand, so a
+# namespace could shrink or lose metadata between reviews without anyone
+# noticing. This runs it on a schedule and compares the result against the
+# committed baseline in publishing/estate-manifest-baseline.json.
+#
+# Fail-closed on loss, not on movement: an asset disappearing or a pinned
+# revision being revoked fails the job; new assets and re-pinned revisions are
+# reported and leave the baseline for a reviewed change to refresh.
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/generate_estate_manifest.py'
+      - 'scripts/check_estate_drift.py'
+      - 'publishing/estate-manifest-baseline.json'
+      - 'tests/test_estate_drift.py'
+      - 'tests/test_estate_manifest.py'
+      - '.github/workflows/estate-manifest-drift.yml'
+  schedule:
+    # Weekly, offset from the other scheduled gates.
+    - cron: '41 5 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: estate-manifest-drift-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  contracts:
+    name: Offline drift contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install pytest
+        run: python -m pip install --upgrade pip pytest
+      - name: Drift verdict contracts (offline, no network)
+        run: python -m pytest -q tests/test_estate_drift.py
+      - name: Manifest collection contracts (offline, no network)
+        run: python -m pytest -q tests/test_estate_manifest.py
+
+  drift:
+    name: Compare estate against baseline
+    needs: contracts
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      # Anonymous collection on purpose: the baseline was captured in
+      # ANONYMOUS_PUBLIC scope, and a token would add private assets the
+      # baseline cannot describe.
+      - name: Collect estate inventory
+        run: |
+          set -uo pipefail
+          python scripts/generate_estate_manifest.py \
+            --output "${RUNNER_TEMP}/estate-manifest.json" \
+            || echo "::warning::inventory reported incomplete collection; the drift verdict decides"
+      - name: Compare against the committed baseline
+        run: |
+          set -euo pipefail
+          python scripts/check_estate_drift.py \
+            --manifest "${RUNNER_TEMP}/estate-manifest.json" \
+            --baseline publishing/estate-manifest-baseline.json \
+            --output "${RUNNER_TEMP}/estate-drift-receipt.json"
+      - name: Summarise
+        if: always()
+        run: |
+          python - <<'PY'
+          import json, os, pathlib
+          receipt = pathlib.Path(os.environ["RUNNER_TEMP"]) / "estate-drift-receipt.json"
+          if not receipt.exists():
+              print("::warning::no drift receipt was written; collection failed before comparison")
+              raise SystemExit(0)
+          r = json.loads(receipt.read_text())
+          print(f"## Estate drift: {r['verdict']}")
+          print(f"- added: {len(r['added'])}")
+          print(f"- removed: {len(r['removed'])}")
+          print(f"- re-pinned: {len(r['repinned'])}")
+          print(f"- revision revoked: {len(r['revision_revoked'])}")
+          print(f"- metadata unavailable: {r['metadata_unavailable']}")
+          print(f"- inventory state: {r['inventory_state']}")
+          PY
+      - name: Upload inventory and drift receipt
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: estate-drift-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/estate-manifest.json
+            ${{ runner.temp }}/estate-drift-receipt.json
+          if-no-files-found: warn
+          retention-days: 30

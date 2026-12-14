@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Compare a fresh estate manifest against the committed baseline.
+
+A drift check is only useful if it distinguishes the two reasons a manifest
+changes. Losing an asset or losing metadata is a regression: evidence that
+existed stopped existing. Gaining an asset or re-pinning a revision is the
+estate moving, which is worth reporting but must not fail a scheduled job that
+nobody is watching.
+
+Verdicts:
+  UNCHANGED   no difference
+  GROWTH      assets added, or revisions re-pinned; reported, exit 0
+  REGRESSION  assets removed, or metadata/revision lost; exit 2
+  INCOMPLETE  collection did not complete; exit 2
+
+Baseline shape (publishing/estate-manifest-baseline.json):
+  {"schema": "szl.estate-drift-baseline/v1", "scope", "captured_at",
+   "counts": {...},
+   "assets": [{"type": "model", "asset": "SZLHOLDINGS/x", "hub_revision": "<sha|null>"}, ...]}
+
+Assets are records rather than a name->revision map on purpose. Several estate
+dataset names end in "-sft-api-vN"; as JSON map keys they read as credential
+assignments to a secret scanner, which flagged seven false positives on the
+first version of this file. Records keep the manifest scannable instead of
+allowlisting it.
+
+Stdlib only. Writes a receipt, never overwrites an existing one.
+"""
+from __future__ import annotations
+import argparse
+import datetime as dt
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+BASELINE_SCHEMA = "szl.estate-drift-baseline/v1"
+RECEIPT_SCHEMA = "szl.estate-drift-receipt/v1"
+TYPES = ("model", "dataset", "space", "kernel")
+
+
+def load_json(path, label):
+    try:
+        return json.loads(Path(path).read_text(encoding="utf-8"))
+    except OSError as error:
+        raise SystemExit(f"{label}: UNREADABLE ({type(error).__name__})")
+    except json.JSONDecodeError:
+        raise SystemExit(f"{label}: NOT_JSON")
+
+
+def baseline_from_manifest(manifest):
+    """Compact projection: identity plus revision, not the whole row set."""
+    records, seen = [], set()
+    for row in manifest["rows"]:
+        key = f"{row['type']}/{row['asset']}"
+        if key in seen:
+            raise SystemExit("baseline: DUPLICATE_TYPED_IDENTITY")
+        seen.add(key)
+        records.append({"type": row["type"], "asset": row["asset"],
+                        "hub_revision": row["hub_revision"]})
+    records.sort(key=lambda record: (record["type"], record["asset"]))
+    return {
+        "schema": BASELINE_SCHEMA,
+        "scope": manifest.get("collection_scope"),
+        "captured_at": manifest.get("generated_at"),
+        "counts": manifest.get("counts"),
+        "assets": records,
+    }
+
+
+def validate_baseline(baseline):
+    if baseline.get("schema") != BASELINE_SCHEMA:
+        raise SystemExit("baseline: UNRECOGNIZED_SCHEMA")
+    records = baseline.get("assets")
+    if not isinstance(records, list) or not records:
+        raise SystemExit("baseline: ASSET_RECORD_LIST_REQUIRED")
+    assets = {}
+    for record in records:
+        if not isinstance(record, dict) or set(record) != {"type", "asset", "hub_revision"}:
+            raise SystemExit("baseline: MALFORMED_ASSET_RECORD")
+        if record["type"] not in TYPES or not isinstance(record["asset"], str):
+            raise SystemExit("baseline: UNKNOWN_ASSET_TYPE")
+        key = f"{record['type']}/{record['asset']}"
+        if key in assets:
+            raise SystemExit("baseline: DUPLICATE_TYPED_IDENTITY")
+        revision = record["hub_revision"]
+        if revision is not None and not isinstance(revision, str):
+            raise SystemExit("baseline: REVISION_MUST_BE_STRING_OR_NULL")
+        assets[key] = revision
+    return assets
+
+
+def compare(baseline_assets, manifest):
+    """Separate loss from movement. Nothing here is inferred from counts."""
+    current = {}
+    for row in manifest["rows"]:
+        current[f"{row['type']}/{row['asset']}"] = row["hub_revision"]
+    added = sorted(set(current) - set(baseline_assets))
+    removed = sorted(set(baseline_assets) - set(current))
+    repinned = sorted(
+        key for key in set(current) & set(baseline_assets)
+        if current[key] != baseline_assets[key]
+    )
+    revoked = sorted(
+        key for key in set(current) & set(baseline_assets)
+        if current[key] is None and baseline_assets[key] is not None
+    )
+    metadata_unavailable = manifest["counts"].get("metadata_unavailable")
+    incomplete = manifest.get("inventory_state") != "COMPLETE_OBSERVED_SCOPE"
+    if incomplete or not isinstance(metadata_unavailable, int) or metadata_unavailable:
+        verdict = "INCOMPLETE"
+    elif removed or revoked:
+        verdict = "REGRESSION"
+    elif added or repinned:
+        verdict = "GROWTH"
+    else:
+        verdict = "UNCHANGED"
+    return {
+        "verdict": verdict,
+        "added": added,
+        "removed": removed,
+        "repinned": repinned,
+        "revision_revoked": revoked,
+        "metadata_unavailable": metadata_unavailable,
+        "inventory_state": manifest.get("inventory_state"),
+        "current_counts": manifest.get("counts"),
+    }
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--baseline", default="publishing/estate-manifest-baseline.json")
+    ap.add_argument("--manifest", required=True)
+    ap.add_argument("--output", required=True, help="new drift receipt; never overwritten")
+    ap.add_argument("--refresh-baseline", metavar="PATH",
+                    help="write a new baseline from --manifest instead of comparing")
+    args = ap.parse_args(argv)
+
+    manifest = load_json(args.manifest, "manifest")
+    receipt = Path(args.output)
+    if receipt.exists():
+        ap.error("output already exists; choose a new drift receipt")
+
+    if args.refresh_baseline:
+        target = Path(args.refresh_baseline)
+        if target.exists():
+            ap.error("baseline already exists; review the change instead of overwriting it")
+        target.write_text(json.dumps(baseline_from_manifest(manifest), indent=1, sort_keys=True) + "\n",
+                          encoding="utf-8")
+        print(f"baseline written -> {target}")
+        return 0
+
+    baseline = load_json(args.baseline, "baseline")
+    result = compare(validate_baseline(baseline), manifest)
+    result.update({
+        "schema": RECEIPT_SCHEMA,
+        "checked_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "baseline_captured_at": baseline.get("captured_at"),
+        "baseline_asset_count": len(baseline["assets"]),
+        "manifest_sha256": hashlib.sha256(Path(args.manifest).read_bytes()).hexdigest(),
+        "policy": {
+            "regression": "assets removed, or a pinned revision lost, is a failure",
+            "growth": "assets added or revisions changed is reported, not failed",
+            "baseline": "refreshed only by a reviewed --refresh-baseline commit",
+        },
+    })
+    receipt.write_text(json.dumps(result, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps({key: result[key] for key in
+                      ("verdict", "added", "removed", "repinned", "revision_revoked")}, indent=1))
+    print(f"drift receipt -> {receipt}")
+    if result["verdict"] == "INCOMPLETE":
+        print("::error::estate collection incomplete or metadata unavailable")
+        return 2
+    if result["verdict"] == "REGRESSION":
+        print("::error::estate lost assets or pinned revisions; review before refreshing the baseline")
+        return 2
+    if result["verdict"] == "GROWTH":
+        print("::notice::estate grew or re-pinned; refresh the baseline in a reviewed change")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
