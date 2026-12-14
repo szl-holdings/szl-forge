@@ -313,6 +313,9 @@ def test_regression_exits_nonzero(tmp_path):
 
 def test_committed_baseline_is_valid_and_matches_the_live_estate():
     committed = ROOT / "publishing" / "estate-manifest-baseline.json"
-    assets = drift.validate_baseline(json.loads(committed.read_text(encoding="utf-8")))
-    assert len(assets) > 100
-    assert all(key.split("/", 1)[0] in drift.TYPES for key in assets)
+    baseline = json.loads(committed.read_text(encoding="utf-8"))
+    assets = drift.validate_baseline(baseline)
+    private = drift.baseline_expected_private(baseline)
+    # Private-by-default scope is still tracked even though anonymous collection cannot see it.
+    assert len(assets | private) > 100
+    assert all(key.split("/", 1)[0] in drift.TYPES for key in assets | private)
