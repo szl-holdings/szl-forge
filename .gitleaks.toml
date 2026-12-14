@@ -31,6 +31,11 @@ paths = [
   '''^frontier/khipu-abstain-20260908/identity\.json$''',
   '''^frontier/evaluation/source-attestation\..+\.json$''',
   '''^publishing/native-held-mirror-cards\.v1\.json$''',
+  # estate drift baseline: dataset path -> sha256 digest map, no credentials.
+  # Verified 2026-12-13 against run 49172791757: 7 generic-api-key findings, every
+  # match a 40-char digest value under a dataset path key, entropy hit only.
+  # Same class as the sha/blob pin manifests above.
+  '''^publishing/estate-manifest-baseline\.json$''',
   # space identity metadata (sha pin manifests)
   '''(szl|kanchay)/SOURCE\.json$''',
   # vendored virtualenv: upstream site-packages test fixtures
