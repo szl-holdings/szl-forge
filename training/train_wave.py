@@ -16,6 +16,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import NoReturn
@@ -24,6 +25,62 @@ from typing import NoReturn
 def fail_closed(message: str) -> NoReturn:
     print(f"FAIL-CLOSED: {message}", file=sys.stderr)
     raise SystemExit(1)
+
+
+_CHECKPOINT_NAME = re.compile(r"^checkpoint-(\d+)$")
+_CHECKPOINT_WEIGHTS = (
+    "adapter_model.safetensors",
+    "adapter_model.bin",
+    "model.safetensors",
+    "pytorch_model.bin",
+)
+
+
+def _checkpoint_step(path: Path) -> int | None:
+    match = _CHECKPOINT_NAME.match(path.name)
+    return int(match.group(1)) if match else None
+
+
+def _checkpoint_usable(path: Path) -> bool:
+    if not path.is_dir():
+        return False
+    state = path / "trainer_state.json"
+    if not state.is_file():
+        return False
+    try:
+        json.loads(state.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return any((path / name).is_file() for name in _CHECKPOINT_WEIGHTS)
+
+
+def _select_resume_checkpoint(out: Path, resume_from_checkpoint) -> Path | None:
+    if not resume_from_checkpoint:
+        return None
+    usable: list[tuple[int, Path]] = []
+    rejected: list[Path] = []
+    for path in sorted(Path(out).glob("checkpoint-*")):
+        step = _checkpoint_step(path)
+        if step is None:
+            continue
+        if _checkpoint_usable(path):
+            usable.append((step, path))
+        else:
+            rejected.append(path)
+    if not usable:
+        if resume_from_checkpoint == "best-effort":
+            print("resume best-effort: no usable checkpoint-*; starting fresh")
+            return None
+        detail = ""
+        if rejected:
+            detail = "; unusable: " + ", ".join(sorted(path.name for path in rejected))
+        fail_closed(
+            f"RESUME_CHECKPOINT_MISSING: resume_from_checkpoint is strict but no usable "
+            f"checkpoint-* exists under {out}{detail}"
+        )
+    for path in rejected:
+        print(f"ignoring unusable checkpoint {path}", file=sys.stderr)
+    return max(usable, key=lambda item: item[0])[1]
 
 
 def _compat():
@@ -121,8 +178,13 @@ def _effective_training_values(config: dict) -> dict:
         )
     values["save_strategy"] = save_strategy
     resume_from_checkpoint = config.get("resume_from_checkpoint", False)
-    if not isinstance(resume_from_checkpoint, bool):
-        fail_closed("LAUNCH_CONFIG_INVALID: resume_from_checkpoint must be a boolean")
+    resume_ok = (
+        type(resume_from_checkpoint) is bool or resume_from_checkpoint == "best-effort"
+    )
+    if not resume_ok:
+        fail_closed(
+            "LAUNCH_CONFIG_INVALID: resume_from_checkpoint must be false, true, or best-effort"
+        )
     values["resume_from_checkpoint"] = resume_from_checkpoint
     return values
 
@@ -371,20 +433,18 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
     if args["log_repo_id"]:
         threading.Thread(target=_forward_logs, daemon=True).start()
 
-    resume = None
-    if args["resume_from_checkpoint"]:
-        checkpoints = sorted(
-            (path for path in Path(args["out"]).glob("checkpoint-*") if path.is_dir()),
-            key=lambda path: int(path.name.rsplit("-", 1)[-1]),
-        )
-        if checkpoints:
-            resume = str(checkpoints[-1])
-            print(f"resuming from {resume}")
-        else:
-            print("resume requested but no checkpoint-* present; starting fresh")
+    resume_checkpoint = _select_resume_checkpoint(
+        Path(args["out"]), args["resume_from_checkpoint"]
+    )
+    if resume_checkpoint is not None:
+        print(f"resuming from {resume_checkpoint}")
 
     print("training start")
-    trainer.train(resume_from_checkpoint=resume)
+    trainer.train(
+        resume_from_checkpoint=None
+        if resume_checkpoint is None
+        else str(resume_checkpoint)
+    )
     trainer.save_model(str(args["out"]))
     tokenizer.save_pretrained(str(args["out"]))
 
@@ -404,6 +464,12 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
         "seed": args["seed"],
         "max_steps": args["max_steps"],
         "save_steps": args["save_steps"],
+        "save_total_limit": args["save_total_limit"],
+        "save_strategy": args["save_strategy"],
+        "resume_from_checkpoint": args["resume_from_checkpoint"],
+        "resumed_from": None
+        if resume_checkpoint is None
+        else resume_checkpoint.name,
         "steps": int(trainer.state.global_step),
         "final_loss": float(
             trainer.state.log_history[-1].get("train_loss", float("nan"))
