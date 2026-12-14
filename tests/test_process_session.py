@@ -25,19 +25,32 @@ GRANDCHILD_SCRIPT = (
 )
 
 _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+_STILL_ACTIVE = 259
 
 
 def _alive(pid: int) -> bool:
-    """Whether pid is still running, treating a reaped zombie as gone."""
+    """Whether pid is still running, treating an exited process as gone.
+
+    On Windows OpenProcess succeeds while a terminated process's object still
+    exists, so handle acquisition is not liveness: the exit code must be read.
+    """
     if IS_WINDOWS:
         import ctypes
+        from ctypes import wintypes
 
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        kernel32.GetExitCodeProcess.restype = wintypes.BOOL
         handle = kernel32.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
         if not handle:
             return False
-        kernel32.CloseHandle(handle)
-        return True
+        try:
+            code = wintypes.DWORD()
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                return False
+            return code.value == _STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -51,6 +64,16 @@ def _alive(pid: int) -> bool:
         except (IndexError, OSError):
             return True
     return True
+
+
+def _wait_dead(pid: int, timeout: float = 15.0) -> bool:
+    """Poll until pid is gone, so an assertion of death cannot race the OS."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if not _alive(pid):
+            return True
+        time.sleep(0.05)
+    return not _alive(pid)
 
 
 def _force_kill(pid: int) -> None:
@@ -92,7 +115,7 @@ class ProcessSessionTests(unittest.TestCase):
                 session.terminate_tree()
             finally:
                 session.close()
-            self.assertFalse(_alive(grandchild), "grandchild survived terminate_tree")
+            self.assertTrue(_wait_dead(grandchild), "grandchild survived terminate_tree")
 
     def test_close_leaves_no_survivor(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -100,7 +123,7 @@ class ProcessSessionTests(unittest.TestCase):
             with ProcessSession([sys.executable, "-c", GRANDCHILD_SCRIPT, str(pidfile)]):
                 grandchild = _wait_for_pid(pidfile)
                 self.assertTrue(_alive(grandchild), "fixture grandchild did not start")
-            self.assertFalse(_alive(grandchild), "grandchild survived the session context")
+            self.assertTrue(_wait_dead(grandchild), "grandchild survived the session context")
 
     def test_normal_exit_returns_code(self):
         with ProcessSession([sys.executable, "-c", "import sys; sys.exit(3)"]) as session:
