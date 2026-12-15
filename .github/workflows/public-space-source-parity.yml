@@ -66,6 +66,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Checkout canonical Space source (promoted commit)
+        # The Space is promoted from szl-holdings/szl-model-inference-lab, not from
+        # the vendored spaces/ copy in this repo. Pin the exact promoted commit so the
+        # observation is reproducible; bump this SHA when a new promotion lands.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: szl-holdings/szl-model-inference-lab
+          ref: e0c9dce9e764aade392c348dd33c0186d174a2f9
+          path: canonical/szl-model-inference-lab
+          persist-credentials: false
       - name: Python 3.12
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -74,7 +84,7 @@ jobs:
         run: |
           mkdir -p reports
           python -B tools/observe_model_inference_lab_parity.py \
-            --source-dir spaces/szl-model-inference-lab \
+            --source-dir canonical/szl-model-inference-lab \
             > reports/model-inference-lab-parity.json
       - name: Retain scoped report even when drift fails
         if: always()
