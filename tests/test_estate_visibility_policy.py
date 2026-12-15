@@ -138,18 +138,44 @@ def test_one_name_in_two_namespaces_is_two_assets():
         ),
         policy(public_pending_review=[{"asset": key("a")}]),
         policy(
-            public_pending_review=[{"asset": "", "review_by": "2027-01-01T00:00:00Z"}]
-        ),
-        policy(
             public_pending_review=[
-                {"asset": "SZLHOLDINGS/a", "review_by": "2027-01-01T00:00:00Z"}
+                {
+                    "asset": "",
+                    "review_by": "2027-01-01T00:00:00Z",
+                    "owner": "szl-holdings",
+                }
             ]
         ),
-        policy(public_pending_review=[{"asset": key("a"), "review_by": "not-a-date"}]),
         policy(
             public_pending_review=[
-                {"asset": key("a"), "review_by": "2027-01-01T00:00:00Z"},
-                {"asset": key("a"), "review_by": "2027-01-01T00:00:00Z"},
+                {
+                    "asset": "SZLHOLDINGS/a",
+                    "review_by": "2027-01-01T00:00:00Z",
+                    "owner": "szl-holdings",
+                }
+            ]
+        ),
+        policy(
+            public_pending_review=[
+                {
+                    "asset": key("a"),
+                    "review_by": "not-a-date",
+                    "owner": "szl-holdings",
+                }
+            ]
+        ),
+        policy(
+            public_pending_review=[
+                {
+                    "asset": key("a"),
+                    "review_by": "2027-01-01T00:00:00Z",
+                    "owner": "szl-holdings",
+                },
+                {
+                    "asset": key("a"),
+                    "review_by": "2027-01-01T00:00:00Z",
+                    "owner": "szl-holdings",
+                },
             ]
         ),
         policy(
@@ -157,7 +183,11 @@ def test_one_name_in_two_namespaces_is_two_assets():
                 {"asset": key("a"), "contract": "a real public contract"}
             ],
             public_pending_review=[
-                {"asset": key("a"), "review_by": "2027-01-01T00:00:00Z"}
+                {
+                    "asset": key("a"),
+                    "review_by": "2027-01-01T00:00:00Z",
+                    "owner": "szl-holdings",
+                }
             ],
         ),
     ],
@@ -165,6 +195,45 @@ def test_one_name_in_two_namespaces_is_two_assets():
 def test_unusable_policy_is_rejected(payload):
     with pytest.raises(SystemExit):
         visibility.load_policy(payload)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        pytest.param({}, id="missing"),
+        pytest.param({"owner": None}, id="null"),
+        pytest.param({"owner": ""}, id="empty"),
+        pytest.param({"owner": " \t\n"}, id="whitespace"),
+        pytest.param({"owner": 7}, id="number"),
+        pytest.param({"owner": True}, id="boolean"),
+        pytest.param({"owner": ["szl-holdings"]}, id="list"),
+        pytest.param({"owner": {"name": "szl-holdings"}}, id="object"),
+    ],
+)
+def test_pending_review_requires_a_named_owner(fields):
+    entry = {"asset": key("shown"), "review_by": "2027-01-01T00:00:00Z"}
+    entry.update(fields)
+    with pytest.raises(SystemExit, match="PENDING_REVIEW_ENTRY_NEEDS_OWNER"):
+        visibility.load_policy(policy(public_pending_review=[entry]))
+
+
+def test_pending_review_with_an_owner_keeps_its_deadline():
+    allow, deadlines = visibility.load_policy(
+        policy(
+            public_pending_review=[
+                {
+                    "asset": key("shown"),
+                    "review_by": "2027-01-01T00:00:00Z",
+                    "owner": "szl-holdings/szl-forge",
+                }
+            ]
+        )
+    )
+    assert allow == set()
+    assert deadlines == {key("shown"): datetime(2027, 1, 1, tzinfo=timezone.utc)}
+    result = visibility.check({key("shown"): False}, allow, deadlines, NOW)
+    assert result["undeclared_public"] == []
+    assert result["expired_public_review"] == []
 
 
 def test_a_declared_contract_is_accepted():
@@ -226,6 +295,30 @@ def test_cli_passes_a_fully_declared_private_estate(tmp_path, capsys):
     assert (
         json.loads((tmp_path / "r.json").read_text(encoding="utf-8"))["state"] == "PASS"
     )
+
+
+def test_cli_rejects_ownerless_pending_review_without_writing_a_receipt(tmp_path):
+    receipt = tmp_path / "r.json"
+    args = [
+        "--manifest",
+        str(_write(tmp_path / "m.json", manifest(row("shown", False)))),
+        "--policy",
+        str(
+            _write(
+                tmp_path / "p.json",
+                policy(
+                    public_pending_review=[
+                        {"asset": key("shown"), "review_by": "2027-01-01T00:00:00Z"}
+                    ]
+                ),
+            )
+        ),
+        "--output",
+        str(receipt),
+    ]
+    with pytest.raises(SystemExit, match="PENDING_REVIEW_ENTRY_NEEDS_OWNER"):
+        visibility.main(args)
+    assert not receipt.exists()
 
 
 def test_cli_fails_on_undeclared_public(tmp_path, capsys):
