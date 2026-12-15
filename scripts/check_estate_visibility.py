@@ -78,6 +78,9 @@ def load_policy(policy):
         asset = entry["asset"]
         if not isinstance(asset, str) or not KEY_PATTERN.match(asset):
             raise SystemExit("policy: PENDING_REVIEW_ENTRY_NEEDS_TYPED_ASSET_KEY")
+        owner = entry.get("owner")
+        if not isinstance(owner, str) or not owner.strip():
+            raise SystemExit("policy: PENDING_REVIEW_ENTRY_NEEDS_OWNER")
         if asset in deadlines:
             raise SystemExit("policy: DUPLICATE_PENDING_REVIEW_ENTRY")
         if asset in allow:
