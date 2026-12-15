@@ -230,6 +230,16 @@ def test_a_refresh_refuses_an_asset_that_answers_publicly(monkeypatch):
         drift.carry_forward_private(previous, manifest(("model", "szl-kernels", SHA_A)))
 
 
+def test_the_probe_ceiling_covers_the_whole_baseline():
+    """169 assets moved out of view in nine hours; 200 probes could not clear it."""
+    tally = drift.classify_removals([f"model/SZLHOLDINGS/m{i}" for i in range(450)],
+                                    lambda kind, name: "private")
+    assert drift.PROBE_CEILING >= 450
+    assert tally["sampled"] == 450
+    assert tally["unprobed"] == 0
+    assert tally["complete"] is True
+
+
 def test_scope_narrowing_warns_and_exits_zero(monkeypatch, tmp_path):
     monkeypatch.setattr(drift, "probe_hub_visibility", lambda kind, name: "private")
     manifest_path = tmp_path / "manifest.json"

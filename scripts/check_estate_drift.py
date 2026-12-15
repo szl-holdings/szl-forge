@@ -67,7 +67,10 @@ COLLAPSE_MIN_REMOVED = 5
 # reported as loss without a single probe. The ceiling only bounds the request
 # count; a partial sample may not downgrade the verdict, because the unprobed
 # remainder could hold the deleted asset.
-PROBE_CEILING = 200
+# The ceiling must exceed the whole baseline: visibility churn moved 169 assets
+# out of anonymous view in nine hours on 2026-12-14, and an unprobed remainder
+# cannot be cleared.
+PROBE_CEILING = 600
 # An asset that answers 200 now only proves the collector missed it when the
 # probe is contemporaneous with the collection. Probing an artifact replayed
 # hours later says something about the Hub, not about that run.
@@ -388,10 +391,10 @@ def main(argv=None):
         return 2
     if result["verdict"] == "SCOPE_NARROWED":
         sample = result["visibility_sample"]
-        print(f"::warning::estate scope narrowed: all {sample['private']} probed vanished assets "
+        print(f"::notice::estate visibility moved: all {sample['private']} probed vanished assets "
               f"exist and are private, so the {len(result['removed'])} assets that stopped "
-              "answering anonymously are not lost. Record the new scope by refreshing the baseline "
-              "in a reviewed change.")
+              "answering anonymously are not lost. Exposure is the visibility gate's question, not "
+              "this one; refresh the baseline in a reviewed change to reclassify them.")
         return 0
     if result["verdict"] == "REGRESSION":
         sample = result["visibility_sample"]
