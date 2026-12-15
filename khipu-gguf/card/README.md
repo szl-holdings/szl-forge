@@ -9,6 +9,8 @@ tags: [gguf, llama.cpp, research, proposal-only, retrieval]
 ---
 # Khipu 1.5B · GGUF
 
+![Khipu GGUF research release with dated Hub demand and the parent model’s 2/6 abstention result](https://raw.githubusercontent.com/szl-holdings/szl-forge/main/khipu-gguf/card/holo-banner.svg)
+
 GGUF quantizations of Khipu 1.5B for research on retrieval-plan proposals over controller-supplied handles.
 
 | | |
