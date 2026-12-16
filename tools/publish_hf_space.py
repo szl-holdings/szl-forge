@@ -1020,7 +1020,7 @@ def main() -> int:
         }
         for key in (
             "repo_id", "source_revision", "hf_commit", "volume_observation",
-            "runtime_source_wait", "smoke_verification",
+            "file_reconciliation", "runtime_source_wait", "smoke_verification",
         ):
             if key in partial:
                 plan[key] = partial[key]
