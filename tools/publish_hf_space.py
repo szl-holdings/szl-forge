@@ -711,6 +711,29 @@ def verify_live_smoke_paths(
             time.sleep(min(2, remaining))
 
 
+
+def reconcile_space_file_deletions(
+    live_files: set[str],
+    expected_files: set[str],
+    approved_delete_paths: set[str] | None = None,
+) -> list[str]:
+    """Require an explicit allowlist before deleting any live Space file."""
+    extras = live_files - expected_files
+    approved = set(approved_delete_paths or ())
+    undeclared = extras - approved
+    if undeclared:
+        raise PublishError(
+            "refusing to delete live Space files without an explicit allowlist: "
+            + ", ".join(sorted(undeclared))
+        )
+    stale_allowlist = approved - extras
+    if stale_allowlist:
+        raise PublishError(
+            "approved live Space deletion path is absent: "
+            + ", ".join(sorted(stale_allowlist))
+        )
+    return sorted(extras)
+
 def publish_and_verify(
     plan: dict[str, Any],
     *,
@@ -721,6 +744,7 @@ def publish_and_verify(
     static: bool,
     clear_space_volumes: bool,
     reject_attached_space_volumes: bool = False,
+    approved_delete_paths: set[str] | None = None,
 ) -> dict[str, Any]:
     import requests
     from huggingface_hub import CommitOperationAdd, CommitOperationDelete, HfApi
@@ -754,6 +778,17 @@ def publish_and_verify(
     if not static:
         live_files = set(api.list_repo_files(repo_id=repo_id, repo_type="space"))
     expected_files = set(plan["files"])
+    delete_targets = reconcile_space_file_deletions(
+        live_files,
+        expected_files,
+        approved_delete_paths,
+    )
+    plan["file_reconciliation"] = {
+        "policy": "EXPLICIT_ALLOWLIST_REQUIRED",
+        "live_count": len(live_files),
+        "expected_count": len(expected_files),
+        "delete_targets": delete_targets,
+    }
     operations: list[Any] = [
         CommitOperationAdd(
             path_in_repo=target,
@@ -763,7 +798,7 @@ def publish_and_verify(
     ]
     operations.extend(
         CommitOperationDelete(path_in_repo=target)
-        for target in sorted(live_files - expected_files)
+        for target in delete_targets
     )
     commit = api.create_commit(
         repo_id=repo_id,
@@ -934,6 +969,12 @@ def main() -> int:
             ".gitattributes must route through LFS"
         ),
     )
+    parser.add_argument(
+        "--delete-path",
+        action="append",
+        default=[],
+        help="repeatable exact live Space path approved for deletion",
+    )
     parser.add_argument("--wait-seconds", type=int, default=1800)
     parser.add_argument(
         "--smoke-path",
@@ -967,6 +1008,7 @@ def main() -> int:
                 static=args.static,
                 clear_space_volumes=args.clear_space_volumes,
                 reject_attached_space_volumes=args.reject_attached_space_volumes,
+                approved_delete_paths=set(args.delete_path),
             )
     except Exception as exc:  # noqa: BLE001 - always emit terminal evidence
         partial = plan
