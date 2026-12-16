@@ -1,0 +1,47 @@
+cff-version: 1.2.0
+title: "szl-cookbook — Worked recipes + claude-code skills harvested with full provenance"
+message: "If you use this work, please cite it as below."
+type: software
+authors:
+  - family-names: Lutar
+    given-names: Stephen P.
+    name-suffix: Jr.
+    orcid: "https://orcid.org/0009-0001-0110-4173"
+    affiliation: "SZL Holdings, Inc."
+abstract: >-
+  Executable recipes and SKILL.md patterns for engineering teams building governed
+  AI applications on the SZL substrate. Includes knot-calculus-v1 (khipu receipt DAG
+  with McAllester-1999 PAC-Bayes bound and TH11 knot-invariant verification),
+  anatomy-evolved-v1 (8-organ anatomy with carlota-jo doctrine guards), and 9
+  claude-code skills with HARVEST_LOG provenance.
+keywords:
+  - AI governance
+  - recipes
+  - claude-code skills
+  - PAC-Bayes
+  - knot calculus
+  - doctrine guard
+  - EU AI Act
+  - NIST AI RMF
+license: Apache-2.0
+version: "0.3.0"
+date-released: "2026-05-31"
+url: "https://github.com/szl-holdings/szl-cookbook"
+repository-code: "https://github.com/szl-holdings/szl-cookbook"
+identifiers:
+  - description: "szl-cookbook Zenodo DOI"
+    type: doi
+    value: "10.5281/zenodo.20434308"
+  - description: "Ouroboros Thesis concept DOI — always-latest"
+    type: doi
+    value: "10.5281/zenodo.19944926"
+preferred-citation:
+  type: article
+  title: "The Ouroboros Substrate (v18.0)"
+  authors:
+    - family-names: Lutar
+      given-names: Stephen P.
+      name-suffix: Jr.
+      orcid: "https://orcid.org/0009-0001-0110-4173"
+  year: 2026
+  doi: "10.5281/zenodo.20434276"
