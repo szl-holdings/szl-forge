@@ -20,6 +20,11 @@
       "owner": "szl-holdings/szl-forge"
     },
     {
+      "asset": "dataset/SZLHOLDINGS/frontier-54-runs",
+      "contract": "public receipt and provenance evidence for the SZL estate; explicitly approved alongside the Khipu GGUF release and organization README",
+      "owner": "szl-holdings/szl-forge"
+    },
+    {
       "asset": "dataset/SZLHOLDINGS/killinchu-osint-corpus",
       "contract": "OSINT corpus behind the public killinchu product; 61k+ downloads",
       "owner": "szl-holdings/killinchu"
