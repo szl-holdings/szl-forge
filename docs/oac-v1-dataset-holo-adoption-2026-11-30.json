@@ -144,7 +144,7 @@
       "kind": "live",
       "path": "training_source_snapshot.py",
       "bytes": 23258,
-      "sha256": "73890082f26ea2a5e5edb3f5b45c4f2e7e7b33c1bc56d22128620aab8b1f6"
+      "sha256": "73890082f5e8d1e09af8dc02458637d712e6562d2ceaad0ed750b4293d36dcef"
     },
     {
       "kind": "base",
