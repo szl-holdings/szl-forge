@@ -95,6 +95,7 @@ class ArtifactTests(Fixture):
         identity = application.identity()
         self.assertEqual(identity["application"]["revision"], SOURCE)
         self.assertEqual(identity["artifacts"], app.ARTIFACTS)
+        self.assertEqual(identity["dataset_provenance"], app.DATASET_PROVENANCE)
         self.assertFalse(identity["clinical_use_authorized"])
         self.assertFalse(identity["production_promotion_allowed"])
 
@@ -137,6 +138,14 @@ class ArtifactTests(Fixture):
         release["extra"] = True
         (self.root / "release.json").write_bytes(app.canonical(release))
         self.assertFalse(self.application().ready)
+
+    def test_dataset_provenance_pin_change_is_unavailable(self):
+        release = json.loads((self.root / "release.json").read_bytes())
+        release["dataset_provenance"]["schema_sha256"] = "b" * 64
+        (self.root / "release.json").write_bytes(app.canonical(release))
+        application = self.application()
+        self.assertFalse(application.ready)
+        self.assertEqual(application.failure_code, "ARTIFACT_VERIFICATION_FAILED")
 
     def test_missing_artifact_is_unavailable(self):
         (self.root / "artifacts" / "model.json").unlink()

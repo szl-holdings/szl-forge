@@ -25,6 +25,15 @@ SOURCE_REPOSITORY = "szl-holdings/szl-forge"
 SOURCE_DIRECTORY = "clinical-gateway/huggingface/model/oac-system-health-v1"
 MODEL_REPOSITORY = "SZLHOLDINGS/oac-system-health-v1"
 DATASET_REPOSITORY = "SZLHOLDINGS/oac-clinical-transport-observability-synthetic"
+DATASET_SOURCE_DIRECTORY = "clinical-gateway/huggingface/dataset/oac-clinical-transport-observability-synthetic"
+DATASET_RECEIPT_SCHEMA = "szl-oac/transport-health-dataset-receipt/v1"
+DATASET_SCHEMA_ID = "szl-oac/transport-health-observation/v1"
+DATASET_PURPOSE = "synthetic_operational_transport_observability_only"
+DATASET_AUTHORITY = "advisory_only_no_ack_release_or_clinical_authority"
+DATASET_RECEIPT_PATH = f"{DATASET_SOURCE_DIRECTORY}/dataset_receipt.json"
+DATASET_SCHEMA_PATH = f"{DATASET_SOURCE_DIRECTORY}/schema.json"
+DATASET_GENERATOR_PATH = "clinical-gateway/tools/train_operational_health_model.py"
+DATASET_PROVENANCE_FIELDS = {"dataset_receipt_sha256", "generator_sha256", "schema_sha256"}
 ARTIFACT_NAMES = ("oac_operational_health.py", "model.json", "artifact_receipt.json")
 V2_SOURCE_REVISION = "56a00821858825f529c40c7322c2f1584608d6e5"
 V2_SOURCE_DIRECTORY = "ops-health/v2/ops-health"
@@ -145,7 +154,7 @@ def _read(path: Path, limit: int) -> bytes:
 def validate_manifest(value: Any) -> dict[str, Any]:
     manifest = _closed(
         value,
-        {"schema", "artifact_source", "hub_model", "hub_dataset", "artifacts"},
+        {"schema", "artifact_source", "hub_model", "hub_dataset", "dataset_provenance", "artifacts"},
         "release",
     )
     if manifest["schema"] != RELEASE_SCHEMA:
@@ -171,6 +180,11 @@ def validate_manifest(value: Any) -> dict[str, Any]:
         if pin["repo_id"] != repo_id:
             raise ReleaseVerificationError(f"{field} repository mismatch")
         _hash(pin["revision"], SHA1, f"{field} revision")
+    provenance = _closed(
+        manifest["dataset_provenance"], DATASET_PROVENANCE_FIELDS, "dataset_provenance"
+    )
+    for name in sorted(DATASET_PROVENANCE_FIELDS):
+        _hash(provenance[name], SHA256, f"dataset provenance {name}")
     artifacts = _closed(manifest["artifacts"], set(ARTIFACT_NAMES), "artifacts")
     for name in ARTIFACT_NAMES:
         _hash(artifacts[name], SHA256, f"artifact {name}")
@@ -189,7 +203,7 @@ def load_manifest(space_root: Path) -> dict[str, Any]:
 def verify_local_artifacts(
     space_root: Path, manifest: dict[str, Any] | None = None
 ) -> dict[str, Any]:
-    """Startup integrity only: no immutable source or provider parity is claimed."""
+    """Verify local artifacts and the model receipt's provenance bindings."""
     root = Path(space_root).absolute()
     release = load_manifest(root) if manifest is None else validate_manifest(manifest)
     _regular(root)
@@ -197,21 +211,37 @@ def verify_local_artifacts(
     if not (root / "artifacts").is_dir():
         raise ReleaseVerificationError("artifact directory is unavailable")
     evidence = {}
+    raw_artifacts = {}
     for name in ARTIFACT_NAMES:
         raw = _read(root / "artifacts" / name, MAX_ARTIFACT_BYTES)
         observed = hashlib.sha256(raw).hexdigest()
         if observed != release["artifacts"][name]:
             raise ReleaseVerificationError(f"local artifact hash mismatch: {name}")
+        raw_artifacts[name] = raw
         evidence[name] = {
             "sha256": observed,
             "bytes": len(raw),
             "local_hash_matched": True,
         }
+    receipt = strict_json(raw_artifacts["artifact_receipt.json"], limit=16_384)
+    if not isinstance(receipt, dict):
+        raise ReleaseVerificationError("model receipt is not an object")
+    if (
+        receipt.get("schema") != "szl-oac/transport-health-artifact-receipt/v1"
+        or receipt.get("kernel_sha256") != release["artifacts"]["oac_operational_health.py"]
+        or receipt.get("model_sha256") != release["artifacts"]["model.json"]
+        or receipt.get("dataset_receipt_sha256")
+        != release["dataset_provenance"]["dataset_receipt_sha256"]
+        or receipt.get("generator_sha256")
+        != release["dataset_provenance"]["generator_sha256"]
+    ):
+        raise ReleaseVerificationError("model receipt provenance binding mismatch")
     return {
         "complete": True,
         "status": "PASS",
-        "scope": "LOCAL_HASHES_ONLY",
+        "scope": "LOCAL_HASHES_AND_RECEIPT_PROVENANCE",
         "artifacts": evidence,
+        "model_receipt": receipt,
     }
 
 
@@ -228,6 +258,133 @@ def _git(repository_root: Path, *arguments: str) -> bytes:
     if result.returncode != 0:
         raise ReleaseVerificationError("immutable Git source object unavailable")
     return result.stdout
+
+
+def _immutable_blob(
+    repository_root: Path, revision: str, source_path: str, expected_hash: str
+) -> tuple[bytes, int]:
+    object_name = f"{revision}:{source_path}"
+    try:
+        size = int(_git(repository_root, "cat-file", "-s", object_name).strip())
+    except ValueError as exc:
+        raise ReleaseVerificationError("invalid immutable provenance object size") from exc
+    if not 0 < size <= MAX_ARTIFACT_BYTES:
+        raise ReleaseVerificationError("immutable provenance byte limit exceeded")
+    raw = _git(repository_root, "show", object_name)
+    if len(raw) != size or hashlib.sha256(raw).hexdigest() != expected_hash:
+        raise ReleaseVerificationError(
+            f"immutable Git provenance mismatch: {source_path}"
+        )
+    return raw, size
+
+
+def _verify_dataset_provenance(
+    repository_root: Path,
+    manifest: dict[str, Any],
+    model_receipt: dict[str, Any],
+) -> dict[str, Any]:
+    provenance = manifest["dataset_provenance"]
+    if (
+        model_receipt.get("dataset_receipt_sha256")
+        != provenance["dataset_receipt_sha256"]
+        or model_receipt.get("generator_sha256")
+        != provenance["generator_sha256"]
+    ):
+        raise ReleaseVerificationError("model receipt provenance does not match manifest")
+
+    receipt_raw, receipt_size = _immutable_blob(
+        repository_root,
+        manifest["artifact_source"]["revision"],
+        DATASET_RECEIPT_PATH,
+        provenance["dataset_receipt_sha256"],
+    )
+    schema_raw, schema_size = _immutable_blob(
+        repository_root,
+        manifest["artifact_source"]["revision"],
+        DATASET_SCHEMA_PATH,
+        provenance["schema_sha256"],
+    )
+    generator_raw, generator_size = _immutable_blob(
+        repository_root,
+        manifest["artifact_source"]["revision"],
+        DATASET_GENERATOR_PATH,
+        provenance["generator_sha256"],
+    )
+
+    receipt = _closed(
+        strict_json(receipt_raw, limit=MAX_MANIFEST_BYTES),
+        {
+            "authority",
+            "contains_clinical_results",
+            "contains_phi",
+            "files",
+            "generated_data",
+            "generator_sha256",
+            "purpose",
+            "schema",
+            "schema_sha256",
+            "seed",
+            "split_rows",
+        },
+        "dataset receipt",
+    )
+    if (
+        receipt["schema"] != DATASET_RECEIPT_SCHEMA
+        or receipt["purpose"] != DATASET_PURPOSE
+        or receipt["authority"] != DATASET_AUTHORITY
+        or receipt["generated_data"] != "synthetic_only"
+        or type(receipt["contains_phi"]) is not bool
+        or receipt["contains_phi"] is not False
+        or type(receipt["contains_clinical_results"]) is not bool
+        or receipt["contains_clinical_results"] is not False
+        or receipt["generator_sha256"] != provenance["generator_sha256"]
+        or receipt["schema_sha256"] != provenance["schema_sha256"]
+        or receipt["split_rows"] != {"test": 240, "train": 768, "validation": 192}
+    ):
+        raise ReleaseVerificationError("dataset receipt semantics or provenance mismatch")
+    files = _closed(
+        receipt["files"],
+        {"data/test.jsonl", "data/train.jsonl", "data/validation.jsonl"},
+        "dataset receipt files",
+    )
+    for name, value in files.items():
+        _hash(value, SHA256, f"dataset receipt file {name}")
+
+    schema = strict_json(schema_raw, limit=MAX_MANIFEST_BYTES)
+    if (
+        not isinstance(schema, dict)
+        or schema.get("$id") != DATASET_SCHEMA_ID
+        or schema.get("additionalProperties") is not False
+        or schema.get("type") != "object"
+    ):
+        raise ReleaseVerificationError("dataset schema provenance mismatch")
+
+    return {
+        "dataset_receipt": {
+            "sha256": provenance["dataset_receipt_sha256"],
+            "bytes": receipt_size,
+            "source_path": DATASET_RECEIPT_PATH,
+            "immutable_git_blob_matched": True,
+            "schema": receipt["schema"],
+            "generated_data": receipt["generated_data"],
+            "contains_phi": receipt["contains_phi"],
+            "contains_clinical_results": receipt["contains_clinical_results"],
+            "split_rows": receipt["split_rows"],
+        },
+        "schema": {
+            "sha256": provenance["schema_sha256"],
+            "bytes": schema_size,
+            "source_path": DATASET_SCHEMA_PATH,
+            "immutable_git_blob_matched": True,
+            "schema_id": schema["$id"],
+        },
+        "generator": {
+            "sha256": provenance["generator_sha256"],
+            "bytes": generator_size,
+            "source_path": DATASET_GENERATOR_PATH,
+            "immutable_git_blob_matched": True,
+        },
+    }
 
 
 def verify_release(space_root: Path, repository_root: Path) -> dict[str, Any]:
@@ -253,6 +410,10 @@ def verify_release(space_root: Path, repository_root: Path) -> dict[str, Any]:
     )
     if observed_revision.decode("ascii").strip() != revision:
         raise ReleaseVerificationError("immutable source revision mismatch")
+    dataset_provenance = _verify_dataset_provenance(
+        repository_root, manifest, local["model_receipt"]
+    )
+
     for name in ARTIFACT_NAMES:
         object_name = f"{revision}:{SOURCE_DIRECTORY}/{name}"
         try:
@@ -274,12 +435,14 @@ def verify_release(space_root: Path, repository_root: Path) -> dict[str, Any]:
         "generated_at": utc_now(),
         "complete": True,
         "status": "PASS",
-        "scope": "IMMUTABLE_GIT_ARTIFACT_PARITY",
+        "scope": "IMMUTABLE_GIT_ARTIFACT_AND_DATASET_PROVENANCE_PARITY",
         "artifact_source": manifest["artifact_source"],
         "hub_model": manifest["hub_model"],
         "hub_dataset": manifest["hub_dataset"],
+        "dataset_provenance": dataset_provenance,
         "artifacts": local["artifacts"],
         "source_parity_count": len(ARTIFACT_NAMES),
+        "provenance_parity_count": 3,
         "provider_parity_claimed": False,
         "training_performed": False,
         "clinical_use_authorized": False,

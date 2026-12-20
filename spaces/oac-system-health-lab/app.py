@@ -37,6 +37,11 @@ ARTIFACTS = {
     "model.json": "f111b7fc65db561c80763b25e538366a19bed18526ca881915777487935d9557",
     "artifact_receipt.json": "9de91bf1dda22f8d2dcc1c7a4610f66eb5eb9a6903a4d2f8eb9ff85b2c56dfc9",
 }
+DATASET_PROVENANCE = {
+    "dataset_receipt_sha256": "a7fe51e9f7139af21be16a564a0812b350dea3e6950efad584518d4a166e6b5a",
+    "generator_sha256": "73890082f5e8d1e09af8dc02458637d712e6562d2ceaad0ed750b4293d36dcef",
+    "schema_sha256": "b88658a104928152e862613968cb005b4e5e78a813f594d08dc57aaccfd1c832",
+}
 V2_ARTIFACT_REVISION = "56a00821858825f529c40c7322c2f1584608d6e5"
 V2_MODEL_ID = "SZLHOLDINGS/oac-ops-health-v2"
 V2_MODEL_REVISION = "a824a32d91a383d33a1e1e595f11b8362d1b4efa"
@@ -271,6 +276,7 @@ class Application:
                 },
                 "hub_model": {"repo_id": MODEL_ID, "revision": MODEL_REVISION},
                 "hub_dataset": {"repo_id": DATASET_ID, "revision": DATASET_REVISION},
+                "dataset_provenance": DATASET_PROVENANCE,
                 "artifacts": ARTIFACTS,
             }
             if release != expected:
@@ -290,6 +296,13 @@ class Application:
                 or receipt.get("model_sha256") != ARTIFACTS["model.json"]
             ):
                 raise InvalidInput("receipt binding")
+            if (
+                receipt.get("dataset_receipt_sha256")
+                != DATASET_PROVENANCE["dataset_receipt_sha256"]
+                or receipt.get("generator_sha256")
+                != DATASET_PROVENANCE["generator_sha256"]
+            ):
+                raise InvalidInput("dataset provenance binding")
             # The module is verified before any of its Python can execute. A
             # stable module name permits dataclasses to resolve its namespace.
             module_name = (
@@ -473,6 +486,7 @@ class Application:
             "artifact_source": release.get("artifact_source"),
             "hub_model": release.get("hub_model"),
             "hub_dataset": release.get("hub_dataset"),
+            "dataset_provenance": release.get("dataset_provenance"),
             "artifacts": release.get("artifacts"),
             "synthetic_training_data": True,
             "clinical_use_authorized": False,
