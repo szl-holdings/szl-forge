@@ -2,8 +2,8 @@
   "schema": "szl.oac-v1-dataset-reviewed-holo-adoption/v1",
   "profile": "oac-v1-dataset",
   "target": "SZLHOLDINGS/oac-clinical-transport-observability-synthetic",
-  "review_note": "Owner-delegated adoption of the live estate holo card program (2026-11-30). The nine holo/card assets and the decorated README were published to the Hub out-of-band by the holo card lane. This reviewed evidence binds their exact bytes, the pre-adoption base staged state, and the two-file governed rotation (dataset receipt + training snapshot) the closed writer publishes at the pinned parent.",
-  "reviewed_parent": "a1d041e06ed4a5e620bc9254295057f63859201c",
+  "review_note": "Owner-delegated adoption of the live estate holo card program, extended by a protected remediation on 2026-12-20. The nine holo/card assets, decorated README, and the exact live croissant.json at Hub revision 89aec93f82fbc7df4a052069c67f1899b11470f3 are adopted. The writer publishes only the two governed rotation paths and refuses deletion of any unlisted Hub file.",
+  "reviewed_parent": "89aec93f82fbc7df4a052069c67f1899b11470f3",
   "source_base_revision": "ffe251188eb55b7be960b4d08c437c8cdb32b7eb",
   "adopted_paths": [
     "README.md",
@@ -15,7 +15,8 @@
     "holo/holo-manifest-v1-1.json",
     "holo/holo-manifest-v1-1.json.sig",
     "holo/metrics.svg",
-    "holo/receipt-chain-3d-v1-1.svg"
+    "holo/receipt-chain-3d-v1-1.svg",
+    "croissant.json"
   ],
   "permitted_delta": [
     "dataset_receipt.json",
@@ -39,7 +40,8 @@
     "holo/metrics.svg",
     "holo/receipt-chain-3d-v1-1.svg",
     "schema.json",
-    "training_source_snapshot.py"
+    "training_source_snapshot.py",
+    "croissant.json"
   ],
   "files": [
     {
@@ -203,6 +205,13 @@
       "path": "training_source_snapshot.py",
       "bytes": 23258,
       "sha256": "73890082f5e8d1e09af8dc02458637d712e6562d2ceaad0ed750b4293d36dcef"
+    },
+    {
+      "kind": "live",
+      "path": "croissant.json",
+      "bytes": 2552,
+      "sha256": "721dc4f8ba087a4ee0e7b6643cd56903c5cbc47bab3be1c6347aa88e9e60c6cb"
     }
-  ]
+  ],
+  "observed_at": "2026-12-20T15:14:36Z"
 }
