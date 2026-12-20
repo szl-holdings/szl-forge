@@ -141,8 +141,10 @@ def validate_subject(git_sha: str, workflow_run: str, previous: str | None) -> s
         bound = {item["path"] for item in LFS_BINDING.verify_registered(ROOT)}
     except LFS_BINDING.BindingError as exc:
         die(f"source: LFS_ARCHIVE_BINDING_{exc.code}")
-    if unexplained_dirty_entries(dirty, bound):
-        die("source: TRACKED_CHECKOUT_DIRTY")
+    unexplained = unexplained_dirty_entries(dirty, bound)
+    if unexplained:
+        detail = ",".join(unexplained)
+        die(f"source: TRACKED_CHECKOUT_DIRTY:{detail}")
     return previous
 
 
