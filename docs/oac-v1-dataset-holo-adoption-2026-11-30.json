@@ -2,7 +2,7 @@
   "schema": "szl.oac-v1-dataset-reviewed-holo-adoption/v1",
   "profile": "oac-v1-dataset",
   "target": "SZLHOLDINGS/oac-clinical-transport-observability-synthetic",
-  "review_note": "Owner-delegated adoption of the live estate holo card program, extended by a protected remediation on 2026-12-20. The nine holo/card assets, decorated README, and the exact live croissant.json at Hub revision 89aec93f82fbc7df4a052069c67f1899b11470f3 are adopted. The writer publishes only the two governed rotation paths and refuses deletion of any unlisted Hub file.",
+  "review_note": "Owner-delegated adoption of the live estate holo card program, extended by a protected remediation on 2026-12-20. The nine holo/card assets, the current decorated README, and the exact live croissant.json at Hub revision 89aec93f82fbc7df4a052069c67f1899b11470f3 are adopted. All live file hashes were re-read from that parent before this receipt was refreshed. The writer publishes only the two governed rotation paths and refuses deletion of any unlisted Hub file.",
   "reviewed_parent": "89aec93f82fbc7df4a052069c67f1899b11470f3",
   "source_base_revision": "ffe251188eb55b7be960b4d08c437c8cdb32b7eb",
   "adopted_paths": [
@@ -53,8 +53,8 @@
     {
       "kind": "live",
       "path": "README.md",
-      "bytes": 6046,
-      "sha256": "e3db899cf3ab3ab346fb46e4534b87b165c89a3a7716f2dd43c9122386996e62"
+      "bytes": 6603,
+      "sha256": "fc58939e41ecc35a084fc9beba78a2fc28ad2877b503a461a6da0a87b1b68751"
     },
     {
       "kind": "live",
@@ -96,7 +96,7 @@
       "kind": "live",
       "path": "dataset_receipt.json",
       "bytes": 869,
-      "sha256": "5b3d5e5dc633587fab4d8316ec4c38971c0d96048100af68c9f12d28f0d2fb16"
+      "sha256": "a7fe51e9f7139af21be16a564a0812b350dea3e6950efad584518d4a166e6b5a"
     },
     {
       "kind": "live",
@@ -143,8 +143,8 @@
     {
       "kind": "live",
       "path": "training_source_snapshot.py",
-      "bytes": 22093,
-      "sha256": "4d7e5e6571d2e7369afec532edfd8f10639c5f85c90a2747c5bb757ed48e4a4f"
+      "bytes": 23258,
+      "sha256": "73890082f26ea2a5e5edb3f5b45c4f2e7e7b33c1bc56d22128620aab8b1f6"
     },
     {
       "kind": "base",
@@ -213,5 +213,5 @@
       "sha256": "721dc4f8ba087a4ee0e7b6643cd56903c5cbc47bab3be1c6347aa88e9e60c6cb"
     }
   ],
-  "observed_at": "2026-12-20T15:14:36Z"
+  "observed_at": "2026-12-20T15:27:06Z"
 }
