@@ -155,11 +155,12 @@ class ClosedFileSetTests(unittest.TestCase):
 
     def test_actual_packages_have_closed_six_and_eight_file_contracts(self) -> None:
         self.assertEqual(6, len(alignment.MODEL_FILES))
-        self.assertEqual(17, len(alignment.DATASET_FILES))
+        self.assertEqual(18, len(alignment.DATASET_FILES))
         self.assertIn("model.json", alignment.MODEL_FILES)
         self.assertIn("artifact_receipt.json", alignment.MODEL_FILES)
         self.assertIn("data/test.jsonl", alignment.DATASET_FILES)
         self.assertIn("training_source_snapshot.py", alignment.DATASET_FILES)
+        self.assertIn("croissant.json", alignment.DATASET_FILES)
 
 
 class ComparePackageTests(unittest.TestCase):
