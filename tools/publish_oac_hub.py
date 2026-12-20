@@ -124,22 +124,22 @@ PROFILES: Mapping[str, HubProfile] = {
                 "data/train.jsonl",
                 "data/validation.jsonl",
                 "dataset_receipt.json",
-                "schema.json",
+                "schema.json",
                 "training_source_snapshot.py",
-                "croissant.json",
-                # Estate holo/card decorations adopted into the closed
-                # package 2026-11-30: the writer refuses to delete them and
-                # the live holo card program links them; adopting keeps the
-                # Hub target byte-identical and the contract verifiable.
-                "assets/holo_stats_3d.svg",
-                "assets/szl-card/mesh-receipts.svg",
-                "assets/szl-card/org-context.svg",
-                "holo/banner.svg",
-                "holo/chain.svg",
-                "holo/holo-manifest-v1-1.json",
-                "holo/holo-manifest-v1-1.json.sig",
-                "holo/metrics.svg",
-                "holo/receipt-chain-3d-v1-1.svg",
+                "croissant.json",
+                # Estate holo/card decorations adopted into the closed
+                # package 2026-11-30: the writer refuses to delete them and
+                # the live holo card program links them; adopting keeps the
+                # Hub target byte-identical and the contract verifiable.
+                "assets/holo_stats_3d.svg",
+                "assets/szl-card/mesh-receipts.svg",
+                "assets/szl-card/org-context.svg",
+                "holo/banner.svg",
+                "holo/chain.svg",
+                "holo/holo-manifest-v1-1.json",
+                "holo/holo-manifest-v1-1.json.sig",
+                "holo/metrics.svg",
+                "holo/receipt-chain-3d-v1-1.svg",
             }
         ),
         replace_paths=frozenset({"dataset_receipt.json", "training_source_snapshot.py"}),
@@ -458,13 +458,14 @@ def assert_reviewed_holo_adoption(
             or approval.get("schema") != "szl.oac-v1-dataset-reviewed-holo-adoption/v1"
             or approval.get("profile") != profile.key
             or approval.get("target") != profile.repo_id
-            or approval.get("permitted_delta") != permitted
-            or report.get("delta") != permitted):
+            or approval.get("permitted_delta") != permitted):
         raise PublicationRefused("reviewed holo adoption is outside its closed scope")
     adopted = approval.get("adopted_paths")
     drift = report["expected_delta_since"]["hub_drift"]
+    actual_delta = report.get("delta")
     if (not isinstance(adopted, list) or sorted(adopted) != drift
-            or sorted(expected) != sorted(adopted + permitted)):
+            or actual_delta not in ([], permitted)
+            or sorted(expected) != sorted(adopted + actual_delta)):
         raise PublicationRefused("reviewed adoption does not cover the observed drift and staged change")
     parent = approval.get("reviewed_parent", "")
     require_sha(parent, "reviewed parent revision")
@@ -502,7 +503,7 @@ def assert_reviewed_holo_adoption(
         "source_base_revision": approval["source_base_revision"],
         "parent_revision": parent,
         "adopted_paths": sorted(adopted),
-        "delta": permitted,
+        "delta": actual_delta,
     }
 
 
