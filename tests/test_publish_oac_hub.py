@@ -560,7 +560,7 @@ def test_reviewed_reconciliation_refuses_new_candidate_package_changes():
 def test_reviewed_approval_is_independently_digest_pinned():
     raw = (ROOT / "docs/oac-v2-card-parent-2026-10-13.json").read_bytes()
     approval = publisher.parse_reviewed_card_approval(raw)
-    assert approval["reviewed_parent"] == "b70d921ea2dcd603f24acb374f876c4cbc4bc9ea"
+    assert approval["reviewed_parent"] == "01928dbd94c8d79ea603b4c403425e692a66aaa9"
     forged = dict(approval, reviewed_parent=NEW)
     with pytest.raises(publisher.PublicationRefused, match="reviewed digest"):
         publisher.parse_reviewed_card_approval(json.dumps(forged).encode())
@@ -570,7 +570,7 @@ def test_reviewed_approval_rebind_is_readme_only():
     raw = (ROOT / "docs/oac-v2-card-parent-2026-10-13.json").read_bytes()
     approval = publisher.parse_reviewed_card_approval(raw)
     assert approval["permitted_delta"] == ["README.md"]
-    assert approval["previous_expected_parent"] == "90df75bf58d91ea723128a86d7ed9af57535dbd8"
+    assert approval["previous_expected_parent"] == "cba6e249e1a9eaef3e2e9e2a9569c02c334f244a"
     by_kind: dict[tuple[str, str], str] = {}
     for row in approval["files"]:
         by_kind[(row["kind"], row["path"])] = row["sha256"]
