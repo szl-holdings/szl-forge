@@ -223,7 +223,7 @@ def verify_local_artifacts(
             "bytes": len(raw),
             "local_hash_matched": True,
         }
-    receipt = strict_json(raw_artifacts["artifact_receipt.json"], 16_384)
+    receipt = strict_json(raw_artifacts["artifact_receipt.json"], limit=16_384)
     if not isinstance(receipt, dict):
         raise ReleaseVerificationError("model receipt is not an object")
     if (
@@ -312,7 +312,7 @@ def _verify_dataset_provenance(
     )
 
     receipt = _closed(
-        strict_json(receipt_raw, MAX_MANIFEST_BYTES),
+        strict_json(receipt_raw, limit=MAX_MANIFEST_BYTES),
         {
             "authority",
             "contains_clinical_results",
@@ -350,7 +350,7 @@ def _verify_dataset_provenance(
     for name, value in files.items():
         _hash(value, SHA256, f"dataset receipt file {name}")
 
-    schema = strict_json(schema_raw, MAX_MANIFEST_BYTES)
+    schema = strict_json(schema_raw, limit=MAX_MANIFEST_BYTES)
     if (
         not isinstance(schema, dict)
         or schema.get("$id") != DATASET_SCHEMA_ID
