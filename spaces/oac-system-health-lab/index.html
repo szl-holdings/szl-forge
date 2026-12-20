@@ -241,7 +241,7 @@
     const isFiniteNumber = (value) => typeof value === "number" && Number.isFinite(value);
     const gitRevision = (value) => typeof value === "string" && /^[a-f0-9]{40}$/.test(value);
     const digestPattern = (value) => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
-    const identityKeys = ["schema", "state", "application", "artifact_source", "hub_model", "hub_dataset", "artifacts", "synthetic_training_data", "clinical_use_authorized", "production_promotion_allowed"];
+    const identityKeys = ["schema", "state", "application", "artifact_source", "hub_model", "hub_dataset", "dataset_provenance", "artifacts", "synthetic_training_data", "clinical_use_authorized", "production_promotion_allowed"];
     const scoreKeys = ["ok", "advisory", "identity", "receipt_minted", "input_sha256", "output_sha256"];
     const advisoryKeys = ["schema", "operator_attention_required", "operator_attention_score", "decision_threshold", "score_semantics", "purpose", "authority", "normalized_feature_contributions"];
     const exactKeys = (value, keys) => isObject(value) && Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
@@ -249,6 +249,7 @@
       artifact_source: {repository:"szl-holdings/szl-forge",revision:"b25c9689b1fff22698551f600b6b34c2edf77097",directory:"clinical-gateway/huggingface/model/oac-system-health-v1"},
       hub_model: {repo_id:"SZLHOLDINGS/oac-system-health-v1",revision:"57540238b643f122578a381d3de56db3b7aa762a"},
       hub_dataset: {repo_id:"SZLHOLDINGS/oac-clinical-transport-observability-synthetic",revision:"c4ddeffd6aa75b744b876eededd7854dfb818849"},
+      dataset_provenance: {dataset_receipt_sha256:"a7fe51e9f7139af21be16a564a0812b350dea3e6950efad584518d4a166e6b5a",generator_sha256:"73890082f5e8d1e09af8dc02458637d712e6562d2ceaad0ed750b4293d36dcef",schema_sha256:"b88658a104928152e862613968cb005b4e5e78a813f594d08dc57aaccfd1c832"},
       artifacts: {"oac_operational_health.py":"5e06ddffce9615a12c351e9926e24fefa142c920017b9dc844c584c58517202e","model.json":"f111b7fc65db561c80763b25e538366a19bed18526ca881915777487935d9557","artifact_receipt.json":"9de91bf1dda22f8d2dcc1c7a4610f66eb5eb9a6903a4d2f8eb9ff85b2c56dfc9"}
     };
     function matchesPins(value) {
