@@ -1,0 +1,125 @@
+# Copyright 2026 SZL Holdings. SPDX-License-Identifier: Apache-2.0
+name: Enforce HF visibility policy
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type PRIVATE_UNDECLARED_PUBLIC to execute the reviewed bulk action"
+        required: true
+        default: PRIVATE_UNDECLARED_PUBLIC
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hf-visibility-private-bulk
+  cancel-in-progress: false
+
+jobs:
+  enforce:
+    name: Privatize reviewed unresolved public assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Require the named action confirmation
+        env:
+          CONFIRM: \${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          test "$CONFIRM" = "PRIVATE_UNDECLARED_PUBLIC"
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca8e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install the reviewed Hub client
+        run: python -m pip install --disable-pip-version-check "huggingface-hub==1.26.0"
+
+      - name: Require the protected writer credential
+        env:
+          HF_ORG_TOKEN: \${{ secrets.HF_ORG_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$HF_ORG_TOKEN"
+
+      - name: Collect authenticated preflight inventory
+        env:
+          HF_ORG_TOKEN: \${{ secrets.HF_ORG_TOKEN }}
+          HF_HUB_DISABLE_TELEMETRY: "1"
+        run: |
+          set -euo pipefail
+          python scripts/generate_estate_manifest.py \
+            --token-env HF_ORG_TOKEN \
+            --output "$RUNNER_TEMP/hf-visibility-preflight.json"
+
+      - name: Validate the exact live list
+        env:
+          HF_ORG_TOKEN: \${{ secrets.HF_ORG_TOKEN }}
+        run: |
+          set -euo pipefail
+          python tools/enforce_hf_visibility_bulk.py \
+            --phase preflight \
+            --manifest "$RUNNER_TEMP/hf-visibility-preflight.json" \
+            --action publishing/hf-visibility-private-bulk-20261220.json \
+            --rollback publishing/hf-visibility-private-rollback-20261220.json \
+            --policy-commit b1baf976f40f0fda7232a782b0bf5f926e787ae8 \
+            --token-env HF_ORG_TOKEN \
+            --receipt "$RUNNER_TEMP/hf-visibility-preflight-receipt.json"
+
+      - name: Apply the one-writer bulk privatization
+        env:
+          HF_ORG_TOKEN: \${{ secrets.HF_ORG_TOKEN }}
+        run: |
+          set -euo pipefail
+          python tools/enforce_hf_visibility_bulk.py \
+            --phase apply \
+            --manifest "$RUNNER_TEMP/hf-visibility-preflight.json" \
+            --action publishing/hf-visibility-private-bulk-20261220.json \
+            --rollback publishing/hf-visibility-private-rollback-20261220.json \
+            --policy-commit b1baf976f40f0fda7232a782b0bf5f926e787ae8 \
+            --preflight "$RUNNER_TEMP/hf-visibility-preflight-receipt.json" \
+            --token-env HF_ORG_TOKEN \
+            --receipt "$RUNNER_TEMP/hf-visibility-apply-receipt.json"
+
+      - name: Collect authenticated postflight inventory
+        env:
+          HF_ORG_TOKEN: \${{ secrets.HF_ORG_TOKEN }}
+          HF_HUB_DISABLE_TELEMETRY: "1"
+        run: |
+          set -euo pipefail
+          python scripts/generate_estate_manifest.py \
+            --token-env HF_ORG_TOKEN \
+            --output "$RUNNER_TEMP/hf-visibility-postflight.json"
+
+      - name: Verify every target is private
+        env:
+          HF_ORG_TOKEN: \${{ secrets.HF_ORG_TOKEN }}
+        run: |
+          set -euo pipefail
+          python tools/enforce_hf_visibility_bulk.py \
+            --phase verify \
+            --manifest "$RUNNER_TEMP/hf-visibility-postflight.json" \
+            --action publishing/hf-visibility-private-bulk-20261220.json \
+            --rollback publishing/hf-visibility-private-rollback-20261220.json \
+            --policy-commit b1baf976f40f0fda7232a782b0bf5f926e787ae8 \
+            --preflight "$RUNNER_TEMP/hf-visibility-preflight-receipt.json" \
+            --applied "$RUNNER_TEMP/hf-visibility-apply-receipt.json" \
+            --token-env HF_ORG_TOKEN \
+            --receipt "$RUNNER_TEMP/hf-visibility-final-receipt.json"
+
+      - name: Upload immutable visibility receipts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hf-visibility-private-\${{ github.run_id }}
+          path: |
+            \${{ runner.temp }}/hf-visibility-*.json
+          if-no-files-found: warn
+          retention-days: 30
