@@ -249,14 +249,23 @@ def _read_tree(
     return files
 
 
-def validate_card(raw: bytes) -> None:
-    """A card must be UTF-8, LF-only, and open with a YAML mapping."""
+def validate_card(raw: bytes, *, allow_crlf: bool = False) -> None:
+    """A card must be UTF-8 and open with a YAML mapping.
+
+    The dataset adoption receipt pins the live Hub card byte-for-byte. That
+    accepted asset uses CRLF in part of its existing content, so the dataset
+    profile may parse CRLF while all other profiles retain the LF-only guard.
+    """
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as error:
         raise PublicationRefused("card must be UTF-8") from error
     if "\r" in text:
-        raise PublicationRefused("card must use LF line endings")
+        if not allow_crlf:
+            raise PublicationRefused("card must use LF line endings")
+        if "\r" in text.replace("\r\n", ""):
+            raise PublicationRefused("card must use CRLF or LF line endings")
+        text = text.replace("\r\n", "\n")
     if not text.startswith("---\n"):
         raise PublicationRefused("card front matter is missing")
     end = text.find("\n---\n", 3)
@@ -284,7 +293,7 @@ def staged_package(
     if set(files) != set(profile.files):
         raise PublicationRefused("staged package file set drifted from the closed profile")
     for path in sorted(CARD_PATHS & set(files)):
-        validate_card(files[path])
+        validate_card(files[path], allow_crlf=profile.key == "oac-v1-dataset")
     return files
 
 
