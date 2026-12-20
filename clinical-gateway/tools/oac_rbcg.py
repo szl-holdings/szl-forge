@@ -22,7 +22,7 @@ ALLOW_FLAGS = ("--allow-unpinned-kernel", "--allow-unpinned")  # deliberate esca
 # calibration.jsonl is validation.jsonl (identical bytes in the repo and in the HF dataset).
 PINNED_PROFILES = {
     "repo-main": {"model.json": "f111b7fc65db561c80763b25e538366a19bed18526ca881915777487935d9557",
-                  "artifact_receipt.json": "53180b900b984c034a74ea77a20e11d7fae7a8f47f0ce2397499d181ebd2b685",
+                  "artifact_receipt.json": "d38d16799ec65ef9fa1d55535e92577b0d38aade83ffb257522a032404cb7026",
                   KERNEL: "5e06ddffce9615a12c351e9926e24fefa142c920017b9dc844c584c58517202e",
                   "calibration.jsonl": "4557220a73b7f8efbb59ab41d043785cebaff71eac4d9fef8c59800a4f8f5abf"},
     "repo-main-20261130": {"model.json": "f111b7fc65db561c80763b25e538366a19bed18526ca881915777487935d9557",
