@@ -67,6 +67,12 @@
     },
     {
       "kind": "live",
+      "path": "croissant.json",
+      "bytes": 2552,
+      "sha256": "721dc4f8ba087a4ee0e7b6643cd56903c5cbc47bab3be1c6347aa88e9e60c6cb"
+    },
+    {
+      "kind": "live",
       "path": "data/test.jsonl",
       "bytes": 87312,
       "sha256": "7fc6ea635fcc501d56eed6a8b9e4f5f3a9057d0aa04505502759197150d79679"
@@ -146,8 +152,26 @@
     {
       "kind": "base",
       "path": "README.md",
-      "bytes": 3917,
-      "sha256": "ce94d50febe20fec147c68c96614c8bc790c9f01e5df5127133fee331609415b"
+      "bytes": 6046,
+      "sha256": "e3db899cf3ab3ab346fb46e4534b87b165c89a3a7716f2dd43c9122386996e62"
+    },
+    {
+      "kind": "base",
+      "path": "assets/holo_stats_3d.svg",
+      "bytes": 6119,
+      "sha256": "4dd281f06ee20aa773e26d81121c573c612be53adaec49413df92c230ffcaf58"
+    },
+    {
+      "kind": "base",
+      "path": "assets/szl-card/mesh-receipts.svg",
+      "bytes": 6007,
+      "sha256": "e2ec8f99d35ccdaa3a2a7d2efc1551f186e53012ff84b56dbc994b36fef659db"
+    },
+    {
+      "kind": "base",
+      "path": "assets/szl-card/org-context.svg",
+      "bytes": 1744,
+      "sha256": "cd7090a350bed6168133489b1f97e4968c0320d8961fec08e7d9950bfd6ea23f"
     },
     {
       "kind": "base",
@@ -171,7 +195,43 @@
       "kind": "base",
       "path": "dataset_receipt.json",
       "bytes": 869,
-      "sha256": "5b3d5e5dc633587fab4d8316ec4c38971c0d96048100af68c9f12d28f0d2fb16"
+      "sha256": "a7fe51e9f7139af21be16a564a0812b350dea3e6950efad584518d4a166e6b5a"
+    },
+    {
+      "kind": "base",
+      "path": "holo/banner.svg",
+      "bytes": 2039,
+      "sha256": "499d9cbab857ca23cfbca2b79a2879ba6b01654a5e0294c14c1c93cc855de76f"
+    },
+    {
+      "kind": "base",
+      "path": "holo/chain.svg",
+      "bytes": 2284,
+      "sha256": "c326e5573696893225b1a0bca4c79901e81907ca4bdf49c33172588a9f6db79a"
+    },
+    {
+      "kind": "base",
+      "path": "holo/holo-manifest-v1-1.json",
+      "bytes": 635,
+      "sha256": "5d3e8fa98fbc5460807124a0159a98c5561f3fe3b8eacf77e08f222fff3f3130"
+    },
+    {
+      "kind": "base",
+      "path": "holo/holo-manifest-v1-1.json.sig",
+      "bytes": 294,
+      "sha256": "3d032b4c4cdcb0c663553d3e204795edeaaa546f1219943ca3a99f3f1a39edd6"
+    },
+    {
+      "kind": "base",
+      "path": "holo/metrics.svg",
+      "bytes": 3972,
+      "sha256": "58c967161b4569b1ea61038f8a49900ac7a550caf30323ccbb991c5a791a1d10"
+    },
+    {
+      "kind": "base",
+      "path": "holo/receipt-chain-3d-v1-1.svg",
+      "bytes": 2094,
+      "sha256": "7d2a63aecf33947d4cdbad65ae1af1905d5267c0cb51eeb8210c602157f71528"
     },
     {
       "kind": "base",
@@ -182,8 +242,8 @@
     {
       "kind": "base",
       "path": "training_source_snapshot.py",
-      "bytes": 22093,
-      "sha256": "4d7e5e6571d2e7369afec532edfd8f10639c5f85c90a2747c5bb757ed48e4a4f"
+      "bytes": 23258,
+      "sha256": "73890082f5e8d1e09af8dc02458637d712e6562d2ceaad0ed750b4293d36dcef"
     },
     {
       "kind": "candidate",
@@ -196,12 +256,6 @@
       "path": "training_source_snapshot.py",
       "bytes": 23258,
       "sha256": "73890082f5e8d1e09af8dc02458637d712e6562d2ceaad0ed750b4293d36dcef"
-    },
-    {
-      "kind": "live",
-      "path": "croissant.json",
-      "bytes": 2552,
-      "sha256": "721dc4f8ba087a4ee0e7b6643cd56903c5cbc47bab3be1c6347aa88e9e60c6cb"
     }
   ],
   "observed_at": "2026-12-20T15:27:06Z"
