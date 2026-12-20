@@ -293,7 +293,7 @@ class AlignmentReceiptTests(unittest.TestCase):
         ):
             self.assertIs(receipt[field], False, field)
         self.assertEqual({"model", "dataset"}, {item["kind"] for item in receipt["packages"]})
-        self.assertEqual(23, sum(len(item["files"]) for item in receipt["packages"]))
+        self.assertEqual(24, sum(len(item["files"]) for item in receipt["packages"]))
 
     def test_changed_model_bytes_make_receipt_incomplete(self) -> None:
         self.model.files["model.json"] += b"tampered"
