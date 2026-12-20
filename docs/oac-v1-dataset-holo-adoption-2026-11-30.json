@@ -2,20 +2,11 @@
   "schema": "szl.oac-v1-dataset-reviewed-holo-adoption/v1",
   "profile": "oac-v1-dataset",
   "target": "SZLHOLDINGS/oac-clinical-transport-observability-synthetic",
-  "review_note": "Owner-delegated adoption of the live estate holo card program, extended by a protected remediation on 2026-12-20. The nine holo/card assets, the current decorated README, and the exact live croissant.json at Hub revision 89aec93f82fbc7df4a052069c67f1899b11470f3 are adopted. All live file hashes were re-read from that parent before this receipt was refreshed. The writer publishes only the two governed rotation paths and refuses deletion of any unlisted Hub file.",
+  "review_note": "Owner-delegated adoption of the live dataset card evidence, refreshed from the exact Hub parent 89aec93f82fbc7df4a052069c67f1899b11470f3 on 2026-12-20. The current protected main base fa662ddfaccc75e89108186e8f96cc8cefa2243e differs from that parent only at README.md and croissant.json. Both paths are adopted byte-for-byte. The writer publishes only the two governed rotation paths and refuses deletion of any unlisted Hub file.",
   "reviewed_parent": "89aec93f82fbc7df4a052069c67f1899b11470f3",
-  "source_base_revision": "ffe251188eb55b7be960b4d08c437c8cdb32b7eb",
+  "source_base_revision": "fa662ddfaccc75e89108186e8f96cc8cefa2243e",
   "adopted_paths": [
     "README.md",
-    "assets/holo_stats_3d.svg",
-    "assets/szl-card/mesh-receipts.svg",
-    "assets/szl-card/org-context.svg",
-    "holo/banner.svg",
-    "holo/chain.svg",
-    "holo/holo-manifest-v1-1.json",
-    "holo/holo-manifest-v1-1.json.sig",
-    "holo/metrics.svg",
-    "holo/receipt-chain-3d-v1-1.svg",
     "croissant.json"
   ],
   "permitted_delta": [
