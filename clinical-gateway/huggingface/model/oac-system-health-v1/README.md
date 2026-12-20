@@ -48,15 +48,15 @@ The live Space identity endpoints were read on 2026-12-20. This is the current
 operational binding. The historical provenance section below remains as audit
 evidence for earlier artifact revisions.
 
-- **Forge artifact source revision:** [`b25c9689`](https://github.com/szl-holdings/szl-forge/commit/b25c9689b1fff22698551f600b6b34c2edf77097)
-- **Hub model revision:** [`57540238`](https://huggingface.co/SZLHOLDINGS/oac-system-health-v1/tree/57540238b643f122578a381d3de56db3b7aa762a)
-- **Hub dataset revision:** [`c4ddeffd`](https://huggingface.co/datasets/SZLHOLDINGS/oac-clinical-transport-observability-synthetic/tree/c4ddeffd6aa75b744b876eededd7854dfb818849)
-- **Space application revision:** `777907e783dddaeb9db5514fa0642667b561a141`
-- **Pinned model SHA-256:** `f111b7fc65db561c80763b25e538366a19bed18526ca881915777487935d9557`
-- **Pinned kernel SHA-256:** `5e06ddffce9615a12c351e9926e24fefa142c920017b9dc844c584c58517202e`
-- **Pinned artifact receipt SHA-256:** `9de91bf1dda22f8d2dcc1c7a4610f66eb5eb9a6903a4d2f8eb9ff85b2c56dfc9`
-- **Pinned calibration SHA-256:** `4557220a5a7edfded726053c20dd80d41d6c657943cdfd521d56c838d8f5abf`
-- **Live state:** `READY`, synthetic training data `true`, clinical-use authorization `false`, production authorization `false`
+- **Forge artifact source revision** [`b25c9689`](https://github.com/szl-holdings/szl-forge/commit/b25c9689b1fff22698551f600b6b34c2edf77097)
+- **Hub model revision** [`57540238`](https://huggingface.co/SZLHOLDINGS/oac-system-health-v1/tree/57540238b643f122578a381d3de56db3b7aa762a)
+- **Hub dataset revision** [`c4ddeffd`](https://huggingface.co/datasets/SZLHOLDINGS/oac-clinical-transport-observability-synthetic/tree/c4ddeffd6aa75b744b876eededd7854dfb818849)
+- **Space application revision** `777907e783dddaeb9db5514fa0642667b561a141`
+- **Pinned model SHA-256** `f111b7fc65db561c80763b25e538366a19bed18526ca881915777487935d9557`
+- **Pinned kernel SHA-256** `5e06ddffce9615a12c351e9926e24fefa142c920017b9dc844c584c58517202e`
+- **Pinned artifact receipt SHA-256** `9de91bf1dda22f8d2dcc1c7a4610f66eb5eb9a6903a4d2f8eb9ff85b2c56dfc9`
+- **Pinned calibration SHA-256** `4557220a5a7edfded726053c20dd80d41d6c657943cdfd521d56c838d8f5abf`
+- **Live state** `READY`, synthetic training data `true`, clinical-use authorization `false`, production authorization `false`
 
 READY means the pinned synthetic preview is internally consistent. It does not
 establish clinical authorization, production readiness, or external trust.
@@ -81,7 +81,7 @@ standard-library kernel. It is **not** a Transformers, PyTorch, or safetensors
 checkpoint, and it will not load with `AutoModel` or `pipeline()`. No GPU is
 required.
 
-Historical source snapshot at the pinned commit: [szl-forge `clinical-gateway/` at `0e9812f9`](https://github.com/szl-holdings/szl-forge/tree/0e9812f989b3548ddcff7e24443da3cb5764cf50/clinical-gateway).
+Historical source snapshot at the pinned commit. [szl-forge `clinical-gateway/` at `0e9812f9`](https://github.com/szl-holdings/szl-forge/tree/0e9812f989b3548ddcff7e24443da3cb5764cf50/clinical-gateway).
 The current live binding is listed above. That directory also hosts a separate integration stack. This model consists
 only of `src/oac_operational_health.py`, `tools/train_operational_health_model.py`,
 `operational-model/` and `huggingface/` in that directory, and it is bounded
