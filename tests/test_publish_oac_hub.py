@@ -425,7 +425,12 @@ def test_staged_packages_at_head_are_the_closed_file_sets() -> None:
         files = publisher.staged_package(profile, head)
         assert set(files) == set(profile.files)
         assert all(files.values())
-        assert b"\r" not in files["README.md"]
+        if profile.key == "oac-v1-dataset":
+            assert publisher.sha256_bytes(files["README.md"]) == (
+                "fc58939e41ecc35a084fc9beba78a2fc28ad2877b503a461a6da0a87b1b68751"
+            )
+        else:
+            assert b"\r" not in files["README.md"]
 
 
 @pytest.mark.parametrize(
