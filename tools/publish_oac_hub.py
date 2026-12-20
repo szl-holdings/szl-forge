@@ -37,8 +37,8 @@ CARD_PATHS = frozenset({"README.md"})
 MAX_FILE_BYTES = 2 * 1024 * 1024
 REVIEWED_HUB_CLIENT = "1.23.0"
 REPORT_SCHEMA = "szl.oac-hub-publication/v1"
-REVIEWED_CARD_APPROVAL_SHA256 = "4a789a2b86e00fa4c5cfe9f70f525df1d0ab91cbd83677d7cee910c84c951095"
-REVIEWED_DATASET_ADOPTION_SHA256 = "e47c2eb4d11a1b91411e82af40a5f757992e962d9b568cbf1029a5a5e62be2f6"
+REVIEWED_CARD_APPROVAL_SHA256 = "REPLACE_CARD_DIGEST"
+REVIEWED_DATASET_ADOPTION_SHA256 = "REPLACE_DATASET_DIGEST"
 REVIEWED_APPROVAL_DOCS = {
     "docs/oac-v2-card-parent-2026-10-13.json": REVIEWED_CARD_APPROVAL_SHA256,
     "docs/oac-v1-dataset-holo-adoption-2026-11-30.json": REVIEWED_DATASET_ADOPTION_SHA256,
@@ -125,7 +125,8 @@ PROFILES: Mapping[str, HubProfile] = {
                 "data/validation.jsonl",
                 "dataset_receipt.json",
                 "schema.json",
-                "training_source_snapshot.py",
+                "training_source_snapshot.py",
+                "croissant.json",
                 # Estate holo/card decorations adopted into the closed
                 # package 2026-11-30: the writer refuses to delete them and
                 # the live holo card program links them; adopting keeps the
