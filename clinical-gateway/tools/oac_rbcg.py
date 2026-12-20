@@ -203,7 +203,7 @@ def selftest():
         mix = {**PINNED_PROFILES["repo-main"], KERNEL: PINNED_PROFILES["hf-ed0a3bbd"][KERNEL]}  # each hash pinned, combination is not
         ok["refuse_mixed_profiles"] = pin_failure(mix) == "UNPINNED_FILE:profile" and all(pin_failure(p) is None for p in PINNED_PROFILES.values())
         want = {"model.json": {"f111b7fc65db561c80763b25e538366a19bed18526ca881915777487935d9557"},
-                "artifact_receipt.json": {"53180b900b984c034a74ea77a20e11d7fae7a8f47f0ce2397499d181ebd2b685", "c5b58aa1f85c67ec6ce64a5516cbe5d3e72f1063eed768b4bfe997f5a18c0a27", "9de91bf1dda22f8d2dcc1c7a4610f66eb5eb9a6903a4d2f8eb9ff85b2c56dfc9"},
+                "artifact_receipt.json": {"d38d16799ec65ef9fa1d55535e92577b0d38aade83ffb257522a032404cb7026", "c5b58aa1f85c67ec6ce64a5516cbe5d3e72f1063eed768b4bfe997f5a18c0a27", "9de91bf1dda22f8d2dcc1c7a4610f66eb5eb9a6903a4d2f8eb9ff85b2c56dfc9"},
                 KERNEL: {"5e06ddffce9615a12c351e9926e24fefa142c920017b9dc844c584c58517202e", "e2aa63991b94596a16d69a288510b4b10af88932e075c055d97d1dac4d9a930d"},
                 "calibration.jsonl": {"4557220a73b7f8efbb59ab41d043785cebaff71eac4d9fef8c59800a4f8f5abf"}}
         hexok = lambda h: len(h) == 64 and set(h) <= set("0123456789abcdef") and set(h) != {"0"}
