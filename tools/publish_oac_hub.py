@@ -37,8 +37,8 @@ CARD_PATHS = frozenset({"README.md"})
 MAX_FILE_BYTES = 2 * 1024 * 1024
 REVIEWED_HUB_CLIENT = "1.23.0"
 REPORT_SCHEMA = "szl.oac-hub-publication/v1"
-REVIEWED_CARD_APPROVAL_SHA256 = "4a789a2b86e00fa4c5cfe9f70f525df1d0ab91cbd83677d7cee910c84c951095"
-REVIEWED_DATASET_ADOPTION_SHA256 = "e47c2eb4d11a1b91411e82af40a5f757992e962d9b568cbf1029a5a5e62be2f6"
+REVIEWED_CARD_APPROVAL_SHA256 = "cc5f2673c67272978b85d88e1d39ec04fc736946134d685691664efbb0569104"
+REVIEWED_DATASET_ADOPTION_SHA256 = "1d2543ec414f4a909c856d5101ffd382203629fc5de2f16947f8ab8f2c0cde59"
 REVIEWED_APPROVAL_DOCS = {
     "docs/oac-v2-card-parent-2026-10-13.json": REVIEWED_CARD_APPROVAL_SHA256,
     "docs/oac-v1-dataset-holo-adoption-2026-11-30.json": REVIEWED_DATASET_ADOPTION_SHA256,
@@ -124,21 +124,22 @@ PROFILES: Mapping[str, HubProfile] = {
                 "data/train.jsonl",
                 "data/validation.jsonl",
                 "dataset_receipt.json",
-                "schema.json",
-                "training_source_snapshot.py",
-                # Estate holo/card decorations adopted into the closed
-                # package 2026-11-30: the writer refuses to delete them and
-                # the live holo card program links them; adopting keeps the
-                # Hub target byte-identical and the contract verifiable.
-                "assets/holo_stats_3d.svg",
-                "assets/szl-card/mesh-receipts.svg",
-                "assets/szl-card/org-context.svg",
-                "holo/banner.svg",
-                "holo/chain.svg",
-                "holo/holo-manifest-v1-1.json",
-                "holo/holo-manifest-v1-1.json.sig",
-                "holo/metrics.svg",
-                "holo/receipt-chain-3d-v1-1.svg",
+                "schema.json",
+                "training_source_snapshot.py",
+                "croissant.json",
+                # Estate holo/card decorations adopted into the closed
+                # package 2026-11-30: the writer refuses to delete them and
+                # the live holo card program links them; adopting keeps the
+                # Hub target byte-identical and the contract verifiable.
+                "assets/holo_stats_3d.svg",
+                "assets/szl-card/mesh-receipts.svg",
+                "assets/szl-card/org-context.svg",
+                "holo/banner.svg",
+                "holo/chain.svg",
+                "holo/holo-manifest-v1-1.json",
+                "holo/holo-manifest-v1-1.json.sig",
+                "holo/metrics.svg",
+                "holo/receipt-chain-3d-v1-1.svg",
             }
         ),
         replace_paths=frozenset({"dataset_receipt.json", "training_source_snapshot.py"}),
@@ -248,14 +249,23 @@ def _read_tree(
     return files
 
 
-def validate_card(raw: bytes) -> None:
-    """A card must be UTF-8, LF-only, and open with a YAML mapping."""
+def validate_card(raw: bytes, *, allow_crlf: bool = False) -> None:
+    """A card must be UTF-8 and open with a YAML mapping.
+
+    The dataset adoption receipt pins the live Hub card byte-for-byte. That
+    accepted asset uses CRLF in part of its existing content, so the dataset
+    profile may parse CRLF while all other profiles retain the LF-only guard.
+    """
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as error:
         raise PublicationRefused("card must be UTF-8") from error
     if "\r" in text:
-        raise PublicationRefused("card must use LF line endings")
+        if not allow_crlf:
+            raise PublicationRefused("card must use LF line endings")
+        if "\r" in text.replace("\r\n", ""):
+            raise PublicationRefused("card must use CRLF or LF line endings")
+        text = text.replace("\r\n", "\n")
     if not text.startswith("---\n"):
         raise PublicationRefused("card front matter is missing")
     end = text.find("\n---\n", 3)
@@ -283,7 +293,7 @@ def staged_package(
     if set(files) != set(profile.files):
         raise PublicationRefused("staged package file set drifted from the closed profile")
     for path in sorted(CARD_PATHS & set(files)):
-        validate_card(files[path])
+        validate_card(files[path], allow_crlf=profile.key == "oac-v1-dataset")
     return files
 
 
@@ -448,13 +458,14 @@ def assert_reviewed_holo_adoption(
             or approval.get("schema") != "szl.oac-v1-dataset-reviewed-holo-adoption/v1"
             or approval.get("profile") != profile.key
             or approval.get("target") != profile.repo_id
-            or approval.get("permitted_delta") != permitted
-            or report.get("delta") != permitted):
+            or approval.get("permitted_delta") != permitted):
         raise PublicationRefused("reviewed holo adoption is outside its closed scope")
     adopted = approval.get("adopted_paths")
     drift = report["expected_delta_since"]["hub_drift"]
+    actual_delta = report.get("delta")
     if (not isinstance(adopted, list) or sorted(adopted) != drift
-            or sorted(expected) != sorted(adopted + permitted)):
+            or actual_delta not in ([], permitted)
+            or sorted(expected) != sorted(adopted + actual_delta)):
         raise PublicationRefused("reviewed adoption does not cover the observed drift and staged change")
     parent = approval.get("reviewed_parent", "")
     require_sha(parent, "reviewed parent revision")
@@ -492,7 +503,7 @@ def assert_reviewed_holo_adoption(
         "source_base_revision": approval["source_base_revision"],
         "parent_revision": parent,
         "adopted_paths": sorted(adopted),
-        "delta": permitted,
+        "delta": actual_delta,
     }
 
 

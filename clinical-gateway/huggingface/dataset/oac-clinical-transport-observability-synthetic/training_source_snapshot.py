@@ -61,6 +61,7 @@ DATASET_STAGE_FILES = frozenset(
     {
         "LICENSE",
         "README.md",
+        "croissant.json",
         "data/test.jsonl",
         "data/train.jsonl",
         "data/validation.jsonl",
@@ -375,7 +376,9 @@ def _reject_unexpected_stage_files(stage: Path, allowed: frozenset[str]) -> None
 def _copy_package_input(source: Path, destination: Path) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     if source.resolve() != destination.resolve():
-        destination.write_bytes(source.read_text(encoding="utf-8").encode("utf-8"))
+        # Preserve the exact committed bytes for reviewed Hub cards, including
+        # line endings and trailing-byte identity.
+        destination.write_bytes(source.read_bytes())
 
 
 def build(output_root: Path) -> dict[str, Any]:
@@ -507,6 +510,10 @@ def build(output_root: Path) -> dict[str, Any]:
     _copy_package_input(
         PROJECT_ROOT / DATASET_STAGE_RELATIVE / "README.md", dataset_stage / "README.md"
     )
+    _copy_package_input(
+        PROJECT_ROOT / DATASET_STAGE_RELATIVE / "croissant.json",
+        dataset_stage / "croissant.json",
+    )
     for adopted_asset in ADOPTED_HOLO_ASSETS:
         adopted_source = PROJECT_ROOT / DATASET_STAGE_RELATIVE / adopted_asset
         adopted_destination = dataset_stage / adopted_asset
@@ -546,6 +553,7 @@ def generated_relative_paths() -> list[Path]:
         Path("huggingface/dataset/oac-clinical-transport-observability-synthetic/training_source_snapshot.py"),
         Path("huggingface/dataset/oac-clinical-transport-observability-synthetic/LICENSE"),
         Path("huggingface/dataset/oac-clinical-transport-observability-synthetic/README.md"),
+        Path("huggingface/dataset/oac-clinical-transport-observability-synthetic/croissant.json"),
     ]
     for split in SPLIT_ROWS:
         paths.append(Path(f"operational-model/data/{split}.jsonl"))

@@ -46,6 +46,7 @@ DATASET_FILES = frozenset(
         "dataset_receipt.json",
         "schema.json",
         "training_source_snapshot.py",
+        "croissant.json",
         "assets/holo_stats_3d.svg",
         "assets/szl-card/mesh-receipts.svg",
         "assets/szl-card/org-context.svg",

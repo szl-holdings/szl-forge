@@ -388,6 +388,7 @@ class SyntheticDatasetTests(unittest.TestCase):
             {
                 "LICENSE",
                 "README.md",
+                "croissant.json",
                 "data/test.jsonl",
                 "data/train.jsonl",
                 "data/validation.jsonl",
