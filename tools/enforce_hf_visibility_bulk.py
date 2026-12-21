@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from huggingface_hub import HfApi
+from huggingface_hub.utils import build_hf_headers, get_session, hf_raise_for_status
 
 ACTION_SCHEMA = "szl.forge.hf-visibility-bulk/v1"
 ROLLBACK_SCHEMA = "szl.forge.hf-visibility-rollback/v1"
@@ -90,7 +91,7 @@ def token_id(token: str) -> dict[str, str]:
     return {"token_id": f"sha256:{digest}", "token_id_kind": "secret_hash"}
 
 
-def rows_by_asset(manifest: dict[str, Any], assets: list[str], *, expected_private: bool) -> list[dict[str, Any]]:
+def rows_by_asset(manifest: dict[str, Any], assets: list[str], *, expected_private: bool | None) -> list[dict[str, Any]]:
     if manifest.get("collection_scope") != "TOKEN_VISIBLE":
         raise VisibilityError("estate manifest is not TOKEN_VISIBLE")
     if manifest.get("inventory_state") != "COMPLETE_OBSERVED_SCOPE":
@@ -116,10 +117,11 @@ def rows_by_asset(manifest: dict[str, Any], assets: list[str], *, expected_priva
     missing = [asset for asset in assets if asset not in observed]
     if missing:
         raise VisibilityError(f"target asset missing from live manifest: {missing[0]}")
-    wrong = [asset for asset in assets if observed[asset]["private"] is not expected_private]
-    if wrong:
-        state = "private" if expected_private else "public"
-        raise VisibilityError(f"target is not {state} in the live manifest: {wrong[0]}")
+    if expected_private is not None:
+        wrong = [asset for asset in assets if observed[asset]["private"] is not expected_private]
+        if wrong:
+            state = "private" if expected_private else "public"
+            raise VisibilityError(f"target is not {state} in the live manifest: {wrong[0]}")
     return [observed[asset] for asset in assets]
 
 
@@ -142,7 +144,7 @@ def preflight(args: argparse.Namespace) -> int:
     action, rollback, assets = load_bundle(Path(args.action), Path(args.rollback), args.policy_commit)
     token = token_or_fail(args.token_env)
     manifest = read_json(Path(args.manifest))
-    before = rows_by_asset(manifest, assets, expected_private=False)
+    before = rows_by_asset(manifest, assets, expected_private=None if args.allow_already_private else False)
     api = HfApi(token=token)
     identity = api.whoami() or {}
     actor = str(identity.get("name") or "").strip()
@@ -161,6 +163,7 @@ def preflight(args: argparse.Namespace) -> int:
         "collection_scope": manifest["collection_scope"],
         "inventory_state": manifest["inventory_state"],
         "target_count": len(assets),
+        "allow_already_private": bool(args.allow_already_private),
         "before": [
             {"asset": f"{row['type']}/{row['asset']}", "type": row["type"], "private": row["private"], "hub_revision": row.get("hub_revision")}
             for row in before
@@ -171,20 +174,39 @@ def preflight(args: argparse.Namespace) -> int:
     return 0
 
 
+def set_visibility_private(api: HfApi, token: str, kind: str, repo_id: str, repo_type: str) -> None:
+    if kind == "kernel":
+        response = get_session().put(
+            url=f"{api.endpoint}/api/kernels/{repo_id}/settings",
+            headers=build_hf_headers(token=token),
+            json={"visibility": "private"},
+        )
+        hf_raise_for_status(response)
+        return
+    api.update_repo_settings(repo_id=repo_id, private=True, token=token, repo_type=repo_type)
+
 def apply(args: argparse.Namespace) -> int:
     action, rollback, assets = load_bundle(Path(args.action), Path(args.rollback), args.policy_commit)
     token = token_or_fail(args.token_env)
     pre = read_json(Path(args.preflight))
     if not isinstance(pre, dict) or pre.get("schema") != RECEIPT_SCHEMA or pre.get("phase") != "PREFLIGHT" or pre.get("status") != "PASS":
         raise VisibilityError("a passing preflight receipt is required")
-    if [row.get("asset") for row in pre.get("before", [])] != assets:
+    before_rows = pre.get("before", [])
+    if [row.get("asset") for row in before_rows] != assets:
         raise VisibilityError("preflight receipt does not bind the exact action list")
+    before_by_asset = {row["asset"]: row for row in before_rows}
     api = HfApi(token=token)
     applied: list[str] = []
+    already_private: list[str] = []
     try:
         for asset in assets:
+            if before_by_asset[asset].get("private") is True:
+                already_private.append(asset)
+                continue
+            if before_by_asset[asset].get("private") is not False:
+                raise VisibilityError(f"preflight visibility is unavailable for {asset}")
             kind, repo_id, repo_type = repo_parts(asset)
-            api.update_repo_settings(repo_id=repo_id, private=True, token=token, repo_type=repo_type)
+            set_visibility_private(api, token, kind, repo_id, repo_type)
             applied.append(asset)
     except Exception as exc:
         failure = {
@@ -196,6 +218,7 @@ def apply(args: argparse.Namespace) -> int:
             "action_manifest": action,
             "rollback_manifest": rollback,
             "applied": applied,
+            "already_private": already_private,
             "failure_type": type(exc).__name__,
             "failure_sha256": hashlib.sha256(str(exc).encode("utf-8")).hexdigest(),
             **token_id(token),
@@ -211,7 +234,9 @@ def apply(args: argparse.Namespace) -> int:
         "action_manifest": action,
         "rollback_manifest": rollback,
         "applied": applied,
+        "already_private": already_private,
         "target_count": len(assets),
+        "written_count": len(applied),
         **token_id(token),
     }
     write_json_once(Path(args.receipt), result)
@@ -268,6 +293,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--applied")
     parser.add_argument("--policy-commit", required=True)
     parser.add_argument("--token-env", default="HF_ORG_TOKEN")
+    parser.add_argument("--allow-already-private", action="store_true")
     args = parser.parse_args(argv)
     try:
         if args.phase == "preflight":
