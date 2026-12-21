@@ -30,7 +30,7 @@ jobs:
 
       - name: Require the named action confirmation
         env:
-          CONFIRM: \${{ inputs.confirm }}
+          CONFIRM: ${{ inputs.confirm }}
         run: |
           set -euo pipefail
           test "$CONFIRM" = "PRIVATE_UNDECLARED_PUBLIC"
@@ -44,14 +44,14 @@ jobs:
 
       - name: Require the protected writer credential
         env:
-          HF_ORG_TOKEN: \${{ secrets.HF_ORG_TOKEN }}
+          HF_ORG_TOKEN: ${{ secrets.HF_ORG_TOKEN }}
         run: |
           set -euo pipefail
           test -n "$HF_ORG_TOKEN"
 
       - name: Collect authenticated preflight inventory
         env:
-          HF_ORG_TOKEN: \${{ secrets.HF_ORG_TOKEN }}
+          HF_ORG_TOKEN: ${{ secrets.HF_ORG_TOKEN }}
           HF_HUB_DISABLE_TELEMETRY: "1"
         run: |
           set -euo pipefail
@@ -61,7 +61,7 @@ jobs:
 
       - name: Validate the exact live list
         env:
-          HF_ORG_TOKEN: \${{ secrets.HF_ORG_TOKEN }}
+          HF_ORG_TOKEN: ${{ secrets.HF_ORG_TOKEN }}
         run: |
           set -euo pipefail
           python tools/enforce_hf_visibility_bulk.py \
@@ -75,7 +75,7 @@ jobs:
 
       - name: Apply the one-writer bulk privatization
         env:
-          HF_ORG_TOKEN: \${{ secrets.HF_ORG_TOKEN }}
+          HF_ORG_TOKEN: ${{ secrets.HF_ORG_TOKEN }}
         run: |
           set -euo pipefail
           python tools/enforce_hf_visibility_bulk.py \
@@ -90,7 +90,7 @@ jobs:
 
       - name: Collect authenticated postflight inventory
         env:
-          HF_ORG_TOKEN: \${{ secrets.HF_ORG_TOKEN }}
+          HF_ORG_TOKEN: ${{ secrets.HF_ORG_TOKEN }}
           HF_HUB_DISABLE_TELEMETRY: "1"
         run: |
           set -euo pipefail
@@ -100,7 +100,7 @@ jobs:
 
       - name: Verify every target is private
         env:
-          HF_ORG_TOKEN: \${{ secrets.HF_ORG_TOKEN }}
+          HF_ORG_TOKEN: ${{ secrets.HF_ORG_TOKEN }}
         run: |
           set -euo pipefail
           python tools/enforce_hf_visibility_bulk.py \
@@ -118,8 +118,8 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: hf-visibility-private-\${{ github.run_id }}
+          name: hf-visibility-private-${{ github.run_id }}
           path: |
-            \${{ runner.temp }}/hf-visibility-*.json
+            ${{ runner.temp }}/hf-visibility-*.json
           if-no-files-found: warn
           retention-days: 30
