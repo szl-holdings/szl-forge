@@ -71,6 +71,7 @@ jobs:
             --rollback publishing/hf-visibility-private-rollback-20261220.json \
             --policy-commit b1baf976f40f0fda7232a782b0bf5f926e787ae8 \
             --token-env HF_ORG_TOKEN \
+            --allow-already-private \
             --receipt "$RUNNER_TEMP/hf-visibility-preflight-receipt.json"
 
       - name: Apply the one-writer bulk privatization
