@@ -131,8 +131,7 @@ def repo_parts(asset: str) -> tuple[str, str, str]:
 
 
 def api_info(api: HfApi, kind: str, repo_id: str, repo_type: str) -> Any:
-    # Kernel rows are collected from /api/kernels but their settings endpoint is
-    # the model-style repository settings endpoint for the same Hub identity.
+    # Kernel rows are collected from /api/kernels and updated through the dedicated kernel settings endpoint.
     if repo_type == "dataset":
         return api.dataset_info(repo_id)
     if repo_type == "space":
@@ -184,6 +183,7 @@ def set_visibility_private(api: HfApi, token: str, kind: str, repo_id: str, repo
         hf_raise_for_status(response)
         return
     api.update_repo_settings(repo_id=repo_id, private=True, token=token, repo_type=repo_type)
+
 
 def apply(args: argparse.Namespace) -> int:
     action, rollback, assets = load_bundle(Path(args.action), Path(args.rollback), args.policy_commit)
