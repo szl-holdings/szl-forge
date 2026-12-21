@@ -162,7 +162,7 @@ def preflight(args: argparse.Namespace) -> int:
         "inventory_state": manifest["inventory_state"],
         "target_count": len(assets),
         "before": [
-            {"asset": row["asset"], "type": row["type"], "private": row["private"], "hub_revision": row.get("hub_revision")}
+            {"asset": f"{row['type']}/{row['asset']}", "type": row["type"], "private": row["private"], "hub_revision": row.get("hub_revision")}
             for row in before
         ],
     }
@@ -248,7 +248,7 @@ def verify(args: argparse.Namespace) -> int:
         "target_count": len(assets),
         "before": pre["before"],
         "after": [
-            {"asset": row["asset"], "type": row["type"], "private": row["private"], "hub_revision": row.get("hub_revision")}
+            {"asset": f"{row['type']}/{row['asset']}", "type": row["type"], "private": row["private"], "hub_revision": row.get("hub_revision")}
             for row in after
         ],
     }
