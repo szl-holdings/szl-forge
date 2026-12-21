@@ -49,6 +49,7 @@ WATCHED_PATHS = [
     "publishing/oac-ops-health-v2/**",
     "tools/publish_oac_hub.py",
     "tests/test_publish_oac_hub.py",
+    "docs/oac-v1-card-parent-2026-12-20.json",
     "docs/oac-v2-card-parent-2026-10-13.json",
     "docs/oac-v1-dataset-holo-adoption-2026-11-30.json",
     "tools/acquire_hf_publisher_token.py",
