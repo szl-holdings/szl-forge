@@ -1,5 +1,5 @@
 # Install the official platform-specific PyTorch wheel separately first.
-transformers==5.16.1
+transformers==5.25.0
 huggingface-hub==1.29.0
 tokenizers==0.23.2
 numpy==2.4.6
