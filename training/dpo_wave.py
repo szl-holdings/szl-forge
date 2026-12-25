@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
-import json
 import os
 import sys
 from pathlib import Path
@@ -69,6 +68,8 @@ def main() -> None:
             "DIRECT_HUB_PUBLISH_DISABLED: omit --repo-id for local training; "
             "export artifacts and use .github/workflows/model-publish-gate.yml"
         )
+    compat = _compat()
+    compat.require_unused_receipt(Path(args.out) / "train-receipt.json")
     if not os.environ.get("HF_TOKEN"):
         fail_closed(
             "HF_TOKEN is not set; authenticated model and dataset access require it."
@@ -84,7 +85,6 @@ def main() -> None:
     if not torch.cuda.is_available():
         fail_closed("CUDA is not available; this trainer requires one GPU.")
 
-    compat = _compat()
     load = compat.unsloth_load_kwargs(torch, load_in_4bit=True)
     model, tokenizer = FastLanguageModel.from_pretrained(
         model_name=args.model,
@@ -160,7 +160,7 @@ def main() -> None:
     )
 
     print("DPO start")
-    trainer.train()
+    train_output = trainer.train()
     trainer.save_model(str(args.out))
     tokenizer.save_pretrained(str(args.out))
 
@@ -174,15 +174,10 @@ def main() -> None:
         "seqlen": args.seqlen,
         "seed": args.seed,
         "steps": int(trainer.state.global_step),
-        "final_loss": float(
-            trainer.state.log_history[-1].get("train_loss", float("nan"))
-        )
-        if trainer.state.log_history
-        else None,
     }
     receipt_path = Path(args.out) / "train-receipt.json"
-    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
-    print(f"receipt written: {receipt_path}")
+    digest = compat.finalize_training_receipt(receipt_path, receipt, train_output)
+    print(f"receipt written: {receipt_path} sha256={digest}")
 
     if args.repo_id:
         fail_closed(
