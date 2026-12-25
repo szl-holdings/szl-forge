@@ -957,6 +957,12 @@ class RuntimeGateTests(unittest.TestCase):
         class Kernel:
             def run(self, _command, args, **_kwargs):
                 calls.append(dict(args))
+                if len(calls) == 1:
+                    return {
+                        "ok": False,
+                        "return_code": 1,
+                        "payload": {"ok": False, "code": "STORE_FAILED"},
+                    }
                 return {"ok": True, "return_code": 0, "payload": {"ok": True}}
 
         with tempfile.TemporaryDirectory() as temporary:
@@ -991,30 +997,52 @@ class RuntimeGateTests(unittest.TestCase):
                 cafile=str(certificate),
             )
             client_context.minimum_version = ssl.TLSVersion.TLSv1_2
-            try:
+
+            def exchange(frames: bytes) -> bytes:
                 with socket.create_connection(
                     ("127.0.0.1", int(status.listener_port)), timeout=10.0
                 ) as plain_socket:
                     with client_context.wrap_socket(
                         plain_socket, server_hostname="localhost"
                     ) as client:
-                        negotiated = client.version()
+                        self.assertIn(client.version(), {"TLSv1.2", "TLSv1.3"})
                         # TLS and durable temporary-file admission share the
                         # host scheduler; the outer deadline exceeds ingestion.
                         client.settimeout(15.0)
-                        client.sendall(live_shadow_frame())
+                        client.sendall(frames)
                         response = b""
                         while not response.endswith(b"\x1c\r"):
                             chunk = client.recv(4096)
                             self.assertTrue(chunk, "connection closed before a complete ACK")
                             response += chunk
+                        self.assertEqual(response.count(b"\x1c\r"), 1)
+                        self.assertIn(b"ACK^R33^ACK", response)
+                        return response
+
+            try:
+                invalid = live_shadow_frame(control_id="TECH-BAD-001").replace(
+                    b"|P|2.5|", b"|P|2.3|", 1
+                )
+                rejected = exchange(invalid + live_shadow_frame(control_id="TECH-EXTRA-001"))
+                self.assertIn(b"MSA|AR|TECH-BAD-001|HL7_VERSION_DENIED\r", rejected)
+                self.assertIn(b"\rERR|", rejected)
+                self.assertNotIn(b"TECH-EXTRA-001", rejected)
+                self.assertEqual(calls, [])
+
+                # Retry the identical control ID over a new TLS connection.
+                valid = live_shadow_frame()
+                failed = exchange(valid)
+                self.assertIn(b"MSA|AE|TECH-MSG-001|STORE_FAILED\r", failed)
+                self.assertIn(b"\rERR|", failed)
+                self.assertEqual(len(calls), 1)
+
+                accepted = exchange(valid)
+                self.assertIn(b"MSA|AA|TECH-MSG-001|INGESTED\r", accepted)
+                self.assertNotIn(b"\rERR|", accepted)
             finally:
                 stopped = runtime.stop("roche-tls-loopback")
 
-            self.assertIn(negotiated, {"TLSv1.2", "TLSv1.3"})
-            self.assertIn(b"ACK^R33^ACK", response)
-            self.assertIn(b"MSA|AA|TECH-MSG-001|INGESTED", response)
-            self.assertEqual(len(calls), 1)
+            self.assertEqual(len(calls), 2)
             self.assertIsNotNone(stopped)
             self.assertFalse(stopped.running)
 
