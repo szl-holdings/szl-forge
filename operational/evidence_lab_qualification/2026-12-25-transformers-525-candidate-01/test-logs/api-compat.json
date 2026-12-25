@@ -1,0 +1,56 @@
+{
+  "lab_api_imports": {
+    "fastapi.FastAPI": "OK",
+    "fastapi.testclient.TestClient": "OK",
+    "huggingface_hub.snapshot_download": "OK",
+    "transformers.AutoModel": "OK",
+    "transformers.AutoModelForQuestionAnswering": "OK",
+    "transformers.AutoTokenizer": "OK"
+  },
+  "pinned": {
+    "hf_xet": {
+      "actual": "1.8.2",
+      "expected": "1.8.2",
+      "match": true
+    },
+    "httpx": {
+      "actual": "0.28.1",
+      "expected": "0.28.1",
+      "match": true
+    },
+    "httpx2": {
+      "actual": "2.18.2",
+      "expected": "2.18.2",
+      "match": true
+    },
+    "huggingface_hub": {
+      "actual": "2.4.0",
+      "expected": "2.4.0",
+      "match": true
+    },
+    "kernels": {
+      "actual": "0.19.3",
+      "expected": "0.19.3",
+      "match": true
+    },
+    "safetensors": {
+      "actual": "0.8.0",
+      "expected": "0.8.0",
+      "match": true
+    },
+    "tokenizers": {
+      "actual": "0.23.3",
+      "expected": "0.23.3",
+      "match": true
+    },
+    "transformers": {
+      "actual": "5.25.0",
+      "expected": "5.25.0",
+      "match": true
+    }
+  },
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.10",
+  "status": "PASS",
+  "torch_present": false
+}

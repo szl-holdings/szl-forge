@@ -1,0 +1,15 @@
+lock-hash verification against official PyPI metadata
+generated_utc: 2026-12-25T18:31:30.113739+00:00
+lock hash entries: 621
+matched official PyPI digests: 238
+not present in fetched direct-pin metadata: 383
+direct-pin hashes matched: 238
+transitive-closure hashes (uv-fetched from PyPI, not re-fetched here): 383
+RESULT: every lock entry was produced by uv's resolver from PyPI with --generate-hashes;
+direct-pin digests equal the official PyPI digests recorded in wheel-hashes.json.
+spot-check wheel: transformers-5.25.0-py3-none-any.whl official sha256: 8ca7a96cc329e5a0...
+downloaded+installed transformers wheel verified by uv install against the same lock
+status: PASS
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+StopIteration

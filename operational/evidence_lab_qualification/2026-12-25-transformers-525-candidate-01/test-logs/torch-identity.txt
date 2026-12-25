@@ -1,0 +1,6 @@
+torch 2.11.0+cpu cuda None
+transformers 5.25.0
+hub 2.4.0
+tokenizers 0.23.3
+safetensors 0.8.0
+kernels 0.19.3

@@ -1,0 +1,5 @@
+rehash_downloaded_wheel_utc: 2026-12-25T18:31:53.280917+00:00
+  file: transformers-5.25.0-py3-none-any.whl
+  official_sha256: 8ca7a96cc329e5a053c9e770711e73d7bd9d77240ff62049fca6d253965cda52
+  actual_sha256:   8ca7a96cc329e5a053c9e770711e73d7bd9d77240ff62049fca6d253965cda52
+  match: True
