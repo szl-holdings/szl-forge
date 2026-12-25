@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import io
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -1201,22 +1203,33 @@ class PublicationHashSemanticsTests(unittest.TestCase):
         api.model_info.assert_not_called()
         api.upload_file.assert_not_called()
 
-    def test_main_returns_nonzero_for_publication_lag(self):
-        args = SimpleNamespace(
-            contract_path=Path("contract.json"),
-            report_path=Path("report.json"),
-            source_revision="c" * 40,
-            publish=True,
-            expected_runtime_source_revision=None,
-        )
-        with (
-            mock.patch.object(bindings, "parse_args", return_value=args),
-            mock.patch.object(
-                bindings, "run", return_value={"status": "PUBLICATION_LAG"}
-            ),
-            mock.patch("builtins.print"),
+    def test_main_propagates_publication_status_and_exit_code(self):
+        argv = [
+            "--contract", "contract.json",
+            "--report", "report.json",
+            "--source-revision", "c" * 40,
+            "--publish",
+        ]
+        for status, expected_exit in (
+            ("PUBLICATION_LAG", 1),
+            ("PUBLISHED_AND_IMMUTABLE_RELEASES_VERIFIED", 0),
         ):
-            self.assertEqual(bindings.main([]), 1)
+            with (
+                self.subTest(status=status),
+                mock.patch.dict(os.environ, {"HF_TOKEN": "synthetic"}),
+                mock.patch.object(bindings, "run", return_value={"status": status}) as run,
+                mock.patch("sys.stdout", new_callable=io.StringIO) as stdout,
+            ):
+                self.assertEqual(bindings.main(argv), expected_exit)
+                run.assert_called_once_with(
+                    contract_path=Path("contract.json"),
+                    report_path=Path("report.json"),
+                    source_revision="c" * 40,
+                    publish=True,
+                    token="synthetic",
+                    expected_runtime_source_revision=None,
+                )
+                self.assertEqual(json.loads(stdout.getvalue()), {"status": status})
 
 
 if __name__ == "__main__":
