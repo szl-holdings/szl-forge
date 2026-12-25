@@ -20,6 +20,14 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from test_publisher_git_source import PublisherGitSourceTests  # noqa: F401
 
 
+def _publication_parent(artifact, *paths, revision="a" * 40):
+    return SimpleNamespace(
+        id=artifact["repo_id"],
+        sha=revision,
+        siblings=[SimpleNamespace(rfilename=name) for name in paths],
+    )
+
+
 class FakeApi:
     def model_info(
         self,
@@ -841,7 +849,7 @@ class PublishModelSourceBindingsTests(unittest.TestCase):
             readback = Path(temporary) / "publication.json"
             readback.write_bytes(body)
             api = mock.Mock()
-            api.model_info.return_value = SimpleNamespace(siblings=[])
+            api.model_info.return_value = _publication_parent(artifact, "model.safetensors")
             api.upload_file.return_value = SimpleNamespace(oid="d" * 40)
             result = {
                 "status": "VERIFIED_DRY_RUN",
@@ -869,7 +877,7 @@ class PublishModelSourceBindingsTests(unittest.TestCase):
             self.assertEqual(published["status"], "PUBLISHED_AND_READBACK_VERIFIED")
 
             conflicting_api = mock.Mock()
-            conflicting_api.model_info.return_value = SimpleNamespace(siblings=[])
+            conflicting_api.model_info.return_value = _publication_parent(artifact, "model.safetensors")
             conflicting_api.upload_file.side_effect = RuntimeError("parent conflict")
             with self.assertRaisesRegex(RuntimeError, "parent conflict"):
                 bindings.publish_prepared(
@@ -1027,7 +1035,7 @@ class PublicationHashSemanticsTests(unittest.TestCase):
     def test_generated_upload_flags_follow_successful_exact_byte_readback(self):
         artifact, result, body = self.prepare()
         api = mock.Mock()
-        api.model_info.return_value = SimpleNamespace(siblings=[])
+        api.model_info.return_value = _publication_parent(artifact, "model.safetensors")
         api.upload_file.return_value = SimpleNamespace(oid="d" * 40)
         with (
             mock.patch.object(bindings, "hf_hub_download", return_value="synthetic-unopened") as download,
@@ -1046,7 +1054,7 @@ class PublicationHashSemanticsTests(unittest.TestCase):
     def test_readback_mismatch_retains_upload_effect_without_verification(self):
         artifact, result, body = self.prepare()
         api = mock.Mock()
-        api.model_info.return_value = SimpleNamespace(siblings=[])
+        api.model_info.return_value = _publication_parent(artifact, "model.safetensors")
         api.upload_file.return_value = SimpleNamespace(oid="d" * 40)
         with (
             mock.patch.object(bindings, "hf_hub_download", return_value="synthetic-unopened"),
@@ -1063,7 +1071,7 @@ class PublicationHashSemanticsTests(unittest.TestCase):
     def test_upload_exception_leaves_outcome_unknown_not_no_effect(self):
         artifact, result, body = self.prepare()
         api = mock.Mock()
-        api.model_info.return_value = SimpleNamespace(siblings=[])
+        api.model_info.return_value = _publication_parent(artifact, "model.safetensors")
         api.upload_file.side_effect = RuntimeError("ambiguous synthetic transport failure")
         with mock.patch.object(bindings, "hf_hub_download") as download:
             with self.assertRaisesRegex(RuntimeError, "ambiguous synthetic"):
@@ -1086,12 +1094,35 @@ class PublicationHashSemanticsTests(unittest.TestCase):
             json.loads(first_body)["release_id"], first_result["release_id"]
         )
 
+    def test_incomplete_or_unrelated_parent_cannot_authorize_an_upload(self):
+        artifact, result, body = self.prepare()
+        artifact["required_hub_files"] = ["model.safetensors"]
+        parent = _publication_parent(artifact, "model.safetensors")
+        for label, fields in (
+            ("wrong revision", {"sha": "b" * 40}),
+            ("wrong repository", {"id": "SZLHOLDINGS/other"}),
+            ("unknown inventory", {"siblings": None}),
+            ("incomplete inventory", {"siblings": [SimpleNamespace(rfilename="README.md")]}),
+            ("unnamed file", {"siblings": [*parent.siblings, SimpleNamespace()]}),
+            ("duplicate file", {"siblings": parent.siblings * 2}),
+        ):
+            with self.subTest(label=label):
+                api = mock.Mock()
+                api.model_info.return_value = SimpleNamespace(**{**vars(parent), **fields})
+                api.upload_file.side_effect = AssertionError("unverified parent was written")
+                with mock.patch.object(bindings, "hf_hub_download") as download:
+                    with self.assertRaisesRegex(bindings.BindingError, "publication parent"):
+                        bindings.publish_prepared(
+                            api, artifact, result.copy(), body,
+                            source_revision="c" * 40, token="synthetic",
+                        )
+                api.upload_file.assert_not_called()
+                download.assert_not_called()
+
     def test_identical_existing_publication_is_idempotent_no_write_retry(self):
         artifact, result, body = self.prepare()
         api = mock.Mock()
-        api.model_info.return_value = SimpleNamespace(
-            siblings=[SimpleNamespace(rfilename="publication.json")]
-        )
+        api.model_info.return_value = _publication_parent(artifact, "publication.json")
         with (
             mock.patch.object(
                 bindings, "hf_hub_download", return_value="existing-publication"
@@ -1114,9 +1145,7 @@ class PublicationHashSemanticsTests(unittest.TestCase):
         observed["source"]["revision"] = "0" * 40
         existing = bindings.canonical_json(observed).encode("utf-8")
         api = mock.Mock()
-        api.model_info.return_value = SimpleNamespace(
-            siblings=[SimpleNamespace(rfilename="publication.json")]
-        )
+        api.model_info.return_value = _publication_parent(artifact, "publication.json")
         with (
             mock.patch.object(
                 bindings, "hf_hub_download", return_value="existing-publication"
@@ -1138,9 +1167,7 @@ class PublicationHashSemanticsTests(unittest.TestCase):
         observed["observed_hub_revision_before_binding"] = "b" * 40
         existing = bindings.canonical_json(observed).encode("utf-8")
         api = mock.Mock()
-        api.model_info.return_value = SimpleNamespace(
-            siblings=[SimpleNamespace(rfilename="publication.json")]
-        )
+        api.model_info.return_value = _publication_parent(artifact, "publication.json")
         with (
             mock.patch.object(
                 bindings, "hf_hub_download", return_value="existing-publication"
@@ -1171,9 +1198,7 @@ class PublicationHashSemanticsTests(unittest.TestCase):
             {"schema": "szl.hf-model-source-binding/v2", "release_id": "f" * 64}
         ).encode("utf-8")
         api = mock.Mock()
-        api.model_info.return_value = SimpleNamespace(
-            siblings=[SimpleNamespace(rfilename="publication.json")]
-        )
+        api.model_info.return_value = _publication_parent(artifact, "publication.json")
         with (
             mock.patch.object(
                 bindings, "hf_hub_download", return_value="existing-publication"

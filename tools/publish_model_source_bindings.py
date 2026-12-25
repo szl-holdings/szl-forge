@@ -1052,15 +1052,29 @@ def _read_existing_publication(
     hub_revision: str,
     token: str,
 ) -> bytes | None:
+    repo_id = artifact["repo_id"]
+    if not isinstance(hub_revision, str) or not FULL_SHA_RE.fullmatch(hub_revision):
+        raise BindingError(f"{repo_id}: invalid publication parent revision")
     info = _model_info_with_retry(
         api,
-        artifact["repo_id"],
+        repo_id,
         files_metadata=True,
         revision=hub_revision,
     )
-    filenames = {
-        getattr(sibling, "rfilename", None) for sibling in info.siblings or []
-    }
+    if getattr(info, "sha", None) != hub_revision or getattr(info, "id", None) != repo_id:
+        raise BindingError(f"{repo_id}: publication parent identity mismatch")
+    # An unavailable inventory is not evidence that publication.json is absent.
+    siblings = getattr(info, "siblings", None)
+    if not isinstance(siblings, (list, tuple)) or not siblings:
+        raise BindingError(f"{repo_id}: publication parent inventory unavailable")
+    filenames = set()
+    for sibling in siblings:
+        name = getattr(sibling, "rfilename", None)
+        if not isinstance(name, str) or not name.strip() or name in filenames:
+            raise BindingError(f"{repo_id}: publication parent inventory ambiguous")
+        filenames.add(name)
+    if not filenames.issuperset(artifact.get("required_hub_files", ())):
+        raise BindingError(f"{repo_id}: publication parent inventory incomplete")
     if "publication.json" not in filenames:
         return None
     return Path(
