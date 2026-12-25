@@ -6,6 +6,8 @@ import json
 import subprocess
 import tempfile
 import unittest
+import urllib.error
+from email.message import Message
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -120,6 +122,90 @@ def _receipt_downloader(
         return str(root / kwargs["filename"])
 
     return downloader
+
+
+class RuntimeThrottleTests(unittest.TestCase):
+    URL = "https://runtime.example.invalid/api/v1/infer"
+
+    def error(self, status=429, retry_after="45"):
+        headers = Message()
+        if retry_after is not None:
+            headers["retry-after"] = retry_after
+        return urllib.error.HTTPError(self.URL, status, "busy", headers, None)
+
+    def test_busy_inference_waits_for_the_advertised_slot(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value = response
+        response.status = 200
+        response.read.return_value = b'{"output":"verified"}'
+        with (
+            mock.patch.object(bindings.urllib.request, "urlopen", side_effect=[self.error(), response]) as send,
+            mock.patch.object(bindings.time, "sleep") as sleep,
+        ):
+            output = bindings._json_request(self.URL, payload={"prompt": "test"})
+        self.assertEqual(output, {"output": "verified"})
+        sleep.assert_called_once_with(45.0)
+        self.assertEqual(send.call_count, 2)
+        first, second = [call.args[0] for call in send.call_args_list]
+        self.assertEqual(first.get_method(), "POST")
+        self.assertEqual(first.data, second.data)
+
+    def test_busy_inference_remains_unavailable_after_three_attempts(self):
+        with (
+            mock.patch.object(bindings.urllib.request, "urlopen", side_effect=[self.error() for _ in range(3)]) as send,
+            mock.patch.object(bindings.time, "sleep") as sleep,
+            self.assertRaisesRegex(bindings.TransientBindingError, "429"),
+        ):
+            bindings._json_request(self.URL)
+        self.assertEqual(send.call_count, 3)
+        self.assertEqual(sleep.call_args_list, [mock.call(45.0), mock.call(45.0)])
+
+    def test_never_retry_earlier_than_a_delay_over_budget(self):
+        for value, expected in (("121", []), ("75", [mock.call(75.0)])):
+            with (
+                self.subTest(value=value),
+                mock.patch.object(bindings.urllib.request, "urlopen", side_effect=self.error(retry_after=value)) as send,
+                mock.patch.object(bindings.time, "sleep") as sleep,
+                self.assertRaisesRegex(bindings.TransientBindingError, "retry budget"),
+            ):
+                bindings._json_request(self.URL)
+            self.assertEqual(sleep.call_args_list, expected)
+            self.assertEqual(send.call_count, len(expected) + 1)
+
+    def test_no_valid_directive_preserves_existing_delays(self):
+        for value in (None, "-1", "NaN", "inf", "0", "invalid"):
+            with (
+                self.subTest(value=value),
+                mock.patch.object(bindings.urllib.request, "urlopen", side_effect=self.error(retry_after=value)),
+                mock.patch.object(bindings.time, "sleep") as sleep,
+                self.assertRaises(bindings.TransientBindingError),
+            ):
+                bindings._json_request(self.URL)
+            self.assertEqual(sleep.call_args_list, [mock.call(0.8), mock.call(1.6)])
+
+    def test_directed_http_date_and_connection_failure_share_one_budget(self):
+        errors = [self.error(503, "Thu, 01 Jan 1970 00:01:59 GMT"), OSError("offline")]
+        with (
+            mock.patch.object(bindings.urllib.request, "urlopen", side_effect=errors) as send,
+            mock.patch.object(bindings.time, "time", return_value=0.0),
+            mock.patch.object(bindings.time, "sleep") as sleep,
+            self.assertRaisesRegex(bindings.TransientBindingError, "retry budget"),
+        ):
+            bindings._json_request(self.URL)
+        sleep.assert_called_once_with(119.0)
+        self.assertEqual(send.call_count, 2)
+
+    def test_auth_rejection_is_terminal_even_with_retry_after(self):
+        for status in (401, 403):
+            with (
+                self.subTest(status=status),
+                mock.patch.object(bindings.urllib.request, "urlopen", side_effect=self.error(status)) as send,
+                mock.patch.object(bindings.time, "sleep") as sleep,
+                self.assertRaisesRegex(bindings.BindingError, str(status)),
+            ):
+                bindings._json_request(self.URL)
+            send.assert_called_once()
+            sleep.assert_not_called()
 
 
 class PublishModelSourceBindingsTests(unittest.TestCase):
