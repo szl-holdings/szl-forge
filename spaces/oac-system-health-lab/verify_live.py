@@ -280,6 +280,7 @@ def expected_identity(manifest: dict[str, Any], source_sha: str) -> dict[str, An
         "artifact_source": manifest["artifact_source"],
         "hub_model": manifest["hub_model"],
         "hub_dataset": manifest["hub_dataset"],
+        "dataset_provenance": manifest["dataset_provenance"],
         "artifacts": manifest["artifacts"],
         "synthetic_training_data": True,
         "clinical_use_authorized": False,

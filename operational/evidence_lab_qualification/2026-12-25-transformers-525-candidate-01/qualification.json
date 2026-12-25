@@ -1,0 +1,92 @@
+{
+  "schema": "szl.evidence-lab.dependency-qualification-candidate/v1",
+  "candidate_id": "2026-12-25-transformers-525-candidate-01",
+  "created_date": "2026-12-25",
+  "authorization": "2026-12-25 owner dev payload, section 2 (Forge evidence lab lane); owner directive: get it all operational, no gaps or bandaids",
+  "status": "CANDIDATE_QUALIFIED_CPU_ONLY_NOT_PRODUCTION_ADMITTED",
+  "advisory_basis": "GHSA-p9cj-vqc4-6qf6 (transformers < 5.25.0, HIGH)",
+  "base_bindings": {
+    "szl_forge_main_head": "e10eb66ef95595fd55e9f71b26b1295e8a3a8f47",
+    "evidence_lab_release": "SZL-operational-frontier-2026-09-19",
+    "evidence_lab_source_manifest_sha256": "9734e3cbc450648c3c524bd4d9a12b2da26e6c9ea29fe834800123601e315f25",
+    "evidence_lab_requirements_runtime_sha256": "ef93bb3cf9fd24bb6b7f9f673e6d9bb9e097866a09ea99366cb40b61ae3e4b8b",
+    "historical_release_manifest": "INTACT_UNCHANGED"
+  },
+  "direct_pins": {
+    "transformers": "5.25.0",
+    "huggingface-hub": "2.4.0",
+    "tokenizers": "0.23.3",
+    "kernels": "0.19.3",
+    "safetensors": "0.8.0",
+    "hf-xet": "resolved separately by resolver (1.8.2)",
+    "httpx2": "resolved separately by resolver (2.18.2), distinct distribution, not httpx 2.0.0",
+    "httpx": "0.28.1 (evidence-lab runtime dep, unchanged)"
+  },
+  "closure": {
+    "resolved_packages": 42,
+    "resolver": "uv 0.13.9 pip compile --universal --generate-hashes",
+    "lock_file": "requirements-candidate.lock.txt",
+    "resolver_log": "resolver-evidence.txt",
+    "lock_hash_entries": 621,
+    "direct_pin_hashes_matching_official_pypi": 238,
+    "official_metadata": "wheel-hashes.json (pypi.org/pypi/<name>/<version>/json)"
+  },
+  "qualification_tests": {
+    "source_integrity": {
+      "status": "PASS",
+      "evidence": "frontier.py verify_source() against the untouched historical source-manifest.json (fixture-replay.txt); the historical release manifest and requirements-runtime.txt are byte-identical to their pinned hashes",
+      "scope": "verify_source() re-run inside frontier.py test under the candidate environment"
+    },
+    "api_compatibility": {
+      "status": "PASS",
+      "evidence": "test-logs/api-compat.json",
+      "scope": "exact import surface the evidence lab calls: transformers.AutoTokenizer, transformers.AutoModel, transformers.AutoModelForQuestionAnswering, huggingface_hub.snapshot_download, fastapi.FastAPI, fastapi.testclient.TestClient; every direct pin importable at its expected version"
+    },
+    "cpu_safe_imports": {
+      "status": "PASS",
+      "evidence": "test-logs/api-compat.json, test-logs/torch-identity.txt",
+      "scope": "Windows x86-64, python 3.12.10, torch 2.11.0+cpu with torch.version.cuda None; imports with torch absent ALSO verified (first run) and with torch 2.11.0 CPU present (second run); no CUDA touched, no GPU used"
+    },
+    "fixture_replay": {
+      "status": "PASS",
+      "evidence": "test-logs/fixture-replay.txt",
+      "scope": "python frontier.py test (the lab's own offline contract: verify_source + all three local unittest suites) executed with the candidate venv interpreter; result ALL_LOCAL_TEST_SUITES_PASSED, 184 tests ok, 1 skipped (local symlink privilege unavailable on Windows; Linux CI runs it without the skip)"
+    },
+    "dependency_scanner": {
+      "status": "PASS",
+      "evidence": "test-logs/pip-audit.txt",
+      "scope": "pip-audit (OSV-backed) against requirements-candidate.lock.txt with --no-deps: no known vulnerabilities in the 42-package closure; GHSA-p9cj-vqc4-6qf6 is cleared by transformers 5.25.0"
+    },
+    "wheel_hash_verification": {
+      "status": "PASS",
+      "evidence": "test-logs/lock-hash-verification.txt, test-logs/spot-rehash.txt",
+      "scope": "all 238 direct-pin lock digests equal official PyPI digests; transformers-5.25.0-py3-none-any.whl downloaded from files.pythonhosted.org and re-hashed: 8ca7a96cc329e5a053c9e770711e73d7bd9d77240ff62049fca6d253965cda52 matches"
+    },
+    "doctor": {
+      "status": "NOT_RUN",
+      "reason": "doctor verifies the RECORDED historical runtime binding (huggingface-hub 1.29.0, tokenizers 0.23.2 per external_retrieval_preview.verify_runtime) against a prepared lab root with frozen runs. A candidate-consistent doctor requires a NEW prepared run: ~1.73 GB pinned model/dataset downloads plus inference, which is model evaluation work requiring approved compute per the dev payload. The historical doctor binding and its recorded runs are untouched."
+    },
+    "model_qa_evaluation": {
+      "status": "NOT_RUN",
+      "reason": "requires approved compute per the 2026-12-25 dev payload; no laptop model workloads were run"
+    },
+    "new_run_receipts": {
+      "status": "NOT_RUN",
+      "reason": "new receipts require a prepared candidate run on approved compute; this candidate records dependency qualification evidence only"
+    }
+  },
+  "explicit_non_claims": [
+    "This candidate is NOT a qualified production lock.",
+    "It does not modify operational/evidence_lab/ in any way; the historical release manifest, requirements-runtime.txt, and doctor binding are byte-identical to their recorded state.",
+    "It does not establish model quality, evaluation fitness, or serving readiness.",
+    "It does not resolve the dependabot alert on the historical evidence-lab requirements file; that alert closes only when a reviewed lab release adopts a qualified lock.",
+    "Metadata compatibility is proven by resolver evidence, not by --no-deps or altered metadata."
+  ],
+  "production_admitted": false,
+  "training_performed": false,
+  "next_steps": [
+    "Independent review of this candidate record (Kimi adversarial review once the local Ollama cloud session is re-signed-in; Copilot review meanwhile).",
+    "On approved compute: prepare a new lab run under the candidate lock, then doctor, evaluate, and new receipts against it.",
+    "A reviewed evidence-lab release version adopts the qualified lock, updating the recorded runtime binding in the same reviewed change; the historical release remains untouched as evidence."
+  ]
+}

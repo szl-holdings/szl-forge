@@ -258,3 +258,27 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\.venv-oac-clinical-ci\Scripts\python.exe -I -B clinical-gateway/tools/verify_installed_workspace.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  mutation-hardening:
+    name: OAC receipt-bound mutation suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Run receipt-bound mutation suite
+        run: python -I -B clinical-gateway/tools/oac_rbcg_mutants.py
