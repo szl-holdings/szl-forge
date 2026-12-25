@@ -885,7 +885,7 @@ def execute(
         assert_checkout(source_revision, git=git)
     staged = staged_package(profile, source_revision, git=git)
     report["staged"] = evidence_for(staged)
-    if profile == PROFILES["oac-v1-dataset"]:
+    if profile.key == "oac-v1-dataset":
         # A byte-exact adoption can still hide license and split metadata
         # behind a second YAML header. Preserve the mirror for inspection,
         # but refuse any publication until the owner repairs the source.
