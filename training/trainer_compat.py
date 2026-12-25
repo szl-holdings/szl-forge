@@ -8,7 +8,81 @@ GPU and do not launch training jobs.
 
 from __future__ import annotations
 
+import hashlib
+import json
+import math
+import os
+import tempfile
+from pathlib import Path
 from typing import Any
+
+
+def require_unused_receipt(path: Path) -> None:
+    """Refuse a second run in a finalized output location before model access."""
+    if path.exists() or path.is_symlink():
+        raise FileExistsError(f"RECEIPT_EXISTS: select a fresh output path, found {path}")
+
+
+def write_wave_receipt(path: Path, record: dict[str, Any]) -> str:
+    """Commit strict UTF-8 JSON once. Return the digest of the verified bytes.
+
+    Stage in the destination directory. Rename refuses an existing target
+    on Windows. POSIX rename would overwrite it, so use a hard link there.
+    An identical replay is safe even after a lost acknowledgement.
+    """
+    data = (json.dumps(record, indent=2, sort_keys=True, allow_nan=False) + "\n").encode()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    stage = tempfile.NamedTemporaryFile(
+        dir=path.parent, prefix=".wave-", suffix=".tmp", delete=False
+    )
+    staged = Path(stage.name)
+    try:
+        with stage:
+            stage.write(data)
+            stage.flush()
+            os.fsync(stage.fileno())
+        if staged.read_bytes() != data:
+            raise OSError("RECEIPT_STAGE_MISMATCH")
+        try:
+            if os.name == "nt":
+                os.rename(staged, path)
+            else:
+                os.link(staged, path)
+        except FileExistsError:
+            if path.is_symlink() or not path.is_file() or path.read_bytes() != data:
+                raise FileExistsError(f"RECEIPT_CONFLICT: {path}") from None
+    finally:
+        staged.unlink(missing_ok=True)
+    if os.name == "posix":
+        directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    if path.is_symlink() or path.read_bytes() != data:
+        raise OSError("RECEIPT_READBACK_MISMATCH")
+    return hashlib.sha256(data).hexdigest()
+
+
+def finalize_training_receipt(
+    path: Path, fields: dict[str, Any], train_output: Any
+) -> str:
+    """Use the trainer's aggregate result. A last log row can be unrelated."""
+    loss = getattr(train_output, "training_loss", None)
+    if loss is not None:
+        if isinstance(loss, bool) or not isinstance(loss, (float, int)):
+            raise ValueError("INVALID_TRAINING_LOSS")
+        loss = float(loss)
+        if not math.isfinite(loss):
+            raise ValueError("NONFINITE_TRAINING_LOSS")
+    return write_wave_receipt(path, {
+        **fields,
+        "schema": "szl.forge.training-run/v2",
+        "final_loss": loss,
+        "final_loss_status": "UNKNOWN" if loss is None else "MEASURED",
+        "evaluation_status": "NOT_RUN",
+        "training_authorization": "THIS_RECEIPT_IS_A_RUN_RECORD_NOT_A_PROMOTION",
+    })
 
 
 def mixed_precision_flags(torch_module: Any) -> tuple[bool, bool]:
