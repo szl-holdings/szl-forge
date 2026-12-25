@@ -694,7 +694,8 @@ def test_dataset_adoption_checks_every_live_file_and_requires_metadata_repair():
 
 
 def test_preflight_proves_the_card_without_requesting_write_operations():
-    _, _, api, approval = reconciliation_fixture()
+    _, _, _, approval = reconciliation_fixture()
+    api = FakeApi(V2_MODEL, package(V2_MODEL))
     accepted = package(V2_MODEL, **{"README.md": NEW_CARD})
     report, fresh = run(V2_MODEL, api, publish=False, staged=accepted,
                         write_card=approval, preflight=True)
