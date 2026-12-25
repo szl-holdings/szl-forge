@@ -15,6 +15,7 @@ changes visibility, and never records a credential.
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import json
 import os
@@ -39,7 +40,7 @@ REVIEWED_HUB_CLIENT = "1.23.0"
 REPORT_SCHEMA = "szl.oac-hub-publication/v1"
 REVIEWED_V1_CARD_APPROVAL_SHA256 = "88322ee28ffd3c00a287278c79e8c88cb4d82d91d0ba8d62b7924183232ae6c0"
 REVIEWED_CARD_APPROVAL_SHA256 = "1e647dfff0c3f2fa5e14ec64b710dc2e6db14cd177e9408c28ce08986d8db3b9"
-REVIEWED_DATASET_ADOPTION_SHA256 = "1d2543ec414f4a909c856d5101ffd382203629fc5de2f16947f8ab8f2c0cde59"
+REVIEWED_DATASET_ADOPTION_SHA256 = "f6589ff5cf5316fd4b421811a67162d0d65e3c88d8d026f711168b5cb06322d4"
 REVIEWED_APPROVAL_DOCS = {
     "docs/oac-v1-card-parent-2026-12-20.json": REVIEWED_V1_CARD_APPROVAL_SHA256,
     "docs/oac-v2-card-parent-2026-10-13.json": REVIEWED_CARD_APPROVAL_SHA256,
@@ -712,6 +713,37 @@ def hub_snapshot(
     return listing, {path: read_file(profile, path, revision) for path in present}
 
 
+def public_card_changes(
+    profile: HubProfile, approval: dict[str, Any], parent: str,
+    staged: Mapping[str, bytes], live: Mapping[str, bytes],
+) -> list[dict[str, Any]]:
+    """Show only pinned public presentation changes. No data rows or arbitrary paths."""
+    paths = ["README.md", "assets/szl-card/org-context.svg"]
+    if (profile != PROFILES["oac-v1-dataset"]
+            or approval.get("profile") != profile.key
+            or approval.get("target") != profile.repo_id
+            or approval.get("reviewed_parent") != parent
+            or approval.get("adopted_paths") != paths):
+        return []
+    for kind, files in (("base", staged), ("live", live)):
+        bound = {r["path"]: {"bytes": r["bytes"], "sha256": r["sha256"]}
+                 for r in approval["files"] if r["kind"] == kind}
+        if evidence_for(files) != bound or set(files) != profile.files:
+            return []
+    if sorted(p for p in staged if staged[p] != live[p]) != paths:
+        return []
+    changes = []
+    for path in paths:
+        if max(len(staged[path]), len(live[path])) > 16384:
+            return []
+        before = staged[path].decode("utf-8").splitlines(keepends=True)
+        after = live[path].decode("utf-8").splitlines(keepends=True)
+        for op, i, j, k, end in difflib.SequenceMatcher(None, before, after, autojunk=False).get_opcodes():
+            if op != "equal":
+                changes.append({"path": path, "start": i, "stop": j, "lines": after[k:end]})
+    return changes
+
+
 def plan_delta(
     profile: HubProfile,
     staged: Mapping[str, bytes],
@@ -820,6 +852,7 @@ def execute(
     allow_create_grant: bool = False,
     expected_parent: str | None = None,
     write_card: dict[str, Any] | None = None,
+    dataset_review: dict[str, Any] | None = None,
     fresh_main: Callable[[str], None] | None = None,
     git: Callable[[list[str]], bytes] | None = None,
     auth_api: Any = None,
@@ -932,6 +965,12 @@ def execute(
     listing, hub_files = hub_snapshot(target_api, profile, parent, target_read)
     report["hub_files"] = listing
     report["hub_before"] = evidence_for(hub_files)
+    if (dataset_review is not None and not publish and not authenticated_fallback
+            and profile == PROFILES["oac-v1-dataset"]):
+        # Print JSON-escaped hunks only after the entire pinned snapshot matches.
+        # plan_delta still refuses changes outside the two writer paths.
+        for change in public_card_changes(profile, dataset_review, parent, staged, hub_files):
+            print("Public card review " + json.dumps(change, ensure_ascii=True))
     delta = plan_delta(profile, staged, hub_files)
     report["delta"] = delta
     report["artifacts_unchanged"] = set(delta) <= CARD_PATHS
@@ -1163,6 +1202,7 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
                 allow_create_grant=args.allow_create,
                 expected_parent=args.expect_parent.strip() if args.publish and args.expect_parent else None,
                 write_card=write_card,
+                dataset_review=approval if profile.key == "oac-v1-dataset" else None,
                 auth_api=None if fallback_clients is None else fallback_clients["api"],
                 auth_read_file=None if fallback_clients is None else fallback_clients["read_file"],
             )

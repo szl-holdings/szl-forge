@@ -651,6 +651,28 @@ def test_cli_card_writer_fetches_the_pin_from_the_git_revision(monkeypatch, tmp_
     assert "create_repo" not in api.names() and "create_commit" not in api.names()
 
 
+def test_public_dataset_review_is_exact_bounded_and_never_a_write_grant():
+    before = package(DATASET)
+    after = {**before, "README.md": b"changed\r\n", "assets/szl-card/org-context.svg": b"<svg/>"}
+    approval = {
+        "profile": DATASET.key, "target": DATASET.repo_id, "reviewed_parent": PARENT,
+        "adopted_paths": ["README.md", "assets/szl-card/org-context.svg"],
+        "files": [dict(kind=kind, path=path, **ev)
+                  for kind, data in (("base", before), ("live", after))
+                  for path, ev in publisher.evidence_for(data).items()],
+    }
+    changes = publisher.public_card_changes(DATASET, approval, PARENT, before, after)
+    assert [c["path"] for c in changes] == approval["adopted_paths"]
+    assert changes[0]["lines"] == ["changed\r\n"]
+    assert publisher.public_card_changes(DATASET, approval, NEW, before, after) == []
+    assert publisher.public_card_changes(MODEL, approval, PARENT, before, after) == []
+    drifted = {**after, "data/test.jsonl": b"unexpected"}
+    assert publisher.public_card_changes(DATASET, approval, PARENT, before, drifted) == []
+    assert publisher.public_card_changes(DATASET, approval, PARENT, after, after) == []
+    with pytest.raises(publisher.PublicationRefused, match="outside replace_paths"):
+        publisher.plan_delta(DATASET, before, after)
+
+
 def test_reviewed_approval_is_independently_digest_pinned():
     raw = (ROOT / "docs/oac-v2-card-parent-2026-10-13.json").read_bytes()
     approval = publisher.parse_reviewed_card_approval(raw)
