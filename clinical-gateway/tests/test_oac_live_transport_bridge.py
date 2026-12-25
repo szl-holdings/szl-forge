@@ -10,7 +10,7 @@ import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import urllib.error
 import urllib.request
 
@@ -321,6 +321,50 @@ class ListenerTests(unittest.TestCase):
         self.assertEqual(seen, [first])
         self.assertIn(b"MSA|AA|CONTROL-FIRST|INGESTED", response)
         self.assertNotIn(b"CONTROL-SECOND", response)
+
+    def test_rejection_consumes_one_message_even_with_more_bytes_available(self) -> None:
+        first = hl7_frame(control_id="REJECT")
+        second = hl7_frame(control_id="NEXT")
+        # One byte beyond the limit, including the MLLP delimiters.
+        oversized = first[:-2] + b"x" * (257 - len(first)) + first[-2:]
+        for reason, frame, control in (
+            ("MLLP_FRAME_TOO_LARGE", oversized, "REJECT"),
+            ("INVALID_HL7_ENVELOPE", b"\x0bINVALID\r\x1c\r", "UNKNOWN"),
+            ("HL7_VERSION_DENIED", hl7_frame("REJECT", version="2.3"), "REJECT"),
+            ("HL7_MESSAGE_TYPE_DENIED", first.replace(b"ORU^R30^ORU_R30", b"ADT^A01"), "REJECT"),
+        ):
+            for single in (True, False):
+                with self.subTest(reason=reason, single=single):
+                    transport = MLLPListenerTransport(
+                        "ack-boundary",
+                        {
+                            "bind_host": "127.0.0.1", "bind_port": 0,
+                            "required_hl7_version": "2.5.1",
+                            "max_frame_bytes": 256,
+                            "single_message_per_connection": single,
+                        },
+                        lambda *_: {"ok": True},
+                        stop_event=threading.Event(),
+                    )
+                    wire = frame + second
+                    connection = Mock(spec=socket.socket)
+                    # Match the receiver's read limit. Exercise a coalesced
+                    # second frame and a split one after an oversized frame.
+                    connection.recv.side_effect = [wire[:258], wire[258:], b""]
+                    with patch.object(transport, "_submit", return_value=IngestOutcome(True, "INGESTED")) as submit:
+                        transport._consume_connection(connection)
+                    replies = [call.args[0] for call in connection.sendall.call_args_list]
+                    self.assertEqual(len(replies), 1 if single else 2)
+                    self.assertIn(f"MSA|AR|{control}|{reason}\r".encode(), replies[0])
+                    self.assertIn(b"\rERR|", replies[0])
+                    self.assertEqual(transport.status().messages_failed, 1)
+                    if single:
+                        submit.assert_not_called()
+                        connection.recv.assert_called_once()
+                    else:
+                        submit.assert_called_once()
+                        self.assertEqual(submit.call_args.args[0], second)
+                        self.assertIn(b"MSA|AA|NEXT|INGESTED", replies[1])
 
     def test_queue_failure_returns_ae_not_ar(self) -> None:
         transport = MLLPListenerTransport(
