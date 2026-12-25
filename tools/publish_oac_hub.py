@@ -713,6 +713,52 @@ def hub_snapshot(
     return listing, {path: read_file(profile, path, revision) for path in present}
 
 
+RELEASE_EVIDENCE = {
+    "oac-v1-model": "docs/oac-v1-card-parent-2026-12-20.json",
+    "oac-v2-model": "docs/oac-v2-card-parent-2026-10-13.json",
+    "oac-v1-dataset": "docs/oac-v1-dataset-holo-adoption-2026-11-30.json",
+}
+
+
+def release_evidence(profile: HubProfile, source: str) -> dict[str, Any]:
+    """Load only the reviewed, digest-pinned record at the protected source."""
+    path = RELEASE_EVIDENCE.get(profile.key)
+    if path is None:
+        raise PublicationRefused("no release evidence for this profile")
+    raw = _git(["show", f"{require_sha(source)}:{path}"])
+    if profile.key == "oac-v1-dataset":
+        return parse_reviewed_adoption_approval(raw)
+    return parse_reviewed_card_approval(raw)
+
+
+def assert_dataset_release(profile: HubProfile, report: dict[str, Any],
+                           approval: dict[str, Any]) -> None:
+    """Bind every file, including both possible rotation paths, before a write."""
+    permitted = sorted(profile.replace_paths)
+    if (profile.key != "oac-v1-dataset"
+            or approval.get("schema") != "szl.oac-v1-dataset-reviewed-holo-adoption/v1"
+            or approval.get("target") != profile.repo_id
+            or approval.get("profile") != profile.key
+            or approval.get("permitted_delta") != permitted
+            or report.get("multiple_metadata_headers") is not False
+            or report.get("delta") not in ([], permitted)):
+        raise PublicationRefused("dataset release is outside the reviewed scope")
+    assert_expected_parent(approval["reviewed_parent"], report)
+    require_sha(approval["source_base_revision"], "reviewed base revision")
+    live = {}
+    candidate = {}
+    for row in approval["files"]:
+        if row["kind"] in ("live", "candidate"):
+            target = live if row["kind"] == "live" else candidate
+            if row["path"] in target:
+                raise PublicationRefused("duplicate dataset release evidence")
+            target[row["path"]] = {"bytes": row["bytes"], "sha256": row["sha256"]}
+    if (set(live) != profile.files or sorted(candidate) != permitted
+            or live != report.get("hub_before") or {**live, **candidate} != report.get("staged")
+            or sorted(approval["live_inventory"]) != report.get("hub_files")):
+        raise PublicationRefused("dataset release bytes or inventory differ")
+
+
 def public_card_changes(
     profile: HubProfile, approval: dict[str, Any], parent: str,
     staged: Mapping[str, bytes], live: Mapping[str, bytes],
@@ -852,6 +898,8 @@ def execute(
     allow_create_grant: bool = False,
     expected_parent: str | None = None,
     write_card: dict[str, Any] | None = None,
+    write_dataset: dict[str, Any] | None = None,
+    release_preflight: bool = False,
     dataset_review: dict[str, Any] | None = None,
     fresh_main: Callable[[str], None] | None = None,
     git: Callable[[list[str]], bytes] | None = None,
@@ -866,8 +914,18 @@ def execute(
     Publication never touches the fallback.
     """
     require_sha(source_revision, "source revision")
+    if release_preflight:
+        if (publish or auth_api is not None or auth_read_file is not None
+                or (write_card is None) == (write_dataset is None)):
+            raise PublicationRefused("invalid release preflight scope")
+        report["release_preflight"] = True
+    if write_dataset is not None:
+        if (not (publish or release_preflight) or expected_parent is not None
+                or allow_create_grant or profile.key != "oac-v1-dataset"):
+            raise PublicationRefused("invalid reviewed dataset write scope")
+        expected_parent = require_sha(write_dataset.get("reviewed_parent"), "reviewed parent")
     if write_card is not None:
-        if (not publish or expected_parent is not None or allow_create_grant
+        if (not (publish or release_preflight) or expected_parent is not None or allow_create_grant
                 or write_card.get("profile") != profile.key
                 or write_card.get("target") != profile.repo_id
                 or profile.key not in {"oac-v1-model", "oac-v2-model"}):
@@ -879,7 +937,7 @@ def execute(
         raise PublicationRefused("--allow-create is outside this profile's authority")
     fresh_main = fresh_main or assert_current_main
     git = git or _git
-    if publish:
+    if publish or release_preflight:
         fresh_main(source_revision)
     else:
         assert_checkout(source_revision, git=git)
@@ -893,7 +951,7 @@ def execute(
         body = normalized.partition(b"\n---\n")[2].lstrip()
         duplicate = body.startswith(b"---\n")
         report["multiple_metadata_headers"] = duplicate
-        if duplicate and publish:
+        if duplicate and (publish or release_preflight):
             raise PublicationRefused("dataset card has multiple metadata headers")
 
     target_api = api
@@ -986,6 +1044,17 @@ def execute(
     report["artifacts_unchanged"] = set(delta) <= CARD_PATHS
     if write_card is not None:
         assert_card_evidence(profile, report["staged"], report, write_card)
+    if write_dataset is not None:
+        assert_dataset_release(profile, report, write_dataset)
+    if release_preflight:
+        # Snapshot reads use the immutable parent. Confirm the mutable head
+        # again before permitting any writer to request credentials.
+        after = lookup_target(api, profile, not_found=not_found)
+        if after is None or check_identity(after, profile) != parent:
+            raise PublicationRefused("Hub head moved during release preflight")
+        report["head_after"] = parent
+        report["state"] = "DELTA" if delta else "NO_CHANGE"
+        return report
     if not delta:
         # The byte reads above were pinned to parent. A concurrent Hub writer
         # can move main while those reads run, so confirm the mutable head
@@ -1136,6 +1205,10 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
         choices=("docs/oac-v1-card-parent-2026-12-20.json", "docs/oac-v2-card-parent-2026-10-13.json"),
         help="publish only the exact card transition pinned in the source revision",
     )
+    parser.add_argument("--release-preflight", action="store_true",
+                        help="check every write precondition without credentials or effects")
+    parser.add_argument("--expect-reviewed-dataset", action="store_true",
+                        help="bind the dataset writer to the approved rotation")
     args = parser.parse_args(argv)
     environ = os.environ if environ is None else environ
     profile = resolve_profile(args.profile)
@@ -1155,6 +1228,23 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
         require_sha(source_revision, "source revision")
         approval = None
         write_card = None
+        write_dataset = None
+        if args.release_preflight:
+            if (args.publish or args.allow_create or args.expect_parent or args.expect_delta_since
+                    or args.reviewed_parent_approval or args.expect_reviewed_card
+                    or args.expect_reviewed_dataset):
+                raise PublicationRefused("invalid release preflight scope")
+            assert_publish_environment(environ)
+            bound = release_evidence(profile, source_revision)
+            if profile.key == "oac-v1-dataset":
+                write_dataset = bound
+            else:
+                write_card = bound
+        if args.expect_reviewed_dataset:
+            if (not args.publish or profile.key != "oac-v1-dataset" or args.expect_reviewed_card
+                    or args.expect_parent or args.allow_create):
+                raise PublicationRefused("invalid reviewed dataset write scope")
+            write_dataset = release_evidence(profile, source_revision)
         if args.expect_reviewed_card:
             if not args.publish or args.expect_parent or args.allow_create:
                 raise PublicationRefused("invalid reviewed card write scope")
@@ -1186,7 +1276,7 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
             # fallback that only retries targets anonymous reads cannot
             # resolve (private-but-existing) and never authorizes a write.
             token = False
-        fallback_token = "" if args.publish else str(environ.get("HF_READONLY_TOKEN", "")).strip()
+        fallback_token = "" if args.publish or args.release_preflight else str(environ.get("HF_READONLY_TOKEN", "")).strip()
         with tempfile.TemporaryDirectory(prefix="oac-hub-") as cache:
             clients = hub_clients(token, Path(cache))
             fallback_clients = (
@@ -1195,11 +1285,21 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
                 else None
             )
             report["huggingface_hub_version"] = clients["version"]
-            if args.publish and clients["version"] != REVIEWED_HUB_CLIENT:
+            if (args.publish or args.release_preflight) and clients["version"] != REVIEWED_HUB_CLIENT:
                 raise PublicationRefused(
                     "publication requires the reviewed huggingface_hub "
                     f"{REVIEWED_HUB_CLIENT} client"
                 )
+            if (args.publish and not profile.allow_create and profile.key in RELEASE_EVIDENCE
+                    and write_card is None and write_dataset is None):
+                # An omitted workflow flag must never drop the reviewed byte check.
+                bound = release_evidence(profile, source_revision)
+                if args.expect_parent and args.expect_parent.strip() != bound["reviewed_parent"]:
+                    raise PublicationRefused("requested parent differs from the reviewed parent")
+                if profile.key == "oac-v1-dataset":
+                    write_dataset = bound
+                else:
+                    write_card = bound
             execute(
                 profile,
                 source_revision,
@@ -1210,8 +1310,10 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
                 not_found=clients["not_found"],
                 operation_factory=clients["operation_factory"],
                 allow_create_grant=args.allow_create,
-                expected_parent=args.expect_parent.strip() if args.publish and args.expect_parent else None,
-                write_card=write_card,
+                expected_parent=(args.expect_parent.strip() if args.publish and args.expect_parent
+                                 and write_card is None and write_dataset is None else None),
+                write_card=write_card, write_dataset=write_dataset,
+                release_preflight=args.release_preflight,
                 dataset_review=approval if profile.key == "oac-v1-dataset" else None,
                 auth_api=None if fallback_clients is None else fallback_clients["api"],
                 auth_read_file=None if fallback_clients is None else fallback_clients["read_file"],
@@ -1242,6 +1344,17 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
         report["state"] = "FAILED"
         report["failure_type"] = type(error).__name__
         report["failure_sha256"] = sha256_bytes(str(error).encode("utf-8"))
+    if report.get("lookup") == "authenticated-fallback":
+        # Both the job log and its artifact are public. Never serialize private
+        # file names, hashes, provider details or messages from refusal paths.
+        report = {
+            "profile": profile.key, "target": {"repo_id": profile.repo_id},
+            "state": report["state"], "mode": report["mode"], "lookup": report["lookup"],
+            "target_observation": report["target_observation"],
+            "parent_revision": None, "new_revision": None, "delta": None,
+            "redacted": True,
+            "refusal": "authenticated verification failed" if exit_code else None,
+        }
     with handle:
         handle.write(json.dumps(report, indent=2, sort_keys=True) + "\n")
     print(

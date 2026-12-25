@@ -212,7 +212,7 @@ class FakeApi:
 
 
 def run(profile, api, *, publish, staged=None, fresh=None, git=None, grant=None,
-        expected_parent=None, auth_api=None, write_card=None):
+        expected_parent=None, auth_api=None, write_card=None, write_dataset=None, preflight=False):
     staged = package(profile) if staged is None else staged
     git = git or FakeGit({SOURCE: tree(profile, staged)})
     fresh_calls: list[str] = []
@@ -221,7 +221,8 @@ def run(profile, api, *, publish, staged=None, fresh=None, git=None, grant=None,
         profile, SOURCE, report,
         api=api, read_file=api.read_file, publish=publish, not_found=Missing,
         operation_factory=Operation, allow_create_grant=profile.allow_create if grant is None else grant,
-        expected_parent=expected_parent, write_card=write_card,
+        expected_parent=expected_parent, write_card=write_card, write_dataset=write_dataset,
+        release_preflight=preflight,
         fresh_main=fresh or fresh_calls.append, git=git,
         auth_api=auth_api,
         auth_read_file=None if auth_api is None else auth_api.read_file,
@@ -297,6 +298,7 @@ def test_workflow_binds_one_locked_publish_job_per_profile() -> None:
     assert publish_jobs == {profile.job_id for profile in publisher.PROFILES.values()}
     for profile in publisher.PROFILES.values():
         job = jobs[profile.job_id]
+        assert job["needs"] == ["verify"]
         assert job["concurrency"] == {"group": profile.lock_group, "cancel-in-progress": False}
         expected_if = V2_PUBLISH_IF if profile is V2_MODEL else PUBLISH_IF
         assert " ".join(job["if"].split()) == expected_if
@@ -308,6 +310,7 @@ def test_workflow_binds_one_locked_publish_job_per_profile() -> None:
         assert f'"PROFILE": "{profile.key}"' in text
         assert f'"TARGET_REPO": "{profile.repo_id}"' in text
         assert f'"TARGET_TYPE": "{profile.repo_type}"' in text
+        assert ("--expect-reviewed-dataset" in text) is (profile is DATASET)
         assert "--publish" in text
         assert ("--allow-create" in text) is profile.allow_create
         assert "--oidc-resource" not in text
@@ -345,8 +348,15 @@ def test_only_publish_jobs_see_credentials_or_publish() -> None:
             assert "secrets.HUGGING_FACE_HUB_TOKEN" in dumped
             dry = next(step for step in job["steps"] if step.get("name") == "Dry-run every closed profile against the Hub")
             assert dry["env"]["HF_READONLY_TOKEN"] == (
-                "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && secrets.HUGGING_FACE_HUB_TOKEN || '' }}"
+                "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !inputs.publish && secrets.HUGGING_FACE_HUB_TOKEN || '' }}"
             )
+            assert dry["env"]["RELEASE_PREFLIGHT"] == (
+                "${{ github.event_name == 'workflow_dispatch' && inputs.publish }}"
+            )
+            assert 'elif [ "${RELEASE_PREFLIGHT}" = true ]; then' in dry["run"]
+            assert 'expect=(--release-preflight)' in dry["run"]
+            assert 'elif [ "${RELEASE_PREFLIGHT}" = false ]; then' in dry["run"]
+            assert 'expect=(--expect-delta-since "${SOURCE_REVISION}")' in dry["run"]
             assert "exit 0" not in dry["run"]
             assert "if ! python tools/publish_oac_hub.py" in dry["run"]
             assert dry["run"].index("failed=0") < dry["run"].index("for profile in")
@@ -361,7 +371,7 @@ def test_only_publish_jobs_see_credentials_or_publish() -> None:
     verify = jobs["verify"]
     assert verify["if"] == (
         "${{ github.event_name == 'pull_request' || "
-        "(github.event_name == 'workflow_dispatch' && !inputs.publish) }}"
+        "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}"
     )
     text = steps_text(verify)
     for profile in publisher.PROFILES.values():
@@ -681,6 +691,116 @@ def test_dataset_adoption_checks_every_live_file_and_requires_metadata_repair():
     assert raw.replace(b"\r\n", b"\n").endswith(body)
     with pytest.raises(publisher.PublicationRefused, match="outside replace_paths"):
         publisher.plan_delta(DATASET, {**staged, "README.md": fixed}, staged)
+
+
+def test_preflight_proves_the_card_without_requesting_write_operations():
+    _, _, api, approval = reconciliation_fixture()
+    accepted = package(V2_MODEL, **{"README.md": NEW_CARD})
+    report, fresh = run(V2_MODEL, api, publish=False, staged=accepted,
+                        write_card=approval, preflight=True)
+    assert report["state"] == "DELTA" and report["head_after"] == PARENT
+    assert report["release_preflight"] and report["delta"] == ["README.md"]
+    assert fresh == [SOURCE] and api.names().count("repo_info") == 2
+    assert not {"create_commit", "create_repo"} & set(api.names())
+
+
+@pytest.mark.parametrize("fault", ["race", "no_approval", "fallback", "private", "staged", "publish"])
+def test_preflight_cannot_authorize_a_partial_release(fault):
+    _, _, api, approval = reconciliation_fixture()
+    accepted = package(V2_MODEL, **{"README.md": NEW_CARD})
+    if fault == "race":
+        read = api.read_file
+
+        def move(profile, path, revision):
+            data = read(profile, path, revision)
+            api.head = NEW
+            return data
+
+        api.read_file = move
+    elif fault == "private":
+        api.private = True
+    elif fault == "staged":
+        accepted["README.md"] = HAND_EDIT
+    with pytest.raises(publisher.PublicationRefused):
+        run(V2_MODEL, api, publish=fault == "publish", staged=accepted, preflight=True,
+            auth_api=api if fault == "fallback" else None,
+            write_card=None if fault == "no_approval" else approval)
+    assert not {"create_commit", "create_repo"} & set(api.names())
+
+
+def test_dataset_preflight_and_writer_share_the_same_byte_constraints():
+    base = package(DATASET)
+    api = FakeApi(DATASET, base)
+    permitted = sorted(DATASET.replace_paths)
+    digest = publisher.evidence_for(base)
+    approval = {
+        "profile": DATASET.key, "target": DATASET.repo_id,
+        "schema": "szl.oac-v1-dataset-reviewed-holo-adoption/v1",
+        "permitted_delta": permitted, "reviewed_parent": PARENT,
+        "source_base_revision": BASE, "live_inventory": sorted([*base, ".gitattributes"]),
+        "files": [dict(kind="live", path=k, **v) for k, v in digest.items()]
+                 + [dict(kind="candidate", path=k, **digest[k]) for k in permitted],
+    }
+    report, _ = run(DATASET, api, publish=False, preflight=True, write_dataset=approval)
+    assert report["state"] == "NO_CHANGE" and report["head_after"] == PARENT
+    for publish in (False, True):
+        bad = {**base, **{p: b"unreviewed" for p in permitted}}
+        refused(DATASET, api, "release bytes", publish=publish, preflight=not publish,
+                staged=bad, write_dataset=approval)
+        duplicate = {**base, "README.md": b"---\ntags: []\n---\n\n" + CARD}
+        refused(DATASET, api, "multiple metadata headers", publish=publish, preflight=not publish,
+                staged=duplicate, write_dataset=approval)
+    assert "create_repo" not in api.names()
+
+
+def test_cli_preflight_never_uses_fallback_or_write_credentials(monkeypatch, tmp_path):
+    api = FakeApi(MODEL, None)
+    seen = fake_clients(monkeypatch, api)
+    monkeypatch.setattr(publisher, "assert_current_main", lambda _: None)
+    output = tmp_path / "preflight.json"
+    code = publisher.main([
+        "--profile", MODEL.key, "--source-revision", real_head(), "--release-preflight",
+        "--report", str(output),
+    ], environ={**CI, "HF_READONLY_TOKEN": "readonly-synthetic"})
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert seen["token"] is False and report["release_preflight"]
+    assert code == 1 and report["state"] == "REFUSED"
+    assert api.names() == ["repo_info"]
+
+
+def test_cli_cannot_omit_model_evidence_by_leaving_out_flags(monkeypatch, tmp_path):
+    head = real_head()
+    api = FakeApi(MODEL, publisher.staged_package(MODEL, head))
+    fake_clients(monkeypatch, api)
+    monkeypatch.setattr(publisher, "assert_current_main", lambda _: None)
+    output = tmp_path / "omitted-pin.json"
+    code = publisher.main(["--profile", MODEL.key, "--source-revision", head,
+                           "--publish", "--report", str(output)], environ=CI)
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert code == 1 and report["state"] == "REFUSED"
+    assert report["expected_parent"]["matches"] is False
+    assert "create_commit" not in api.names()
+
+
+def test_private_refusal_redacts_unexpected_hub_names(monkeypatch, tmp_path, capsys):
+    head = real_head()
+    private_name = "private-unexpected-file.txt"
+    private = FakeApi(MODEL, {private_name: b"sensitive"}, private=True)
+    anonymous = FakeApi(MODEL, None)
+
+    def clients(token, _cache):
+        api = anonymous if token is False else private
+        return {"version": "1.23.0", "api": api, "read_file": api.read_file,
+                "not_found": Missing, "operation_factory": Operation}
+
+    monkeypatch.setattr(publisher, "hub_clients", clients)
+    output = tmp_path / "hidden.json"
+    code = publisher.main(["--profile", MODEL.key, "--source-revision", head,
+                           "--report", str(output)], environ={"HF_READONLY_TOKEN": TOKEN})
+    text = output.read_text(encoding="utf-8")
+    assert code == 1 and json.loads(text)["redacted"]
+    assert private_name not in text + capsys.readouterr().out
+    assert PARENT not in text and TOKEN not in text
 
 
 def test_public_dataset_review_is_exact_bounded_and_never_a_write_grant():
@@ -1327,6 +1447,8 @@ def test_cli_dry_run_uses_hf_readonly_token_only_as_a_fallback(monkeypatch, tmp_
     assert report["target_observation"] == "PRIVATE_AUTHENTICATED"
     raw = output.read_text(encoding="utf-8")
     assert "readonly-synthetic" not in raw and TOKEN not in raw
+    assert report["redacted"] and report["parent_revision"] is None
+    assert not {"hub_before", "hub_files", "staged"} & report.keys()
 
 
 def test_cli_expected_delta_refuses_a_hub_that_is_not_at_the_base(monkeypatch, tmp_path) -> None:
@@ -1414,10 +1536,18 @@ def test_cli_publish_requires_a_token_and_the_reviewed_client(monkeypatch, tmp_p
 
 def test_cli_publish_success_never_records_the_credential(monkeypatch, tmp_path) -> None:
     head = real_head()
-    hub = publisher.staged_package(MODEL, head)
-    hub["README.md"] = CARD
+    accepted = publisher.staged_package(MODEL, head)
+    hub = {**accepted, "README.md": CARD}
     api = FakeApi(MODEL, hub)
     seen = fake_clients(monkeypatch, api)
+    _, _, _, approval = reconciliation_fixture()
+    approval.update(schema="szl.oac-v1-reviewed-card-parent/v1",
+                    profile=MODEL.key, target=MODEL.repo_id,
+                    live_inventory=sorted([*hub, ".gitattributes"]),
+                    files=[dict(kind=kind, revision=rev, path=path, **ev)
+                           for kind, rev, data in (("live", PARENT, hub), ("source", BASE, accepted))
+                           for path, ev in publisher.evidence_for(data).items()])
+    monkeypatch.setattr(publisher, "release_evidence", lambda *_: approval)
     fresh: list[str] = []
     monkeypatch.setattr(publisher, "assert_current_main", fresh.append)
     output = tmp_path / "publication.json"
@@ -1467,10 +1597,8 @@ def test_cli_publish_checks_pinned_parent_before_effect(monkeypatch, tmp_path) -
     ], environ=CI)
     report = json.loads(output.read_text(encoding="utf-8"))
     assert code == 1 and report["state"] == "REFUSED"
-    assert report["expected_parent"] == {
-        "revision": NEW, "observed": PARENT, "matches": False,
-    }
-    assert "create_repo" not in api.names() and "create_commit" not in api.names()
+    assert "requested parent differs from the reviewed parent" in report["refusal"]
+    assert api.calls == []
 
 
 def test_pinned_v2_correction_changes_only_readme_and_uses_hub_cas() -> None:
