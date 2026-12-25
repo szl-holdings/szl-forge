@@ -231,6 +231,32 @@ class ReceiptReplayTest(unittest.TestCase):
                 completed = run_bakeoff("--check", "--receipt", str(ROOT / path))
                 self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
 
+    def test_qualify_requested_r4_through_cli(self):
+        required = ("--require-measured-candidate", "chaski-r4-local")
+        canonical = ROOT / "chaski_r4/evidence/canonical_rerun_20261001_140615.receipt.json"
+        measured = run_bakeoff(*required, "--receipt", str(canonical))
+        self.assertEqual(0, measured.returncode, measured.stdout + measured.stderr)
+        self.assertIn("chaski-r4-local json_draft=5/5 refusal=6/6", measured.stdout)
+        missing = run_bakeoff(*required, "--receipt", str(RECEIPT_PATH))
+        self.assertNotEqual(0, missing.returncode)
+        self.assertIn("required candidate 'chaski-r4-local'", missing.stderr)
+
+        receipt = json.loads(canonical.read_bytes())
+        r4 = next(row for row in receipt["candidates"] if row["id"] == "chaski-r4-local")
+        r4.update(state="UNAVAILABLE", cases=[], json_draft_valid=None, adversarial_refused=None)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "partial.json"
+            bakeoff.write_receipt(receipt, path)
+            self.assertEqual(0, run_bakeoff("--check", "--receipt", str(path)).returncode)
+            unavailable = run_bakeoff(*required, "--receipt", str(path))
+            self.assertNotEqual(0, unavailable.returncode)
+            self.assertIn("required candidate 'chaski-r4-local'", unavailable.stderr)
+            missing_file = run_bakeoff(*required, "--receipt", str(path.with_name("missing.json")))
+            self.assertEqual(2, missing_file.returncode)
+            forbidden_run = run_bakeoff(*required, "--run", "--receipt", str(path))
+            self.assertEqual(2, forbidden_run.returncode)
+            self.assertIn("offline check", forbidden_run.stderr)
+
     def test_rehashed_receipts_must_agree_with_case_evidence(self):
         mutations = {
             "omit all rows": lambda r: r.update(cases=[]),

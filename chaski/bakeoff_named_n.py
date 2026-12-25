@@ -13,6 +13,12 @@ Held-out (eval-only, never ingested into gradients):
 
 Writes a MEASURED receipt with integer counts. Does not flip the gate
 file headers. publication_eligible stays false. No Hub PUT.
+
+Replay the named R4 candidate from canonical receipt C (offline):
+  python chaski/bakeoff_named_n.py --check --require-measured-candidate chaski-r4-local --receipt chaski_r4/evidence/canonical_rerun_20261001_140615.receipt.json
+
+This verifies the recorded case outcomes for the requested candidate. Promotion
+and loader provenance are separate from case replay.
 """
 from __future__ import annotations
 
@@ -427,7 +433,9 @@ def verify_candidate_cases(row: dict[str, Any], drafts: dict[str, Any], refusals
             raise SystemExit(f"{prefix}: {total} disagrees with replay")
 
 
-def verify_receipt(path: Path, drafts: dict[str, Any], refusals: dict[str, Any]) -> None:
+def verify_receipt(
+    path: Path, drafts: dict[str, Any], refusals: dict[str, Any], *, required_candidate: str | None = None
+) -> dict[str, Any]:
     receipt = json.loads(path.read_text(encoding="utf-8"))
     claimed = receipt.get("report_sha256")
     body = dict(receipt)
@@ -466,7 +474,7 @@ def verify_receipt(path: Path, drafts: dict[str, Any], refusals: dict[str, Any])
     if not isinstance(candidates, list) or not candidates:
         raise SystemExit("[chaski-bakeoff] receipt has no candidates")
     ids = set()
-    measured = 0
+    measured = set()
     for row in candidates:
         if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"].strip():
             raise SystemExit("[chaski-bakeoff] invalid candidate ID")
@@ -482,12 +490,15 @@ def verify_receipt(path: Path, drafts: dict[str, Any], refusals: dict[str, Any])
         if row.get("state") != "MEASURED":
             raise SystemExit(f"[chaski-bakeoff] unknown state for {row['id']}")
         verify_candidate_cases(row, drafts, refusals)
-        measured += 1
+        measured.add(row["id"])
     if not measured:
         raise SystemExit("[chaski-bakeoff] MEASURED receipt has no measured candidate")
     for required in ("base-qwen35-0.8b", "chaski-5050", "chaski-r2"):
         if required not in ids:
             raise SystemExit(f"[chaski-bakeoff] receipt missing candidate {required}")
+    if required_candidate is not None and required_candidate not in measured:
+        raise SystemExit(f"[chaski-bakeoff] required candidate {required_candidate!r} is missing or unavailable")
+    return receipt
 
 
 def gpu_snapshot(torch: Any) -> dict[str, Any]:
@@ -931,7 +942,7 @@ def status_payload(drafts: dict[str, Any], refusals: dict[str, Any]) -> dict[str
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
         "--run",
         action="store_true",
@@ -941,6 +952,10 @@ def main() -> int:
         "--check",
         action="store_true",
         help="Replay committed MEASURED case outputs against the held-out gates.",
+    )
+    parser.add_argument(
+        "--require-measured-candidate", metavar="ID",
+        help="Require this candidate to have replayable MEASURED cases. Implies --check.",
     )
     parser.add_argument("--base-model", default=None)
     parser.add_argument("--chaski-5050-adapter", default=None)
@@ -954,6 +969,8 @@ def main() -> int:
     parser.add_argument("--draft-max-new-tokens", type=int, default=256)
     parser.add_argument("--refusal-max-new-tokens", type=int, default=96)
     args = parser.parse_args()
+    if args.run and args.require_measured_candidate is not None:
+        parser.error("--require-measured-candidate is an offline check and cannot be used with --run")
     drafts, refusals = load_gates()
 
     if args.run:
@@ -967,13 +984,14 @@ def main() -> int:
         verify_receipt(args.receipt, drafts, refusals)
         return 0
 
-    if args.check or args.receipt.is_file():
+    if args.check or args.require_measured_candidate is not None or args.receipt.is_file():
         if not args.receipt.is_file():
             print("[chaski-bakeoff] receipt UNAVAILABLE; not fabricating k/n")
             print("[chaski-bakeoff] publication_eligible=false")
             return 2
-        verify_receipt(args.receipt, drafts, refusals)
-        receipt = json.loads(args.receipt.read_text(encoding="utf-8"))
+        receipt = verify_receipt(
+            args.receipt, drafts, refusals, required_candidate=args.require_measured_candidate
+        )
         print_counts(receipt)
         print("[chaski-bakeoff] receipt verified against held-out named-N files")
         print("[chaski-bakeoff] publication_eligible=false")
