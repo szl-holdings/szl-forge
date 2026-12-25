@@ -1,62 +1,93 @@
-"""CPU-safe import + API compatibility evidence for qualification candidate-01.
+"""Check the candidate's import surface without loading weights or accessing a device."""
 
-Exercises the exact import surface the evidence lab calls
-(operational/external_retrieval_lab.py, external_retrieval_reader.py,
-frontier.py) under the candidate pins. No model loads, no network,
-no CUDA: CPU-only import path, torch intentionally absent.
-"""
+import argparse
 import importlib
+import importlib.metadata
+import importlib.util
 import json
+from pathlib import Path
 import platform
 import sys
 
-pinned = {
-    "transformers": "5.25.0",
-    "huggingface_hub": "2.4.0",
-    "tokenizers": "0.23.3",
-    "kernels": "0.19.3",
-    "safetensors": "0.8.0",
-    "hf_xet": "1.8.2",
-    "httpx2": "2.18.2",
-    "httpx": "0.28.1",
-}
 
-result = {"python": sys.version.split()[0], "platform": platform.platform(),
-          "torch_present": None, "pinned": {}, "lab_api_imports": {}, "status": None}
-try:
-    import torch  # noqa: F401
-    result["torch_present"] = True
-except ImportError:
-    result["torch_present"] = False
-
-for module, expected in pinned.items():
+def check_torch(mode):
     try:
-        mod = importlib.import_module(module)
-        from importlib.metadata import version
-        actual = version(module.replace("_", "-"))
-        result["pinned"][module] = {"expected": expected, "actual": actual,
-                                    "match": actual == expected}
-    except Exception as exc:  # noqa: BLE001
-        result["pinned"][module] = {"expected": expected, "error": repr(exc)}
+        installed = importlib.metadata.version("torch")
+    except importlib.metadata.PackageNotFoundError:
+        installed = None
+    visible = importlib.util.find_spec("torch") is not None
+    result = {"mode": mode, "distribution": installed, "importable_spec": visible}
+    if mode == "absent":
+        result["match"] = installed is None and not visible
+        return result
 
-lab_imports = [
-    ("transformers.AutoTokenizer", "from transformers import AutoTokenizer"),
-    ("transformers.AutoModel", "from transformers import AutoModel"),
-    ("transformers.AutoModelForQuestionAnswering",
-     "from transformers import AutoModelForQuestionAnswering"),
-    ("huggingface_hub.snapshot_download", "from huggingface_hub import snapshot_download"),
-    ("fastapi.FastAPI", "from fastapi import FastAPI"),
-    ("fastapi.testclient.TestClient", "from fastapi.testclient import TestClient"),
-]
-for name, stmt in lab_imports:
-    try:
-        exec(stmt, {})  # noqa: S102
-        result["lab_api_imports"][name] = "OK"
-    except Exception as exc:  # noqa: BLE001
-        result["lab_api_imports"][name] = repr(exc)
+    expected = "2.11.0+cpu"
+    result["expected"] = expected
+    result["match"] = False
+    if installed == expected and visible:
+        try:
+            import torch
 
-pins_ok = all(v.get("match") for v in result["pinned"].values())
-apis_ok = all(v == "OK" for v in result["lab_api_imports"].values())
-result["status"] = "PASS" if (pins_ok and apis_ok and result["torch_present"] is False) else "FAIL"
-print(json.dumps(result, indent=2, sort_keys=True))
-raise SystemExit(0 if result["status"] == "PASS" else 1)
+            result.update(version=str(torch.__version__), cuda=torch.version.cuda, hip=torch.version.hip)
+            result["match"] = (
+                result["version"] == expected and result["cuda"] is None and result["hip"] is None
+            )
+        except Exception as exc:
+            result["error"] = repr(exc)
+    return result
+
+
+def expected_pins():
+    pins = {"hf_xet": "1.8.2", "httpx2": "2.18.2"}
+    path = Path(__file__).with_name("requirements-candidate.txt")
+    for line in path.read_text(encoding="utf-8").splitlines():
+        requirement = line.partition("#")[0].strip()
+        if requirement:
+            name, version = requirement.split("==")
+            pins[name.replace("-", "_")] = version
+    return pins
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--torch-mode", choices=("absent", "cpu"), default="absent")
+    mode = parser.parse_args().torch_mode
+    torch_check = check_torch(mode)
+    pins = {}
+    for module, expected in expected_pins().items():
+        record = {"expected": expected}
+        try:
+            importlib.import_module(module)
+            actual = importlib.metadata.version(module.replace("_", "-"))
+            record.update(actual=actual, match=actual == expected)
+        except Exception as exc:
+            record.update(error=repr(exc), match=False)
+        pins[module] = record
+
+    apis = {}
+    for name in (
+        "transformers.AutoTokenizer", "transformers.AutoModel",
+        "transformers.AutoModelForQuestionAnswering", "huggingface_hub.snapshot_download",
+        "fastapi.FastAPI", "fastapi.testclient.TestClient",
+    ):
+        module, attribute = name.rsplit(".", 1)
+        try:
+            getattr(importlib.import_module(module), attribute)
+            apis[name] = "OK"
+        except Exception as exc:
+            apis[name] = repr(exc)
+
+    passed = torch_check["match"] and all(pin["match"] for pin in pins.values()) and all(
+        value == "OK" for value in apis.values()
+    )
+    result = {
+        "python": platform.python_version(), "platform": platform.platform(),
+        "torch_present": torch_check["importable_spec"], "torch": torch_check,
+        "pinned": pins, "lab_api_imports": apis, "status": "PASS" if passed else "FAIL",
+    }
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

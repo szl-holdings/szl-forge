@@ -70,13 +70,22 @@ does not establish model quality or serving readiness.
 
 ## Reproduce
 
+Run from the repository root on Linux with Python 3.11 or 3.12. The first pass checks imports with Torch absent. The second checks the pinned CPU wheel, then runs the offline fixture suites. Both commands return JSON and exit nonzero on an environment mismatch.
+
 ```bash
-uv venv --python 3.12 qual-venv
-uv pip install --python qual-venv/<bin>/python -r requirements-candidate.lock.txt
-uv pip install --python qual-venv/<bin>/python torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
-qual-venv/<bin>/python api_compat_check.py          # expect status PASS
-cd <szl-forge>/operational/evidence_lab && qual-venv/<bin>/python frontier.py test
-uvx pip-audit -r requirements-candidate.lock.txt --no-deps   # expect: no known vulnerabilities
+set -e
+candidate=operational/evidence_lab_qualification/2026-12-25-transformers-525-candidate-01
+python3 -m venv .candidate-venv
+py=.candidate-venv/bin/python
+"$py" -m pip install --require-hashes --only-binary=:all: -r "$candidate/requirements-candidate.lock.txt"
+"$py" -m pip check
+export HF_HUB_OFFLINE=1 CUDA_VISIBLE_DEVICES=''
+"$py" -I -B "$candidate/api_compat_check.py" --torch-mode absent
+"$py" -m pip install --only-binary=:all: 'torch==2.11.0+cpu' --index-url https://download.pytorch.org/whl/cpu
+"$py" -m pip check
+"$py" -I -B "$candidate/api_compat_check.py" --torch-mode cpu
+"$py" -I -B operational/evidence_lab/frontier.py test
+uvx pip-audit -r "$candidate/requirements-candidate.lock.txt" --no-deps
 ```
 
 ## Adoption path
