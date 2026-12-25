@@ -827,16 +827,24 @@ class PublishModelSourceBindingsTests(unittest.TestCase):
         artifact = {"repo_id": "SZLHOLDINGS/example"}
         source_revision = "3" * 40
         hub_revision = "a" * 40
-        body = b'{"schema":"test"}\n'
+        identity_payload = {"schema": "test"}
+        release_id = bindings._release_id_for_identity(
+            bindings._release_identity_bytes(identity_payload)
+        )
+        body = bindings.canonical_json(
+            {**identity_payload, "release_id": release_id}
+        ).encode("utf-8")
 
         with tempfile.TemporaryDirectory() as temporary:
             readback = Path(temporary) / "publication.json"
             readback.write_bytes(body)
             api = mock.Mock()
+            api.model_info.return_value = SimpleNamespace(siblings=[])
             api.upload_file.return_value = SimpleNamespace(oid="d" * 40)
             result = {
                 "status": "VERIFIED_DRY_RUN",
                 "hub_revision_before": hub_revision,
+                "release_id": release_id,
             }
             with mock.patch.object(
                 bindings,
@@ -855,9 +863,11 @@ class PublishModelSourceBindingsTests(unittest.TestCase):
             upload = api.upload_file.call_args.kwargs
             self.assertEqual(upload["revision"], "main")
             self.assertEqual(upload["parent_commit"], hub_revision)
+            self.assertIn(release_id[:12], upload["commit_message"])
             self.assertEqual(published["status"], "PUBLISHED_AND_READBACK_VERIFIED")
 
             conflicting_api = mock.Mock()
+            conflicting_api.model_info.return_value = SimpleNamespace(siblings=[])
             conflicting_api.upload_file.side_effect = RuntimeError("parent conflict")
             with self.assertRaisesRegex(RuntimeError, "parent conflict"):
                 bindings.publish_prepared(
@@ -866,6 +876,7 @@ class PublishModelSourceBindingsTests(unittest.TestCase):
                     {
                         "status": "VERIFIED_DRY_RUN",
                         "hub_revision_before": hub_revision,
+                        "release_id": release_id,
                     },
                     body,
                     source_revision=source_revision,
@@ -1014,6 +1025,7 @@ class PublicationHashSemanticsTests(unittest.TestCase):
     def test_generated_upload_flags_follow_successful_exact_byte_readback(self):
         artifact, result, body = self.prepare()
         api = mock.Mock()
+        api.model_info.return_value = SimpleNamespace(siblings=[])
         api.upload_file.return_value = SimpleNamespace(oid="d" * 40)
         with (
             mock.patch.object(bindings, "hf_hub_download", return_value="synthetic-unopened") as download,
@@ -1032,6 +1044,7 @@ class PublicationHashSemanticsTests(unittest.TestCase):
     def test_readback_mismatch_retains_upload_effect_without_verification(self):
         artifact, result, body = self.prepare()
         api = mock.Mock()
+        api.model_info.return_value = SimpleNamespace(siblings=[])
         api.upload_file.return_value = SimpleNamespace(oid="d" * 40)
         with (
             mock.patch.object(bindings, "hf_hub_download", return_value="synthetic-unopened"),
@@ -1048,6 +1061,7 @@ class PublicationHashSemanticsTests(unittest.TestCase):
     def test_upload_exception_leaves_outcome_unknown_not_no_effect(self):
         artifact, result, body = self.prepare()
         api = mock.Mock()
+        api.model_info.return_value = SimpleNamespace(siblings=[])
         api.upload_file.side_effect = RuntimeError("ambiguous synthetic transport failure")
         with mock.patch.object(bindings, "hf_hub_download") as download:
             with self.assertRaisesRegex(RuntimeError, "ambiguous synthetic"):
@@ -1058,6 +1072,151 @@ class PublicationHashSemanticsTests(unittest.TestCase):
         self.assertIsNone(result["generated_binding_uploaded"])
         self.assertFalse(result["generated_binding_exact_byte_readback_verified"])
         self.assertIsNone(result["generated_binding_hub_revision"])
+
+    def test_release_identity_is_deterministic_and_embedded(self):
+        first_artifact, first_result, first_body = self.prepare()
+        second_artifact, second_result, second_body = self.prepare()
+        self.assertEqual(first_artifact, second_artifact)
+        self.assertEqual(first_body, second_body)
+        self.assertEqual(first_result["release_id"], second_result["release_id"])
+        self.assertRegex(first_result["release_id"], r"^[0-9a-f]{64}$")
+        self.assertEqual(
+            json.loads(first_body)["release_id"], first_result["release_id"]
+        )
+
+    def test_identical_existing_publication_is_idempotent_no_write_retry(self):
+        artifact, result, body = self.prepare()
+        api = mock.Mock()
+        api.model_info.return_value = SimpleNamespace(
+            siblings=[SimpleNamespace(rfilename="publication.json")]
+        )
+        with (
+            mock.patch.object(
+                bindings, "hf_hub_download", return_value="existing-publication"
+            ) as download,
+            mock.patch.object(Path, "read_bytes", return_value=body),
+        ):
+            observed = bindings.publish_prepared(
+                api, artifact, result, body,
+                source_revision="c" * 40, token="synthetic",
+            )
+        api.upload_file.assert_not_called()
+        self.assertFalse(observed["generated_binding_uploaded"])
+        self.assertTrue(observed["generated_binding_exact_byte_readback_verified"])
+        self.assertEqual(observed["hub_revision_after"], "a" * 40)
+        self.assertEqual(download.call_args.kwargs["revision"], "a" * 40)
+
+    def test_same_release_identity_with_stable_content_mismatch_fails_closed(self):
+        artifact, result, body = self.prepare()
+        observed = json.loads(body)
+        observed["source"]["revision"] = "0" * 40
+        existing = bindings.canonical_json(observed).encode("utf-8")
+        api = mock.Mock()
+        api.model_info.return_value = SimpleNamespace(
+            siblings=[SimpleNamespace(rfilename="publication.json")]
+        )
+        with (
+            mock.patch.object(
+                bindings, "hf_hub_download", return_value="existing-publication"
+            ),
+            mock.patch.object(Path, "read_bytes", return_value=existing),
+        ):
+            with self.assertRaisesRegex(
+                bindings.BindingError, "release identity .* content mismatch"
+            ):
+                bindings.publish_prepared(
+                    api, artifact, result, body,
+                    source_revision="c" * 40, token="synthetic",
+                )
+        api.upload_file.assert_not_called()
+
+    def test_volatile_readback_differences_are_publication_lag(self):
+        artifact, result, body = self.prepare()
+        observed = json.loads(body)
+        observed["observed_hub_revision_before_binding"] = "b" * 40
+        existing = bindings.canonical_json(observed).encode("utf-8")
+        api = mock.Mock()
+        api.model_info.return_value = SimpleNamespace(
+            siblings=[SimpleNamespace(rfilename="publication.json")]
+        )
+        with (
+            mock.patch.object(
+                bindings, "hf_hub_download", return_value="existing-publication"
+            ),
+            mock.patch.object(Path, "read_bytes", return_value=existing),
+        ):
+            lag = bindings.publish_prepared(
+                api, artifact, result, body,
+                source_revision="c" * 40, token="synthetic",
+            )
+        api.upload_file.assert_not_called()
+        self.assertEqual(lag["status"], "PUBLICATION_LAG")
+        self.assertFalse(lag["generated_binding_uploaded"])
+        self.assertFalse(lag["generated_binding_exact_byte_readback_verified"])
+        self.assertTrue(lag["release_identity_readback_verified"])
+        self.assertEqual(
+            lag["publication_differences"],
+            [{
+                "field": "observed_hub_revision_before_binding",
+                "existing": "b" * 40,
+                "intended": "a" * 40,
+            }],
+        )
+
+    def test_different_release_identity_conflicts_without_overwrite(self):
+        artifact, result, body = self.prepare()
+        existing = json.dumps(
+            {"schema": "szl.hf-model-source-binding/v2", "release_id": "f" * 64}
+        ).encode("utf-8")
+        api = mock.Mock()
+        api.model_info.return_value = SimpleNamespace(
+            siblings=[SimpleNamespace(rfilename="publication.json")]
+        )
+        with (
+            mock.patch.object(
+                bindings, "hf_hub_download", return_value="existing-publication"
+            ),
+            mock.patch.object(Path, "read_bytes", return_value=existing),
+        ):
+            with self.assertRaisesRegex(
+                bindings.BindingError, "release identity conflict"
+            ):
+                bindings.publish_prepared(
+                    api, artifact, result, body,
+                    source_revision="c" * 40, token="synthetic",
+                )
+        api.upload_file.assert_not_called()
+
+    def test_generated_upload_requires_release_identity(self):
+        artifact, result, body = self.prepare()
+        result.pop("release_id")
+        api = mock.Mock()
+        with self.assertRaisesRegex(
+            bindings.BindingError, "valid release identity"
+        ):
+            bindings.publish_prepared(
+                api, artifact, result, body,
+                source_revision="c" * 40, token="synthetic",
+            )
+        api.model_info.assert_not_called()
+        api.upload_file.assert_not_called()
+
+    def test_main_returns_nonzero_for_publication_lag(self):
+        args = SimpleNamespace(
+            contract_path=Path("contract.json"),
+            report_path=Path("report.json"),
+            source_revision="c" * 40,
+            publish=True,
+            expected_runtime_source_revision=None,
+        )
+        with (
+            mock.patch.object(bindings, "parse_args", return_value=args),
+            mock.patch.object(
+                bindings, "run", return_value={"status": "PUBLICATION_LAG"}
+            ),
+            mock.patch("builtins.print"),
+        ):
+            self.assertEqual(bindings.main([]), 1)
 
 
 if __name__ == "__main__":
