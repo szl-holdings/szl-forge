@@ -48,6 +48,7 @@ WATCHED_PATHS = [
     "ops-health/huggingface/**",
     "publishing/oac-ops-health-v2/**",
     "tools/publish_oac_hub.py",
+    "tools/prepare_oac_dataset_card.py",
     "tests/test_publish_oac_hub.py",
     "docs/oac-v1-card-parent-2026-12-20.json",
     "docs/oac-v2-card-parent-2026-10-13.json",
@@ -432,7 +433,7 @@ def test_staged_packages_at_head_are_the_closed_file_sets() -> None:
         assert all(files.values())
         if profile.key == "oac-v1-dataset":
             assert publisher.sha256_bytes(files["README.md"]) == (
-                "fc58939e41ecc35a084fc9beba78a2fc28ad2877b503a461a6da0a87b1b68751"
+                "2e1de5e9a1f3160053c6a772d3233339825f2c8fb323b371fa40d4b9fb9915c8"
             )
         else:
             assert b"\r" not in files["README.md"]
@@ -649,6 +650,37 @@ def test_cli_card_writer_fetches_the_pin_from_the_git_revision(monkeypatch, tmp_
         "revision": approval["reviewed_parent"], "observed": PARENT, "matches": False,
     }
     assert "create_repo" not in api.names() and "create_commit" not in api.names()
+
+
+def test_dataset_adoption_checks_every_live_file_and_requires_metadata_repair():
+    from tools.prepare_oac_dataset_card import prepare
+
+    approval = publisher.parse_reviewed_adoption_approval(
+        (ROOT / "docs/oac-v1-dataset-holo-adoption-2026-11-30.json").read_bytes()
+    )
+    staged = publisher.staged_package(DATASET, real_head())
+    live = {r["path"]: {"bytes": r["bytes"], "sha256": r["sha256"]}
+            for r in approval["files"] if r["kind"] == "live"}
+    assert publisher.evidence_for(staged) == live
+    api = FakeApi(DATASET, staged)
+    report, _ = run(DATASET, api, publish=False, staged=staged)
+    assert report["state"] == "NO_CHANGE" and report["multiple_metadata_headers"]
+    refused(DATASET, api, "multiple metadata headers", publish=True, staged=staged)
+    raw = staged["README.md"]
+    fixed = prepare(raw)
+    with pytest.raises(ValueError, match="changed"):
+        prepare(raw + b" ")
+    header, body = fixed.replace(b"\r\n", b"\n")[4:].split(b"\n---\n", 1)
+    metadata = yaml.safe_load(header)
+    assert metadata["license"] == "apache-2.0"
+    assert {"synthetic", "transport-health", "szl-kind:evidence"} <= set(metadata["tags"])
+    assert [x["split"] for x in metadata["configs"][0]["data_files"]] == [
+        "train", "validation", "test",
+    ]
+    assert not body.lstrip().startswith(b"---\n")
+    assert raw.replace(b"\r\n", b"\n").endswith(body)
+    with pytest.raises(publisher.PublicationRefused, match="outside replace_paths"):
+        publisher.plan_delta(DATASET, {**staged, "README.md": fixed}, staged)
 
 
 def test_public_dataset_review_is_exact_bounded_and_never_a_write_grant():

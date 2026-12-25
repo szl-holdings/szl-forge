@@ -1,4 +1,9 @@
 ---
+tags:
+  - szl-kind:evidence
+---
+
+---
 license: apache-2.0
 task_categories:
   - tabular-classification
@@ -134,7 +139,6 @@ A receipt-bearing dataset of the [SZL Holdings](https://huggingface.co/SZLHOLDIN
 - **Repo:** [SZLHOLDINGS/oac-clinical-transport-observability-synthetic](https://huggingface.co/SZLHOLDINGS/oac-clinical-transport-observability-synthetic)
 - **Canonical source:** https://github.com/szl-holdings (org)
 
-<p><img src="assets/szl-card/mesh-receipts.svg" alt="Receipt families" width="720" /></p>
 
 <!-- szl:showcase-card v1 generated 2026-11-20T05:39:07Z by szl-holdings/estate-cards weaver v0.1.0 -->
 
@@ -146,7 +150,6 @@ A receipt-bearing dataset of the [SZL Holdings](https://huggingface.co/SZLHOLDIN
 Estate dataset showcase stamp 2026-11-25 (measured; no fabrication).
 - Dataset revision at stamp: a43b5e38edb9
 - Receipt artifacts in this dataset:
-  - [assets/szl-card/mesh-receipts.svg](https://huggingface.co/datasets/SZLHOLDINGS/oac-clinical-transport-observability-synthetic/blob/a43b5e38edb91cb6cbc75c0ecb95eec0e2443a78/assets/szl-card/mesh-receipts.svg)
   - [dataset_receipt.json](https://huggingface.co/datasets/SZLHOLDINGS/oac-clinical-transport-observability-synthetic/blob/a43b5e38edb91cb6cbc75c0ecb95eec0e2443a78/dataset_receipt.json)
 - Estate receipts ledger: [wave-logs](https://huggingface.co/datasets/SZLHOLDINGS/wave-logs)
 - Source: [szl-holdings](https://github.com/szl-holdings)

@@ -885,6 +885,16 @@ def execute(
         assert_checkout(source_revision, git=git)
     staged = staged_package(profile, source_revision, git=git)
     report["staged"] = evidence_for(staged)
+    if profile == PROFILES["oac-v1-dataset"]:
+        # A byte-exact adoption can still hide license and split metadata
+        # behind a second YAML header. Preserve the mirror for inspection,
+        # but refuse any publication until the owner repairs the source.
+        normalized = staged["README.md"].replace(b"\r\n", b"\n")
+        body = normalized.partition(b"\n---\n")[2].lstrip()
+        duplicate = body.startswith(b"---\n")
+        report["multiple_metadata_headers"] = duplicate
+        if duplicate and publish:
+            raise PublicationRefused("dataset card has multiple metadata headers")
 
     target_api = api
     target_read = read_file

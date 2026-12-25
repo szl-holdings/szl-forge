@@ -21,6 +21,7 @@ on:
       - "ops-health/huggingface/**"
       - "publishing/oac-ops-health-v2/**"
       - "tools/publish_oac_hub.py"
+      - "tools/prepare_oac_dataset_card.py"
       - "tests/test_publish_oac_hub.py"
       - "docs/oac-v1-card-parent-2026-12-20.json"
       - "docs/oac-v2-card-parent-2026-10-13.json"
@@ -142,15 +143,15 @@ jobs:
           import json
           from pathlib import Path
 
-          print("| profile | Hub repo | state | parent | delta | Hub equals base |")
-          print("| --- | --- | --- | --- | --- | --- |")
+          print("| profile | Hub repo | state | parent | delta | Hub equals base | Duplicate metadata headers |")
+          print("| --- | --- | --- | --- | --- | --- | --- |")
           for path in sorted(Path("reports").glob("*-dry-run.json")):
               report = json.loads(path.read_text(encoding="utf-8"))
               base = (report.get("expected_delta_since") or {}).get("hub_equals_base", "-")
               print(
                   f"| {report['profile']} | {report['target']['repo_id']} | {report['state']} "
                   f"| {report['parent_revision']} | {', '.join(report['delta'] or []) or '-'} "
-                  f"| {base} |"
+                  f"| {base} | {report.get('multiple_metadata_headers', '-')} |"
               )
           PY
 
