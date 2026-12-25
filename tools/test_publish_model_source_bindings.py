@@ -16,6 +16,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 # Existing workflows execute this module directly. Export the Git regression
 # case so unittest.main() includes it without adding a new workflow or job.
 from test_publisher_git_source import PublisherGitSourceTests  # noqa: F401
+from test_runtime_probe_retries import RuntimeProbeRetryTests  # noqa: F401
 
 
 class FakeApi:

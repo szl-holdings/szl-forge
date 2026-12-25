@@ -8,6 +8,7 @@ import base64
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import statistics
@@ -17,6 +18,8 @@ import urllib.request
 import urllib.error
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterable
+from datetime import timezone
+from email.utils import parsedate_to_datetime
 
 from huggingface_hub import HfApi, hf_hub_download
 
@@ -627,6 +630,28 @@ def signed_receipt_evidence(
     }
 
 
+def _runtime_retry_after_seconds(error: urllib.error.HTTPError) -> float | None:
+    """Parse Retry-After delay-seconds or HTTP-date without shortening the wait."""
+    headers = error.headers
+    value = headers.get("Retry-After") if headers is not None else None
+    if value is None:
+        return None
+    value = str(value).strip()
+    if re.fullmatch(r"[0-9]+", value):
+        # Overflow becomes infinity and is refused by the retry budget below.
+        return float(value)
+    try:
+        retry_at = parsedate_to_datetime(value)
+        if retry_at.tzinfo is None:
+            # HTTP's obsolete asctime format has no explicit zone but is UTC.
+            if not re.fullmatch(r"[A-Z][a-z]{2} [A-Z][a-z]{2} [ 0-9][0-9] [0-9:]{8} [0-9]{4}", value):
+                return None
+            retry_at = retry_at.replace(tzinfo=timezone.utc)
+        return max(0.0, retry_at.timestamp() - time.time())
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def _json_request(
     url: str,
     *,
@@ -634,7 +659,36 @@ def _json_request(
     timeout: float = 65.0,
     attempts: int = 3,
     base_delay_seconds: float = 0.8,
+    total_budget_seconds: float | None = None,
 ) -> dict[str, Any]:
+    """Honor Retry-After with bounded retry admission and elapsed accounting.
+
+    urllib timeouts measure socket inactivity, not a hard transfer deadline.
+    An active streaming body can finish after this budget; that late result is
+    rejected. The workflow timeout remains the outer execution bound.
+    """
+    if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 1:
+        raise ValueError("attempts must be a positive integer")
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("timeout must be finite and positive")
+    if not math.isfinite(base_delay_seconds) or base_delay_seconds < 0:
+        raise ValueError("base delay must be finite and nonnegative")
+    if total_budget_seconds is None:
+        # Preserve the previous theoretical allowance, now including elapsed
+        # request time as well as sleeps (197.4 seconds with the defaults).
+        total_budget_seconds = timeout * attempts + base_delay_seconds * attempts * (attempts - 1) / 2
+    if not math.isfinite(total_budget_seconds) or total_budget_seconds <= 0:
+        raise ValueError("total budget must be finite and positive")
+    deadline = time.monotonic() + total_budget_seconds
+
+    def wait_before_retry(delay: float, error: BaseException) -> None:
+        remaining = deadline - time.monotonic()
+        # Refuse a wait outside the cap/budget; never clip a valid server
+        # instruction and send another request before its Retry-After expires.
+        if delay > 65.0 or delay >= remaining:
+            raise TransientBindingError(f"runtime probe retry wait exceeds its budget: {url}") from error
+        time.sleep(delay)
+
     body = None
     headers = {"Accept": "application/json"}
     if payload is not None:
@@ -648,19 +702,28 @@ def _json_request(
     )
     transient_statuses = {429, 500, 502, 503, 504}
     for attempt in range(1, attempts + 1):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TransientBindingError(f"runtime probe total budget exhausted: {url}")
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with urllib.request.urlopen(request, timeout=min(timeout, remaining)) as response:
                 if response.status != 200:
                     raise BindingError(f"runtime probe failed: {url} returned {response.status}")
-                return json.loads(response.read())
+                result = json.loads(response.read())
+            if time.monotonic() >= deadline:
+                raise TransientBindingError(f"runtime probe total budget exhausted: {url}")
+            return result
         except urllib.error.HTTPError as error:
             status = error.code
+            retry_after = _runtime_retry_after_seconds(error)
+            error.close()
             if status == 404:
                 raise RuntimeUnavailableBindingError(
                     f"runtime probe failed: {url} returned {status}: {error.reason}"
                 ) from error
             if status in transient_statuses and attempt < attempts:
-                time.sleep(base_delay_seconds * attempt)
+                delay = max(base_delay_seconds * attempt, retry_after or 0.0)
+                wait_before_retry(delay, error)
                 continue
             if status in transient_statuses:
                 raise TransientBindingError(
@@ -671,7 +734,7 @@ def _json_request(
             ) from error
         except OSError as error:
             if attempt < attempts:
-                time.sleep(base_delay_seconds * attempt)
+                wait_before_retry(base_delay_seconds * attempt, error)
                 continue
             raise TransientBindingError(f"runtime probe request failed: {url}: {error}") from error
 
