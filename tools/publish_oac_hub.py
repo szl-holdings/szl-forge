@@ -37,8 +37,8 @@ CARD_PATHS = frozenset({"README.md"})
 MAX_FILE_BYTES = 2 * 1024 * 1024
 REVIEWED_HUB_CLIENT = "1.23.0"
 REPORT_SCHEMA = "szl.oac-hub-publication/v1"
-REVIEWED_V1_CARD_APPROVAL_SHA256 = "1e8f31d0d9186c94b94288889ec78e9878d4ae032d1baaa22d03847995d67fd6"
-REVIEWED_CARD_APPROVAL_SHA256 = "f53da17cd7a75888418ff1557ea0824ce1b6891e5e0e2684c527e580eb892dff"
+REVIEWED_V1_CARD_APPROVAL_SHA256 = "88322ee28ffd3c00a287278c79e8c88cb4d82d91d0ba8d62b7924183232ae6c0"
+REVIEWED_CARD_APPROVAL_SHA256 = "1e647dfff0c3f2fa5e14ec64b710dc2e6db14cd177e9408c28ce08986d8db3b9"
 REVIEWED_DATASET_ADOPTION_SHA256 = "1d2543ec414f4a909c856d5101ffd382203629fc5de2f16947f8ab8f2c0cde59"
 REVIEWED_APPROVAL_DOCS = {
     "docs/oac-v1-card-parent-2026-12-20.json": REVIEWED_V1_CARD_APPROVAL_SHA256,
@@ -393,12 +393,27 @@ def assert_reviewed_card_reconciliation(
     all six base/staged and immutable-parent files, while honestly retaining
     hub_equals_base=False. Publication still uses the ordinary fixed-parent CAS.
     """
+    if expected or report.get("mode") != "dry_run":
+        raise PublicationRefused("reviewed card reconciliation is outside its closed scope")
+    assert_card_evidence(profile, base, report, approval)
+    report["expected_delta_since"]["reviewed_reconciliation"] = {
+        "state": "EXACT_PRIOR_ACCEPTED_CARD_VERIFIED",
+        "source_revision": approval["source_revision"],
+        "parent_revision": approval["reviewed_parent"],
+        "delta": ["README.md"],
+    }
+
+
+def assert_card_evidence(
+    profile: HubProfile, base: dict[str, Any],
+    report: dict[str, Any], approval: dict[str, Any],
+) -> None:
+    """Bind identity, inventory and both byte sets before a card-only change."""
     schemas = {
         "oac-v1-model": "szl.oac-v1-reviewed-card-parent/v1",
         "oac-v2-model": "szl.oac-v2-reviewed-card-parent/v1",
     }
-    if (profile.key not in schemas or expected
-            or report.get("mode") != "dry_run"
+    if (profile.key not in schemas
             or approval.get("schema") != schemas[profile.key]
             or approval.get("profile") != profile.key
             or approval.get("target") != profile.repo_id
@@ -429,12 +444,6 @@ def assert_reviewed_card_reconciliation(
                    for path in profile.files if path != "README.md")
             or sorted(approval.get("live_inventory", [])) != report.get("hub_files")):
         raise PublicationRefused("reviewed card parent or accepted source bytes differ")
-    report["expected_delta_since"]["reviewed_reconciliation"] = {
-        "state": "EXACT_PRIOR_ACCEPTED_CARD_VERIFIED",
-        "source_revision": approval["source_revision"],
-        "parent_revision": parent,
-        "delta": ["README.md"],
-    }
 
 
 def parse_reviewed_adoption_approval(raw: bytes) -> dict[str, Any]:
@@ -810,6 +819,7 @@ def execute(
     operation_factory: Callable[..., Any],
     allow_create_grant: bool = False,
     expected_parent: str | None = None,
+    write_card: dict[str, Any] | None = None,
     fresh_main: Callable[[str], None] | None = None,
     git: Callable[[list[str]], bytes] | None = None,
     auth_api: Any = None,
@@ -823,6 +833,13 @@ def execute(
     Publication never touches the fallback.
     """
     require_sha(source_revision, "source revision")
+    if write_card is not None:
+        if (not publish or expected_parent is not None or allow_create_grant
+                or write_card.get("profile") != profile.key
+                or write_card.get("target") != profile.repo_id
+                or profile.key not in {"oac-v1-model", "oac-v2-model"}):
+            raise PublicationRefused("invalid reviewed card write scope")
+        expected_parent = require_sha(write_card.get("reviewed_parent"), "reviewed parent")
     if expected_parent is not None:
         require_sha(expected_parent, "expected parent")
     if allow_create_grant and not profile.allow_create:
@@ -918,6 +935,8 @@ def execute(
     delta = plan_delta(profile, staged, hub_files)
     report["delta"] = delta
     report["artifacts_unchanged"] = set(delta) <= CARD_PATHS
+    if write_card is not None:
+        assert_card_evidence(profile, report["staged"], report, write_card)
     if not delta:
         # The byte reads above were pinned to parent. A concurrent Hub writer
         # can move main while those reads run, so confirm the mutable head
@@ -1063,6 +1082,11 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
         "--reviewed-parent-approval",
         help="dry-run only: committed immutable evidence for an already accepted v1 or v2 card",
     )
+    parser.add_argument(
+        "--expect-reviewed-card",
+        choices=("docs/oac-v1-card-parent-2026-12-20.json", "docs/oac-v2-card-parent-2026-10-13.json"),
+        help="publish only the exact card transition pinned in the source revision",
+    )
     args = parser.parse_args(argv)
     environ = os.environ if environ is None else environ
     profile = resolve_profile(args.profile)
@@ -1081,6 +1105,12 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
     try:
         require_sha(source_revision, "source revision")
         approval = None
+        write_card = None
+        if args.expect_reviewed_card:
+            if not args.publish or args.expect_parent or args.allow_create:
+                raise PublicationRefused("invalid reviewed card write scope")
+            raw = _git(["show", f"{source_revision}:{args.expect_reviewed_card}"])
+            write_card = parse_reviewed_card_approval(raw)
         if args.reviewed_parent_approval:
             if (args.publish or not args.expect_delta_since
                     or args.reviewed_parent_approval not in REVIEWED_APPROVAL_DOCS):
@@ -1132,6 +1162,7 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
                 operation_factory=clients["operation_factory"],
                 allow_create_grant=args.allow_create,
                 expected_parent=args.expect_parent.strip() if args.publish and args.expect_parent else None,
+                write_card=write_card,
                 auth_api=None if fallback_clients is None else fallback_clients["api"],
                 auth_read_file=None if fallback_clients is None else fallback_clients["read_file"],
             )

@@ -211,7 +211,7 @@ class FakeApi:
 
 
 def run(profile, api, *, publish, staged=None, fresh=None, git=None, grant=None,
-        expected_parent=None, auth_api=None):
+        expected_parent=None, auth_api=None, write_card=None):
     staged = package(profile) if staged is None else staged
     git = git or FakeGit({SOURCE: tree(profile, staged)})
     fresh_calls: list[str] = []
@@ -220,7 +220,7 @@ def run(profile, api, *, publish, staged=None, fresh=None, git=None, grant=None,
         profile, SOURCE, report,
         api=api, read_file=api.read_file, publish=publish, not_found=Missing,
         operation_factory=Operation, allow_create_grant=profile.allow_create if grant is None else grant,
-        expected_parent=expected_parent,
+        expected_parent=expected_parent, write_card=write_card,
         fresh_main=fresh or fresh_calls.append, git=git,
         auth_api=auth_api,
         auth_read_file=None if auth_api is None else auth_api.read_file,
@@ -344,9 +344,13 @@ def test_only_publish_jobs_see_credentials_or_publish() -> None:
             assert "secrets.HUGGING_FACE_HUB_TOKEN" in dumped
             dry = next(step for step in job["steps"] if step.get("name") == "Dry-run every closed profile against the Hub")
             assert dry["env"]["HF_READONLY_TOKEN"] == (
-                "${{ github.event_name == 'workflow_dispatch' && secrets.HUGGING_FACE_HUB_TOKEN || '' }}"
+                "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && secrets.HUGGING_FACE_HUB_TOKEN || '' }}"
             )
             assert "exit 0" not in dry["run"]
+            assert "if ! python tools/publish_oac_hub.py" in dry["run"]
+            assert dry["run"].index("failed=0") < dry["run"].index("for profile in")
+            assert dry["run"].index("failed=1") < dry["run"].index("done")
+            assert dry["run"].rstrip().endswith('exit "${failed}"')
             upload = next(step for step in job["steps"] if str(step.get("uses", "")).startswith("actions/upload-artifact"))
             assert upload["with"]["if-no-files-found"] == "error"
             assert upload["with"]["path"] == "reports/*-dry-run.json"
@@ -563,10 +567,94 @@ def test_reviewed_reconciliation_refuses_new_candidate_package_changes():
         publisher.assert_expected_delta(V2_MODEL, BASE, SOURCE, report, git=git, reviewed_parent=approval)
 
 
+@pytest.mark.parametrize(("profile", "path"), [
+    (MODEL, "docs/oac-v1-card-parent-2026-12-20.json"),
+    (V2_MODEL, "docs/oac-v2-card-parent-2026-10-13.json"),
+])
+def test_card_writer_and_verifier_share_one_digest_pinned_parent(profile, path):
+    jobs = workflow()["jobs"]
+    writer = steps_text(jobs[profile.job_id])
+    assert writer.count("--expect-reviewed-card ") == 1
+    assert f"--expect-reviewed-card {path}" in writer
+    assert "--expect-parent" not in writer
+    assert f"--reviewed-parent-approval {path}" in steps_text(jobs["verify"])
+    approval = publisher.parse_reviewed_card_approval((ROOT / path).read_bytes())
+    assert approval["profile"] == profile.key
+    assert approval["target"] == profile.repo_id
+    assert approval["permitted_delta"] == ["README.md"]
+    assert approval["reviewed_parent"] != approval["previous_expected_parent"]
+    expected = {row["path"]: {"bytes": row["bytes"], "sha256": row["sha256"]}
+                for row in approval["files"] if row["kind"] == "source"}
+    staged = publisher.staged_package(profile, real_head())
+    assert publisher.evidence_for(staged) == expected
+    live = {row["path"]: {"bytes": row["bytes"], "sha256": row["sha256"]}
+            for row in approval["files"] if row["kind"] == "live"}
+    assert live.keys() == expected.keys()
+    assert sorted(k for k in expected if expected[k] != live[k]) == ["README.md"]
+
+
+def test_card_writer_compares_exact_bytes_before_using_parent():
+    _, _, api, approval = reconciliation_fixture()
+    staged = package(V2_MODEL, **{"README.md": NEW_CARD})
+    report, _ = run(V2_MODEL, api, publish=True, staged=staged, write_card=approval)
+    assert report["state"] == "PUBLISHED"
+    assert api.commit_kwargs["parent_commit"] == approval["reviewed_parent"]
+    assert [op.path_in_repo for op in api.commit_kwargs["operations"]] == ["README.md"]
+
+
+@pytest.mark.parametrize("change", [
+    "private", "unresolved", "parent", "target", "scope", "inventory",
+    "live_card", "staged_card", "second_pin", "dry_run",
+])
+def test_card_writer_refuses_drift_before_any_effect(change):
+    _, _, api, approval = reconciliation_fixture()
+    staged = package(V2_MODEL, **{"README.md": NEW_CARD})
+    if change == "private":
+        api.private = True
+    elif change == "unresolved":
+        api.hidden = True
+    elif change == "parent":
+        approval["reviewed_parent"] = NEW
+    elif change == "target":
+        approval["target"] = MODEL.repo_id
+    elif change == "scope":
+        approval["permitted_delta"].append("model.json")
+    elif change == "inventory":
+        api.revisions[PARENT]["extra.txt"] = b"unexpected"
+    elif change == "live_card":
+        api.revisions[PARENT]["README.md"] = HAND_EDIT
+    elif change == "staged_card":
+        staged["README.md"] = HAND_EDIT
+    with pytest.raises(publisher.PublicationRefused):
+        run(V2_MODEL, api, publish=change != "dry_run", staged=staged,
+            expected_parent=PARENT if change == "second_pin" else None, write_card=approval)
+    assert "create_commit" not in api.names() and "create_repo" not in api.names()
+
+
+def test_cli_card_writer_fetches_the_pin_from_the_git_revision(monkeypatch, tmp_path):
+    head = real_head()
+    api = FakeApi(V2_MODEL, publisher.staged_package(V2_MODEL, head))
+    fake_clients(monkeypatch, api)
+    monkeypatch.setattr(publisher, "assert_current_main", lambda _: None)
+    output = tmp_path / "card-pin.json"
+    path = "docs/oac-v2-card-parent-2026-10-13.json"
+    code = publisher.main([
+        "--profile", V2_MODEL.key, "--source-revision", head, "--publish",
+        "--expect-reviewed-card", path, "--report", str(output),
+    ], environ=CI)
+    report = json.loads(output.read_text(encoding="utf-8"))
+    approval = publisher.parse_reviewed_card_approval((ROOT / path).read_bytes())
+    assert code == 1 and report["state"] == "REFUSED"
+    assert report["expected_parent"] == {
+        "revision": approval["reviewed_parent"], "observed": PARENT, "matches": False,
+    }
+    assert "create_repo" not in api.names() and "create_commit" not in api.names()
+
+
 def test_reviewed_approval_is_independently_digest_pinned():
     raw = (ROOT / "docs/oac-v2-card-parent-2026-10-13.json").read_bytes()
     approval = publisher.parse_reviewed_card_approval(raw)
-    assert approval["reviewed_parent"] == "8df75670335f0dbc58e5926560f7404af7aff1b9"
+    assert approval["reviewed_parent"] == "7a5a943a81fbcf88a271379e696d17ded04c0ea6"
     forged = dict(approval, reviewed_parent=NEW)
     with pytest.raises(publisher.PublicationRefused, match="reviewed digest"):
         publisher.parse_reviewed_card_approval(json.dumps(forged).encode())
@@ -577,7 +665,7 @@ def test_v1_reviewed_approval_is_digest_pinned():
     approval = publisher.parse_reviewed_card_approval(raw)
     assert approval["schema"] == "szl.oac-v1-reviewed-card-parent/v1"
     assert approval["profile"] == "oac-v1-model"
-    assert approval["reviewed_parent"] == "e642c646d9213fd18cfda9c15a4a8b04018209c0"
+    assert approval["reviewed_parent"] == "8e0a1224790299b099965035eff9415a4b78d366"
     forged = dict(approval, reviewed_parent=NEW)
     with pytest.raises(publisher.PublicationRefused, match="reviewed digest"):
         publisher.parse_reviewed_card_approval(json.dumps(forged).encode())
@@ -587,7 +675,7 @@ def test_reviewed_approval_rebind_is_readme_only():
     raw = (ROOT / "docs/oac-v2-card-parent-2026-10-13.json").read_bytes()
     approval = publisher.parse_reviewed_card_approval(raw)
     assert approval["permitted_delta"] == ["README.md"]
-    assert approval["previous_expected_parent"] == "01928dbd94c8d79ea603b4c403425e692a66aaa9"
+    assert approval["previous_expected_parent"] == "8df75670335f0dbc58e5926560f7404af7aff1b9"
     by_kind: dict[tuple[str, str], str] = {}
     for row in approval["files"]:
         by_kind[(row["kind"], row["path"])] = row["sha256"]
@@ -595,7 +683,7 @@ def test_reviewed_approval_rebind_is_readme_only():
     assert shared
     for path in shared:
         if path == "README.md":
-            assert by_kind[("live", path)] == by_kind[("source", path)]
+            assert by_kind[("live", path)] != by_kind[("source", path)]
         else:
             assert by_kind[("live", path)] == by_kind[("source", path)]
     assert ".gitattributes" in approval["live_inventory"]

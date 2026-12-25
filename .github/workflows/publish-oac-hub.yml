@@ -91,7 +91,7 @@ jobs:
           # head. Anonymous reads still produce reports/*-dry-run.json, so the
           # upload below keeps if-no-files-found: error. A workflow_dispatch
           # dry-run may use the secret only as the private-target read fallback.
-          HF_READONLY_TOKEN: ${{ github.event_name == 'workflow_dispatch' && secrets.HUGGING_FACE_HUB_TOKEN || '' }}
+          HF_READONLY_TOKEN: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && secrets.HUGGING_FACE_HUB_TOKEN || '' }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${SOURCE_REVISION}"
@@ -104,6 +104,7 @@ jobs:
             git fetch --no-tags --depth=1 origin "${BASE_REVISION}"
             expect=(--expect-delta-since "${BASE_REVISION}")
           fi
+          failed=0
           for profile in oac-v1-model oac-v1-dataset oac-v2-model; do
             reconciliation=()
             if [ "${EVENT_NAME}" = "pull_request" ] && [ "${profile}" = 'oac-v1-model' ]; then
@@ -121,14 +122,17 @@ jobs:
               # two-file governed rotation awaits the explicit main publish dispatch.
               reconciliation=(--reviewed-parent-approval docs/oac-v1-dataset-holo-adoption-2026-11-30.json)
             fi
-            python tools/publish_oac_hub.py \
+            if ! python tools/publish_oac_hub.py \
               --profile "${profile}" \
               --source-revision "${SOURCE_REVISION}" \
               "${expect[@]}" \
               "${reconciliation[@]}" \
-              --report "reports/${profile}-dry-run.json"
+              --report "reports/${profile}-dry-run.json"; then
+              failed=1
+            fi
           done
           git diff --check
+          exit "${failed}"
 
       - name: Summarize the expected Hub effect
         if: always()
@@ -254,6 +258,7 @@ jobs:
             --profile oac-v1-model \
             --source-revision "${GITHUB_SHA}" \
             --publish \
+            --expect-reviewed-card docs/oac-v1-card-parent-2026-12-20.json \
             --report reports/oac-v1-model-publication.json
 
       - name: Export the verified Hub revision
@@ -487,18 +492,14 @@ jobs:
             --report reports/oac-v2-model-credential.json
 
       - name: Correct only the card at the reviewed parent and verify every Hub byte
-        # Reviewed parent is the exact live Hub head recorded in
-        # docs/oac-v2-card-parent-2026-10-13.json. The only delta the publisher
-        # writes from this parent remains the source-owned README.
-        # The only delta the publisher writes from this parent remains the
-        # source-owned README.
+        # Derive the write precondition from the same receipt used by verification.
         run: |
           set -euo pipefail
           python tools/publish_oac_hub.py \
             --profile oac-v2-model \
             --source-revision "${GITHUB_SHA}" \
             --publish \
-            --expect-parent 01928dbd94c8d79ea603b4c403425e692a66aaa9 \
+            --expect-reviewed-card docs/oac-v2-card-parent-2026-10-13.json \
             --report reports/oac-v2-model-publication.json
 
       - name: Export the verified Hub revision
