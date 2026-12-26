@@ -23,15 +23,33 @@ def key(name, kind="model"):
     return f"{kind}/SZLHOLDINGS/{name}"
 
 
+GENERATOR = importlib.util.spec_from_file_location(
+    "estate_generator", ROOT / "scripts" / "generate_estate_manifest.py"
+)
+generator = importlib.util.module_from_spec(GENERATOR)
+GENERATOR.loader.exec_module(generator)
+
+
 def manifest(*rows, state="COMPLETE_OBSERVED_SCOPE", scope="TOKEN_VISIBLE"):
-    return {
-        "inventory_state": state,
-        "collection_scope": scope,
-        "rows": [
-            {"type": kind, "asset": f"SZLHOLDINGS/{name}", "private": private}
-            for name, private, kind in rows
-        ],
+    inventory = {kind: [] for kind in generator.KINDS}
+    for name, private, kind in rows:
+        inventory[kind].append(
+            {
+                "id": f"SZLHOLDINGS/{name}",
+                "private": private,
+                "sha": "a" * 40,
+                "siblings": [],
+                "files": [],
+            }
+        )
+    coverage = {
+        kind: {"state": "COMPLETE", "pages": 1, "observed_rows": len(items)}
+        for kind, items in inventory.items()
     }
+    coverage["kernel"]["detail_failures"] = 0
+    result = generator.build_manifest(inventory, coverage, {}, authenticated=True)
+    result.update(inventory_state=state, collection_scope=scope)
+    return result
 
 
 def row(name, private, kind="model"):
@@ -353,3 +371,108 @@ def test_cli_refuses_an_anonymous_collection(tmp_path, capsys):
     ]
     assert visibility.main(args) == 2
     assert "not TOKEN_VISIBLE" in capsys.readouterr().out
+
+
+def run_aggregate(tmp_path, data, rules=None):
+    output = tmp_path / "receipt.json"
+    code = visibility.main(
+        [
+            "--counts-only",
+            "--manifest",
+            str(_write(tmp_path / "inventory.json", data)),
+            "--policy",
+            str(_write(tmp_path / "policy.json", rules or policy())),
+            "--output",
+            str(output),
+        ]
+    )
+    return code, json.loads(output.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize(
+    "path, invalid",
+    [
+        (("schema",), "other"),
+        (("artifact_estate",), "huggingface.co/OTHER"),
+        (("inventory_state",), "INCOMPLETE"),
+        (("counts", "total"), True),
+        (("counts", "by_type", "model"), 0),
+        (("counts", "metadata_unavailable"), 1),
+        (("counts", "revision_unavailable"), 1),
+        (("collection", "model", "pages"), 0),
+        (("collection", "dataset"), None),
+        (("collection", "space", "state"), "PARTIAL"),
+        (("collection", "kernel", "detail_failures"), 1),
+        (("collection", "model", "observed_rows"), 2),
+        (("rows", 0, "metadata_state"), "UNAVAILABLE_REQUIRED_FIELDS"),
+        (("rows", 0, "unavailable_fields"), ["siblings"]),
+        (("rows", 0, "hub_revision"), "main"),
+        (("rows", 0, "revision_state"), "UNAVAILABLE"),
+    ],
+)
+def test_inconsistent_evidence_cannot_pass(tmp_path, path, invalid):
+    data = manifest(row("hidden", True))
+    target = data
+    for field in path[:-1]:
+        target = target[field]
+    target[path[-1]] = invalid
+    code, receipt = run_aggregate(tmp_path, data)
+    assert code == 2 and receipt["state"] == "HOLD"
+    assert receipt["complete_inventory"] is False
+
+
+def test_empty_authenticated_estate_cannot_pass(tmp_path):
+    code, receipt = run_aggregate(tmp_path, manifest())
+    assert code == 2 and receipt["state"] == "HOLD"
+
+
+def test_private_names_never_reach_ci_receipts_or_errors(tmp_path, capsys):
+    data = manifest(row("hidden-one", True), row("hidden-two", True, "kernel"))
+    rules = policy(
+        public_allowlist=[
+            {"asset": key("hidden-one"), "contract": "synthetic test contract"}
+        ],
+        public_pending_review=[
+            {
+                "asset": key("hidden-two", "kernel"),
+                "owner": "fixture",
+                "review_by": "2027-01-01T00:00:00Z",
+            }
+        ],
+    )
+    code, receipt = run_aggregate(tmp_path, data, rules)
+    assert code == 0 and receipt["state"] == "PASS"
+    assert receipt["counts"]["pending_private"] == 1
+    assert receipt["counts"]["allowlisted_but_private"] == 1
+    assert "hidden-" not in json.dumps(receipt) + capsys.readouterr().out
+    data["rows"][0]["private"] = None
+    with pytest.raises(SystemExit, match="^manifest: UNKNOWN_VISIBILITY$"):
+        visibility.observe(data)
+
+
+def test_aggregate_keeps_undeclared_public_hold(tmp_path):
+    code, receipt = run_aggregate(tmp_path, manifest(row("unexpected", False)))
+    assert code == 2 and receipt["counts"]["undeclared_public"] == 1
+    assert "unexpected" not in json.dumps(receipt)
+
+
+def test_foreign_namespace_is_rejected():
+    data = manifest(row("hidden", True))
+    data["rows"][0]["asset"] = "OTHER/hidden"
+    with pytest.raises(SystemExit, match="MALFORMED_ROW_IDENTITY"):
+        visibility.observe(data)
+
+
+def test_visibility_workflow_keeps_inventory_off_artifact_and_token_off_pr():
+    workflow = (ROOT / ".github/workflows/estate-manifest-drift.yml").read_text(
+        encoding="utf-8"
+    )
+    contracts, protected = workflow.split("\n  visibility:\n")
+    assert "tests/test_estate_visibility_policy.py" in contracts.split("\n  drift:")[0]
+    assert "HF_ORG_TOKEN" not in contracts
+    assert "github.ref == 'refs/heads/main' && github.ref_protected" in protected
+    assert "check_estate_visibility.py --counts-only" in protected
+    assert "|| echo" not in protected
+    upload = protected.split("uses: actions/upload-artifact@")[1]
+    assert "estate-visibility-receipt.json" in upload
+    assert "estate-visibility.json" not in upload

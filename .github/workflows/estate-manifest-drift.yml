@@ -53,6 +53,8 @@ jobs:
         run: python -m pytest -q tests/test_estate_drift.py
       - name: Manifest collection contracts (offline, no network)
         run: python -m pytest -q tests/test_estate_manifest.py
+      - name: Visibility policy contracts (offline, no network)
+        run: python -m pytest -q tests/test_estate_visibility_policy.py
 
   drift:
     name: Compare estate against baseline
@@ -121,9 +123,11 @@ jobs:
     name: Enforce private-by-default visibility
     needs: contracts
     # Pull requests validate the committed token-visible policy offline. The
-    # authenticated collection runs only on protected push or dispatch because
-    # the organization token is unavailable to pull-request jobs.
-    if: github.event_name != 'pull_request'
+    # authenticated collection runs on protected main, including the weekly schedule.
+    if: >-
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      (github.event_name == 'schedule' || github.event_name == 'push' ||
+       github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -133,10 +137,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - name: Install pytest
-        run: python -m pip install --upgrade pip pytest
-      - name: Visibility policy contracts (offline, no network)
-        run: python -m pytest -q tests/test_estate_visibility_policy.py
       # The drift job above collects anonymously on purpose, because its
       # baseline is ANONYMOUS_PUBLIC. Visibility cannot be decided that way: an
       # anonymous collection cannot see private assets, so they would be
@@ -150,19 +150,20 @@ jobs:
             exit 1
           fi
       - name: Collect estate inventory with visibility
+        id: collect
         env:
           HF_ORG_TOKEN: ${{ secrets.HF_ORG_TOKEN }}
           HF_HUB_DISABLE_TELEMETRY: '1'
         run: |
-          set -uo pipefail
+          set -euo pipefail
           python scripts/generate_estate_manifest.py \
             --token-env HF_ORG_TOKEN \
-            --output "${RUNNER_TEMP}/estate-visibility.json" \
-            || echo "::warning::inventory reported incomplete collection; the visibility verdict decides"
+            --output "${RUNNER_TEMP}/estate-visibility.json"
       - name: Enforce the declared visibility policy
+        if: ${{ !cancelled() && steps.collect.outcome != 'skipped' }}
         run: |
           set -euo pipefail
-          python scripts/check_estate_visibility.py \
+          python scripts/check_estate_visibility.py --counts-only \
             --manifest "${RUNNER_TEMP}/estate-visibility.json" \
             --policy publishing/estate-visibility-policy.json \
             --output "${RUNNER_TEMP}/estate-visibility-receipt.json"
@@ -180,20 +181,12 @@ jobs:
           print(f"- collection scope: {r['collection_scope']}")
           for key, value in r["counts"].items():
               print(f"- {key}: {value}")
-          for asset in r["undeclared_public"]:
-              print(f"- UNDECLARED PUBLIC: {asset}")
-          for asset in r["expired_public_review"]:
-              print(f"- EXPIRED REVIEW: {asset}")
-          if r["undeclared_public_truncated"]:
-              print("- the receipt truncates the list; read the uploaded artifact for every asset")
           PY
-      - name: Upload inventory and visibility receipt
+      - name: Upload aggregate visibility receipt only
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: estate-visibility-${{ github.run_id }}
-          path: |
-            ${{ runner.temp }}/estate-visibility.json
-            ${{ runner.temp }}/estate-visibility-receipt.json
+          path: ${{ runner.temp }}/estate-visibility-receipt.json
           if-no-files-found: warn
           retention-days: 30

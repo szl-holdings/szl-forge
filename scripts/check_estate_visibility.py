@@ -32,10 +32,11 @@ ASSET_LIMIT = 100
 
 def load_json(path, label):
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
+        data = Path(path).read_bytes()
+        return json.loads(data.decode("utf-8")), hashlib.sha256(data).hexdigest()
     except OSError as error:
         raise SystemExit(f"{label}: UNREADABLE ({type(error).__name__})")
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, UnicodeDecodeError):
         raise SystemExit(f"{label}: NOT_JSON")
 
 
@@ -101,15 +102,71 @@ def observe(manifest):
         if not isinstance(row, dict):
             raise SystemExit("manifest: MALFORMED_ROW")
         kind, asset, private = row.get("type"), row.get("asset"), row.get("private")
-        if kind not in TYPES or not isinstance(asset, str) or "/" not in asset:
+        if (
+            not isinstance(kind, str)
+            or kind not in TYPES
+            or not isinstance(asset, str)
+            or not re.fullmatch(r"SZLHOLDINGS/[A-Za-z0-9_.-]+", asset)
+        ):
             raise SystemExit("manifest: MALFORMED_ROW_IDENTITY")
         if not isinstance(private, bool):
-            raise SystemExit(f"manifest: UNKNOWN_VISIBILITY for {kind}/{asset}")
+            raise SystemExit("manifest: UNKNOWN_VISIBILITY")
         key = f"{kind}/{asset}"
         if key in observed:
             raise SystemExit("manifest: DUPLICATE_ASSET_IDENTITY")
         observed[key] = private
     return observed, manifest.get("inventory_state"), manifest.get("collection_scope")
+
+
+def complete_inventory(manifest):
+    """Cross-check the producer's v2 coverage against the actual typed rows."""
+    rows = manifest["rows"]  # observe() already checked identities and visibility
+    counts = manifest.get("counts")
+    coverage = manifest.get("collection")
+    if (
+        manifest.get("schema") != "szl.estate-alignment-manifest/v2"
+        or manifest.get("artifact_estate") != "huggingface.co/SZLHOLDINGS"
+        or manifest.get("inventory_state") != "COMPLETE_OBSERVED_SCOPE"
+        or not rows
+        or not isinstance(counts, dict)
+        or not isinstance(coverage, dict)
+        or set(coverage) != TYPES
+    ):
+        return False
+
+    def exact(value, expected):
+        return type(value) is int and value == expected
+
+    by_type = counts.get("by_type")
+    if (
+        not isinstance(by_type, dict)
+        or set(by_type) != TYPES
+        or not exact(counts.get("total"), len(rows))
+        or not exact(counts.get("metadata_unavailable"), 0)
+        or not exact(counts.get("revision_unavailable"), 0)
+    ):
+        return False
+    for kind in TYPES:
+        section = coverage[kind]
+        size = sum(row["type"] == kind for row in rows)
+        if (
+            not isinstance(section, dict)
+            or section.get("state") != "COMPLETE"
+            or type(section.get("pages")) is not int
+            or section["pages"] < 1
+            or not exact(section.get("observed_rows"), size)
+            or not exact(by_type[kind], size)
+            or (kind == "kernel" and not exact(section.get("detail_failures"), 0))
+        ):
+            return False
+    return all(
+        row.get("metadata_state") == "AVAILABLE"
+        and row.get("unavailable_fields") == []
+        and row.get("revision_state") == "PINNED"
+        and isinstance(row.get("hub_revision"), str)
+        and re.fullmatch(r"[0-9a-fA-F]{40}", row["hub_revision"])
+        for row in rows
+    )
 
 
 def check(observed, allow, deadlines, now):
@@ -148,19 +205,23 @@ def main(argv=None):
     ap.add_argument(
         "--output", required=True, help="new visibility receipt; never overwritten"
     )
+    ap.add_argument(
+        "--counts-only", action="store_true", help="omit asset identities from CI receipts"
+    )
     args = ap.parse_args(argv)
 
     receipt = Path(args.output)
     if receipt.exists():
         ap.error("output already exists; choose a new receipt")
 
-    allow, deadlines = load_policy(load_json(args.policy, "policy"))
-    manifest = load_json(args.manifest, "manifest")
+    policy, policy_digest = load_json(args.policy, "policy")
+    allow, deadlines = load_policy(policy)
+    manifest, manifest_digest = load_json(args.manifest, "manifest")
     observed, inventory_state, scope = observe(manifest)
     result = check(observed, allow, deadlines, dt.datetime.now(dt.timezone.utc))
 
     violations = len(result["undeclared_public"]) + len(result["expired_public_review"])
-    incomplete = inventory_state != "COMPLETE_OBSERVED_SCOPE"
+    incomplete = not complete_inventory(manifest)
     anonymous = scope != "TOKEN_VISIBLE"
     state = "HOLD" if (violations or incomplete or anonymous) else "PASS"
     document = {
@@ -169,13 +230,20 @@ def main(argv=None):
         "state": state,
         "collection_scope": scope,
         "inventory_state": inventory_state,
-        "manifest_sha256": hashlib.sha256(Path(args.manifest).read_bytes()).hexdigest(),
+        "complete_inventory": not incomplete,
+        "counts_only": args.counts_only,
+        "policy_sha256": policy_digest,
+        "manifest_sha256": manifest_digest,
         "counts": {
             "observed": len(observed),
             "public": len(result["public"]),
             "private": len(observed) - len(result["public"]),
             "allowlisted": len(allow),
             "pending_review": len(deadlines),
+            "pending_public": sum(observed.get(key) is False for key in deadlines),
+            "pending_private": sum(observed.get(key) is True for key in deadlines),
+            "pending_unobserved": len(deadlines.keys() - observed.keys()),
+            "allowlisted_unobserved": len(allow - observed.keys()),
             "undeclared_public": len(result["undeclared_public"]),
             "expired_public_review": len(result["expired_public_review"]),
             "allowlisted_but_private": len(result["allowlisted_but_private"]),
@@ -191,9 +259,20 @@ def main(argv=None):
             "authority": "GitHub source and protected CI remain authoritative; visibility is not promotion",
         },
     }
-    receipt.write_text(
-        json.dumps(document, indent=1, sort_keys=True) + "\n", encoding="utf-8"
-    )
+    if args.counts_only:
+        for field in (
+            "undeclared_public",
+            "expired_public_review",
+            "allowlisted_but_private",
+            "undeclared_public_truncated",
+        ):
+            del document[field]
+        if scope not in ("TOKEN_VISIBLE", "ANONYMOUS_PUBLIC"):
+            document["collection_scope"] = "UNKNOWN"
+        if inventory_state not in ("COMPLETE_OBSERVED_SCOPE", "INCOMPLETE"):
+            document["inventory_state"] = "UNKNOWN"
+    with receipt.open("x", encoding="utf-8") as handle:
+        handle.write(json.dumps(document, indent=1, sort_keys=True) + "\n")
     print(json.dumps(document["counts"], indent=1))
     print(f"visibility receipt -> {receipt}")
 
