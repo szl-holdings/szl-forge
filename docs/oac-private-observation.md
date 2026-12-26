@@ -1,0 +1,30 @@
+# Private v1 verification and publication boundaries
+
+The v1 model stays private. A private observation can establish what a reviewer saw at a specific revision. It gives the public publisher no authority over a private repository. The operating thresholds, clinical authorization, device commands and ACK handling are outside this workflow.
+
+## Evidence path
+
+1. An operator reviews the exact candidate commit, the target branch, and the separately pinned v1 file inventory. The [observer](https://github.com/szl-holdings/szl-forge/pull/937) must be independently reviewed on protected main. Its only Hub credential is a fine-grained reader limited to the v1 model. Store it as `OAC_V1_READ_TOKEN` under the owner's existing secret controls. Never put it in a PR, command argument or receipt.
+2. Dispatch **Observe the private OAC v1 package** on current protected main with the open same-repository PR number and its full head SHA. The observer checks GitHub identity at both ends. It reads the six owned files at one private Hub revision and confirms the branch still names that revision. It compares the full inventory including Hub metadata. It does not check out the PR, run its code, infer from the model or download any dataset row.
+3. The signer, on a separate hosted runner, receives only a digest. The statement binds the repository, PR number, candidate and main SHAs, the fixed inventory digest and a five-minute UTC window. The verifier accepts only the current or immediately preceding window. GitHub must verify the protected workflow identity, issuer, both source and signer revisions, predicate, subject digest and timestamp evidence.
+4. Re-run the failed **Verify OAC publisher contracts and dry-run every profile** job on the same PR revision during that window. A changed main or PR head requires a new event bound to the new revisions and a new observation. The candidate must independently reproduce the signed inventory digest and pass the existing byte checks. Loss of anonymous access alone proves nothing.
+5. A stale, missing or invalid attestation must fail. If any file or the parent changes, re-inspect every file and submit updated evidence for review. Never substitute the latest observed SHA for a reviewed parent.
+
+## What each outcome permits
+
+| Result | Meaning |
+| --- | --- |
+| Signed observation | Read-only comparison at a private snapshot. No release, visibility or site decision. |
+| Dataset NO_CHANGE | Exact staged file parity. A duplicate metadata header can still block the writer. |
+| Model DELTA | Only the exact reviewed card difference is eligible for review. |
+| Public release preflight | Every target must satisfy its identity, reviewed bytes and parent checks before any writer starts. A later race can still interrupt a multi-repository release. |
+| Publication | The protected writers independently repeat their checks, use the per-target lock and parent condition, and read back the resulting files. |
+| Production readiness | Requires separate, approved evaluation, site acceptance, recovery and operator evidence. |
+
+## Dataset repair
+
+The observed dataset card has a tag-only header above the license, split definitions and original tags. `python -m tools.prepare_oac_dataset_card` emits a checked review copy on stdout from the exact pinned snapshot. Review the binary output using a byte-preserving capture. The helper performs no network operation and modifies no source file. The owner must correct the upstream card through the authorized card process, then reconcile the new parent, package digests and tests. The general dataset writer must not gain permission to overwrite presentation files.
+
+## Independent checks
+
+GitHub documents [artifact attestation verification](https://cli.github.com/manual/gh_attestation_verify). Hugging Face describes [fine-grained access tokens](https://huggingface.co/docs/hub/security-tokens). Neither a signature on an observation nor a synthetic threshold study supplies site authorization.

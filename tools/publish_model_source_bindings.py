@@ -15,6 +15,7 @@ import subprocess
 import time
 import urllib.request
 import urllib.error
+from email.utils import parsedate_to_datetime
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterable
 
@@ -627,6 +628,26 @@ def signed_receipt_evidence(
     }
 
 
+RUNTIME_RETRY_SLEEP_BUDGET_SECONDS = 120.0
+
+
+def _runtime_retry_delay(error: urllib.error.HTTPError, fallback: float) -> float:
+    """Honor the runtime's advertised wait without shortening a long delay."""
+    headers = error.headers or {}
+    value = (headers.get("Retry-After") or headers.get("retry-after") or "").strip()
+    if not value:
+        return fallback
+    if re.fullmatch(r"[0-9]+", value):
+        return max(fallback, float(value))
+    try:
+        retry_at = parsedate_to_datetime(value)
+        if retry_at.tzinfo is not None:
+            return max(fallback, retry_at.timestamp() - time.time())
+    except (TypeError, ValueError, OverflowError, OSError):
+        pass
+    return fallback
+
+
 def _json_request(
     url: str,
     *,
@@ -647,6 +668,7 @@ def _json_request(
         method="POST" if body else "GET",
     )
     transient_statuses = {429, 500, 502, 503, 504}
+    remaining = RUNTIME_RETRY_SLEEP_BUDGET_SECONDS
     for attempt in range(1, attempts + 1):
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -660,7 +682,14 @@ def _json_request(
                     f"runtime probe failed: {url} returned {status}: {error.reason}"
                 ) from error
             if status in transient_statuses and attempt < attempts:
-                time.sleep(base_delay_seconds * attempt)
+                delay = _runtime_retry_delay(error, base_delay_seconds * attempt)
+                error.close()
+                if delay > remaining:
+                    raise TransientBindingError(
+                        f"runtime probe retry budget exhausted after HTTP {status}"
+                    ) from error
+                remaining -= delay
+                time.sleep(delay)
                 continue
             if status in transient_statuses:
                 raise TransientBindingError(
@@ -671,7 +700,11 @@ def _json_request(
             ) from error
         except OSError as error:
             if attempt < attempts:
-                time.sleep(base_delay_seconds * attempt)
+                delay = base_delay_seconds * attempt
+                if delay > remaining:
+                    raise TransientBindingError("runtime probe retry budget exhausted") from error
+                remaining -= delay
+                time.sleep(delay)
                 continue
             raise TransientBindingError(f"runtime probe request failed: {url}: {error}") from error
 

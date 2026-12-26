@@ -2,12 +2,12 @@
   "schema": "szl.oac-v1-dataset-reviewed-holo-adoption/v1",
   "profile": "oac-v1-dataset",
   "target": "SZLHOLDINGS/oac-clinical-transport-observability-synthetic",
-  "review_note": "Owner-delegated adoption of the live dataset card evidence, refreshed from the exact Hub parent 89aec93f82fbc7df4a052069c67f1899b11470f3 on 2026-12-20. The current protected main base fa662ddfaccc75e89108186e8f96cc8cefa2243e differs from that parent only at README.md and croissant.json. Both paths are adopted byte-for-byte. The writer publishes only the two governed rotation paths and refuses deletion of any unlisted Hub file.",
-  "reviewed_parent": "89aec93f82fbc7df4a052069c67f1899b11470f3",
-  "source_base_revision": "fa662ddfaccc75e89108186e8f96cc8cefa2243e",
+  "review_note": "Proposed adoption of the public card and organization graphic at the observed Hub revision. Both files must be reviewed and matched byte-for-byte. All 16 other owned files must be identical across the live, base and staged packages. No Hub write, deletion, permission change or operational use is authorized.",
+  "reviewed_parent": "4a3caf018b53d6136a55f41a618cee7c463cb23d",
+  "source_base_revision": "eee33094d66c7fa7f170842ab11c3915268796a1",
   "adopted_paths": [
     "README.md",
-    "croissant.json"
+    "assets/szl-card/org-context.svg"
   ],
   "permitted_delta": [
     "dataset_receipt.json",
@@ -20,6 +20,7 @@
     "assets/holo_stats_3d.svg",
     "assets/szl-card/mesh-receipts.svg",
     "assets/szl-card/org-context.svg",
+    "croissant.json",
     "data/test.jsonl",
     "data/train.jsonl",
     "data/validation.jsonl",
@@ -31,8 +32,7 @@
     "holo/metrics.svg",
     "holo/receipt-chain-3d-v1-1.svg",
     "schema.json",
-    "training_source_snapshot.py",
-    "croissant.json"
+    "training_source_snapshot.py"
   ],
   "files": [
     {
@@ -44,8 +44,8 @@
     {
       "kind": "live",
       "path": "README.md",
-      "bytes": 6603,
-      "sha256": "fc58939e41ecc35a084fc9beba78a2fc28ad2877b503a461a6da0a87b1b68751"
+      "bytes": 6336,
+      "sha256": "2e1de5e9a1f3160053c6a772d3233339825f2c8fb323b371fa40d4b9fb9915c8"
     },
     {
       "kind": "live",
@@ -62,8 +62,8 @@
     {
       "kind": "live",
       "path": "assets/szl-card/org-context.svg",
-      "bytes": 1744,
-      "sha256": "cd7090a350bed6168133489b1f97e4968c0320d8961fec08e7d9950bfd6ea23f"
+      "bytes": 2185,
+      "sha256": "e6b57ebb6da9a3f30d5868e6dd93b43145f89a220ebeb1e7b11b06f054258154"
     },
     {
       "kind": "live",
@@ -93,7 +93,7 @@
       "kind": "live",
       "path": "dataset_receipt.json",
       "bytes": 869,
-      "sha256": "a7fe51e9f7139af21be16a564a0812b350dea3e6950efad584518d4a166e6b5a"
+      "sha256": "b0abe9acc1b3b5959cc5b72ec41cb8cfa0bd1fa1bf8d715b6685f4245ff00e76"
     },
     {
       "kind": "live",
@@ -140,8 +140,8 @@
     {
       "kind": "live",
       "path": "training_source_snapshot.py",
-      "bytes": 23258,
-      "sha256": "73890082f5e8d1e09af8dc02458637d712e6562d2ceaad0ed750b4293d36dcef"
+      "bytes": 23621,
+      "sha256": "b58db16cfae3b338d3cb22ecdc4d61db15e7b6f738651f9bae4ac31f5dccb0b1"
     },
     {
       "kind": "base",
@@ -152,8 +152,8 @@
     {
       "kind": "base",
       "path": "README.md",
-      "bytes": 6046,
-      "sha256": "e3db899cf3ab3ab346fb46e4534b87b165c89a3a7716f2dd43c9122386996e62"
+      "bytes": 6603,
+      "sha256": "fc58939e41ecc35a084fc9beba78a2fc28ad2877b503a461a6da0a87b1b68751"
     },
     {
       "kind": "base",
@@ -172,6 +172,12 @@
       "path": "assets/szl-card/org-context.svg",
       "bytes": 1744,
       "sha256": "cd7090a350bed6168133489b1f97e4968c0320d8961fec08e7d9950bfd6ea23f"
+    },
+    {
+      "kind": "base",
+      "path": "croissant.json",
+      "bytes": 2552,
+      "sha256": "721dc4f8ba087a4ee0e7b6643cd56903c5cbc47bab3be1c6347aa88e9e60c6cb"
     },
     {
       "kind": "base",
@@ -195,7 +201,7 @@
       "kind": "base",
       "path": "dataset_receipt.json",
       "bytes": 869,
-      "sha256": "a7fe51e9f7139af21be16a564a0812b350dea3e6950efad584518d4a166e6b5a"
+      "sha256": "b0abe9acc1b3b5959cc5b72ec41cb8cfa0bd1fa1bf8d715b6685f4245ff00e76"
     },
     {
       "kind": "base",
@@ -242,8 +248,8 @@
     {
       "kind": "base",
       "path": "training_source_snapshot.py",
-      "bytes": 23258,
-      "sha256": "73890082f5e8d1e09af8dc02458637d712e6562d2ceaad0ed750b4293d36dcef"
+      "bytes": 23621,
+      "sha256": "b58db16cfae3b338d3cb22ecdc4d61db15e7b6f738651f9bae4ac31f5dccb0b1"
     },
     {
       "kind": "candidate",
@@ -258,5 +264,5 @@
       "sha256": "b58db16cfae3b338d3cb22ecdc4d61db15e7b6f738651f9bae4ac31f5dccb0b1"
     }
   ],
-  "observed_at": "2026-12-20T15:27:06Z"
+  "observed_at": "2026-12-25T23:17:39Z"
 }

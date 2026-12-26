@@ -10,7 +10,8 @@
 # a busy main and the red runs carry no regression signal.
 # The v2 package exists; its sole writer permits a reviewed README correction
 # only on explicit main dispatch at the pinned Hub parent.
-# Every writer holds its per-asset lock (D3) and a parent-commit CAS.
+# Before requesting write credentials, probe every package without secrets.
+# Each writer rechecks its own evidence under its lock and uses a parent CAS.
 name: Publish OAC Hub packages
 
 on:
@@ -21,6 +22,7 @@ on:
       - "ops-health/huggingface/**"
       - "publishing/oac-ops-health-v2/**"
       - "tools/publish_oac_hub.py"
+      - "tools/prepare_oac_dataset_card.py"
       - "tests/test_publish_oac_hub.py"
       - "docs/oac-v1-card-parent-2026-12-20.json"
       - "docs/oac-v2-card-parent-2026-10-13.json"
@@ -42,7 +44,10 @@ permissions:
 
 jobs:
   verify:
-    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.publish) }}
+    permissions:
+      contents: read
+      attestations: read
+    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
     name: Verify OAC publisher contracts and dry-run every profile
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -84,6 +89,9 @@ jobs:
       - name: Dry-run every closed profile against the Hub
         env:
           EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          OAC_PULL_NUMBER: ${{ github.event.pull_request.number }}
+          RELEASE_PREFLIGHT: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
           SOURCE_REVISION: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           BASE_REVISION: ${{ github.event.pull_request.base.sha }}
           # Pull requests do not receive HUGGING_FACE_HUB_TOKEN. That secret is
@@ -91,7 +99,7 @@ jobs:
           # head. Anonymous reads still produce reports/*-dry-run.json, so the
           # upload below keeps if-no-files-found: error. A workflow_dispatch
           # dry-run may use the secret only as the private-target read fallback.
-          HF_READONLY_TOKEN: ${{ github.event_name == 'workflow_dispatch' && secrets.HUGGING_FACE_HUB_TOKEN || '' }}
+          HF_READONLY_TOKEN: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !inputs.publish && secrets.HUGGING_FACE_HUB_TOKEN || '' }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${SOURCE_REVISION}"
@@ -103,32 +111,44 @@ jobs:
             # pinned here; the locked main writer pins it before any effect.
             git fetch --no-tags --depth=1 origin "${BASE_REVISION}"
             expect=(--expect-delta-since "${BASE_REVISION}")
+          elif [ "${RELEASE_PREFLIGHT}" = true ]; then
+            expect=(--release-preflight)
+          elif [ "${RELEASE_PREFLIGHT}" = false ]; then
+            # Main-only inspection must check the reviewed parents and bytes.
+            expect=(--expect-delta-since "${SOURCE_REVISION}")
+          else
+            echo "Missing or ambiguous release mode" >&2
+            exit 1
           fi
+          failed=0
           for profile in oac-v1-model oac-v1-dataset oac-v2-model; do
             reconciliation=()
-            if [ "${EVENT_NAME}" = "pull_request" ] && [ "${profile}" = 'oac-v1-model' ]; then
+            if [ "${RELEASE_PREFLIGHT}" = false ] && [ "${profile}" = 'oac-v1-model' ]; then
               # Prove the reviewed live v1 card parent while the README-only
               # reconciliation awaits the explicit main publish dispatch.
               reconciliation=(--reviewed-parent-approval docs/oac-v1-card-parent-2026-12-20.json)
             fi
-            if [ "${EVENT_NAME}" = "pull_request" ] && [ "${profile}" = 'oac-v2-model' ]; then
+            if [ "${RELEASE_PREFLIGHT}" = false ] && [ "${profile}" = 'oac-v2-model' ]; then
               # Prove all accepted source/parent bytes while the card awaits dispatch.
               # Candidate package changes still require normal base parity.
               reconciliation=(--reviewed-parent-approval docs/oac-v2-card-parent-2026-10-13.json)
             fi
-            if [ "${EVENT_NAME}" = "pull_request" ] && [ "${profile}" = 'oac-v1-dataset' ]; then
+            if [ "${RELEASE_PREFLIGHT}" = false ] && [ "${profile}" = 'oac-v1-dataset' ]; then
               # Prove the reviewed adoption of the live holo card bytes while the
               # two-file governed rotation awaits the explicit main publish dispatch.
               reconciliation=(--reviewed-parent-approval docs/oac-v1-dataset-holo-adoption-2026-11-30.json)
             fi
-            python tools/publish_oac_hub.py \
+            if ! python tools/publish_oac_hub.py \
               --profile "${profile}" \
               --source-revision "${SOURCE_REVISION}" \
               "${expect[@]}" \
               "${reconciliation[@]}" \
-              --report "reports/${profile}-dry-run.json"
+              --report "reports/${profile}-dry-run.json"; then
+              failed=1
+            fi
           done
           git diff --check
+          exit "${failed}"
 
       - name: Summarize the expected Hub effect
         if: always()
@@ -138,15 +158,15 @@ jobs:
           import json
           from pathlib import Path
 
-          print("| profile | Hub repo | state | parent | delta | Hub equals base |")
-          print("| --- | --- | --- | --- | --- | --- |")
+          print("| profile | Hub repo | state | parent | delta | Hub equals base | Duplicate metadata headers |")
+          print("| --- | --- | --- | --- | --- | --- | --- |")
           for path in sorted(Path("reports").glob("*-dry-run.json")):
               report = json.loads(path.read_text(encoding="utf-8"))
               base = (report.get("expected_delta_since") or {}).get("hub_equals_base", "-")
               print(
                   f"| {report['profile']} | {report['target']['repo_id']} | {report['state']} "
                   f"| {report['parent_revision']} | {', '.join(report['delta'] or []) or '-'} "
-                  f"| {base} |"
+                  f"| {base} | {report.get('multiple_metadata_headers', '-')} |"
               )
           PY
 
@@ -160,6 +180,7 @@ jobs:
           retention-days: 30
 
   publish-oac-v1-model:
+    needs: [verify]
     if: >-
       github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch' && inputs.publish
@@ -254,6 +275,7 @@ jobs:
             --profile oac-v1-model \
             --source-revision "${GITHUB_SHA}" \
             --publish \
+            --expect-reviewed-card docs/oac-v1-card-parent-2026-12-20.json \
             --report reports/oac-v1-model-publication.json
 
       - name: Export the verified Hub revision
@@ -280,6 +302,7 @@ jobs:
           retention-days: 90
 
   publish-oac-v1-dataset:
+    needs: [verify]
     if: >-
       github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch' && inputs.publish
@@ -374,6 +397,7 @@ jobs:
             --profile oac-v1-dataset \
             --source-revision "${GITHUB_SHA}" \
             --publish \
+            --expect-reviewed-dataset \
             --report reports/oac-v1-dataset-publication.json
 
       - name: Export the verified Hub revision
@@ -400,6 +424,7 @@ jobs:
           retention-days: 90
 
   publish-oac-v2-model:
+    needs: [verify]
     if: >-
       github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch' && inputs.publish
@@ -487,18 +512,14 @@ jobs:
             --report reports/oac-v2-model-credential.json
 
       - name: Correct only the card at the reviewed parent and verify every Hub byte
-        # Reviewed parent is the exact live Hub head recorded in
-        # docs/oac-v2-card-parent-2026-10-13.json. The only delta the publisher
-        # writes from this parent remains the source-owned README.
-        # The only delta the publisher writes from this parent remains the
-        # source-owned README.
+        # Derive the write precondition from the same receipt used by verification.
         run: |
           set -euo pipefail
           python tools/publish_oac_hub.py \
             --profile oac-v2-model \
             --source-revision "${GITHUB_SHA}" \
             --publish \
-            --expect-parent 01928dbd94c8d79ea603b4c403425e692a66aaa9 \
+            --expect-reviewed-card docs/oac-v2-card-parent-2026-10-13.json \
             --report reports/oac-v2-model-publication.json
 
       - name: Export the verified Hub revision
