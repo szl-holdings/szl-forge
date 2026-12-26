@@ -70,13 +70,14 @@ does not establish model quality or serving readiness.
 
 ## Reproduce
 
-Run from the repository root on Linux with Python 3.11 or 3.12. The first pass checks imports with Torch absent. The second checks the pinned CPU wheel, then runs the offline fixture suites. Both commands return JSON and exit nonzero on an environment mismatch.
+Run from the repository root on Linux with Python 3.11 or 3.12 and Node on PATH. Each invocation creates a fresh qualification directory. The replay writes a count and skip report for each suite and rejects incomplete runs. The first pass checks imports with Torch absent. The second checks the pinned CPU wheel, then runs the offline fixture suites. Both commands return JSON and exit nonzero on an environment mismatch.
 
 ```bash
 set -e
 candidate=operational/evidence_lab_qualification/2026-12-25-transformers-525-candidate-01
-python3 -m venv .candidate-venv
-py=.candidate-venv/bin/python
+qualification=$(mktemp -d)
+python3 -m venv "$qualification/venv"
+py="$qualification/venv/bin/python"
 "$py" -m pip install --require-hashes --only-binary=:all: -r "$candidate/requirements-candidate.lock.txt"
 "$py" -m pip check
 export HF_HUB_OFFLINE=1 CUDA_VISIBLE_DEVICES=''
@@ -84,7 +85,7 @@ export HF_HUB_OFFLINE=1 CUDA_VISIBLE_DEVICES=''
 "$py" -m pip install --only-binary=:all: 'torch==2.11.0+cpu' --index-url https://download.pytorch.org/whl/cpu
 "$py" -m pip check
 "$py" -I -B "$candidate/api_compat_check.py" --torch-mode cpu
-"$py" -I -B operational/evidence_lab/frontier.py test
+"$py" -I -B .github/scripts/evidence_lab_contracts.py "$qualification/reports"
 uvx pip-audit -r "$candidate/requirements-candidate.lock.txt" --no-deps
 ```
 
