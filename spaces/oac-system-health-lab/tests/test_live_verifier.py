@@ -30,7 +30,7 @@ class FakeTransport:
         status = 200
         if path == "/healthz":
             value = {"alive": True, "state": "READY", "receipt_minted": False}
-        elif path == "/readyz":
+        elif path in ("/readyz", "/health"):
             value = {"state": "READY", "error": None, "receipt_minted": False}
         elif path == "/api/build-info":
             value = {
@@ -122,22 +122,22 @@ class LiveVerifierTests(unittest.TestCase):
             report = live.verify_live(**arguments)
         return report, transport
 
-    def test_seven_checks_include_real_scoring_contract_and_rejection(self):
+    def test_eight_checks_include_real_scoring_contract_and_rejection(self):
         report, transport = self.verify()
         self.assertTrue(report["complete"])
         self.assertEqual(report["status"], "PASS")
         self.assertEqual(report["synthetic_case_count"], 2)
-        self.assertEqual(len(report["checks"]), 7)
-        self.assertEqual(len(transport.calls), 7)
+        self.assertEqual(len(report["checks"]), 8)
+        self.assertEqual(len(transport.calls), 8)
         self.assertEqual(
-            [method for method, _, _ in transport.calls], ["GET"] * 4 + ["POST"] * 3
+            [method for method, _, _ in transport.calls], ["GET"] * 5 + ["POST"] * 3
         )
         self.assertFalse(report["clinical_use_authorized"])
         self.assertFalse(report["production_promotion_allowed"])
         self.assertFalse(report["training_performed"])
         self.assertEqual(report["observation_scope"], "PUBLIC_SYNTHETIC_PROBE")
-        self.assertEqual(set(transport.calls[4][2]), {"features"})
-        self.assertEqual(len(transport.calls[4][2]["features"]), 8)
+        self.assertEqual(set(transport.calls[5][2]), {"features"})
+        self.assertEqual(len(transport.calls[5][2]["features"]), 8)
         self.assertEqual(
             transport.calls[-1][2]["features"]["patient_id"], live.REJECTION_MARKER
         )
@@ -261,6 +261,16 @@ class LiveVerifierTests(unittest.TestCase):
         self.assertEqual(report["failure"], "READINESS_CONTRACT_MISMATCH")
         self.assertEqual(len(report["checks"]), 1)
 
+    def test_health_must_prove_readiness_before_scoring(self):
+        def transform(_method, path, _payload, _status, value):
+            if path == "/health":
+                value["state"] = "UNAVAILABLE"
+
+        report, transport = self.verify(transform)
+        self.assertFalse(report["complete"])
+        self.assertEqual(report["failure"], "READINESS_CONTRACT_MISMATCH")
+        self.assertTrue(all(method == "GET" for method, _, _ in transport.calls))
+
     def test_json_200_is_not_application_contract(self):
         for body, content_type, status in (
             (b"<html>SPA</html>", "text/html", 200),
@@ -302,7 +312,7 @@ class LiveVerifierTests(unittest.TestCase):
 
                 report, _ = self.verify(transform)
                 self.assertFalse(report["complete"])
-                self.assertEqual(len(report["checks"]), 6)
+                self.assertEqual(len(report["checks"]), 7)
 
     def test_expected_source_is_an_exact_sha_not_main_or_unknown(self):
         for source in ("main", "HEAD", "a" * 39, "A" * 40, "a" * 41):
