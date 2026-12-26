@@ -71,7 +71,22 @@ def collate(pad_id):
     return _c
 
 
+
+def _szl_hold_before_any_access():
+    import sys
+    from pathlib import Path as _P
+    here = _P(__file__).resolve()
+    for parent in [here.parent, *here.parents]:
+        candidate = parent / "tools" / "estate_payload" / "admission_verifier.py"
+        if candidate.is_file():
+            sys.path.insert(0, str(candidate.parent))
+            import admission_verifier as _admission
+            _admission.enforce_training_entry_hold()
+    sys.stderr.write("HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED: no smoke or full training\n")
+    raise SystemExit(3)
+
 def main():
+    _szl_hold_before_any_access()
     ap = argparse.ArgumentParser()
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--smoke", action="store_true")
