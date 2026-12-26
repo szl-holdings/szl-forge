@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# verify_anatomy_pushes.sh — Confirm the 16-figure anatomy bundle lives on every
+# verify_anatomy_pushes.sh — Confirm the four required anatomy PDFs exist on each
 # repo branch where the CTO pushed it.
 
 . "$(dirname "$0")/_lib.sh"
@@ -38,23 +38,25 @@ FAILS=0
 for key in "${!BRANCHES[@]}"; do
   repo="${key%#*}"
   pr="${key#*#}"
-  # Get actual head ref from live PR
-  head=$(gh pr view "$pr" --repo "$SZL_ORG/$repo" --json headRefName -q .headRefName 2>/dev/null || echo "")
-  if [ -z "$head" ]; then
-    err "Could not resolve head branch for $key"
-    printf '| %s | (unresolved) | ❌ |\n' "$key" >> "$OUT"
+  # Resolve once and inspect that immutable recursive tree, including nested bundles.
+  if ! head=$(gh pr view "$pr" --repo "$SZL_ORG/$repo" --json headRefOid -q .headRefOid) ||
+     [[ ! "$head" =~ ^[0-9a-f]{40}$ ]] ||
+     ! tree=$(gh api "/repos/$SZL_ORG/$repo/git/trees/$head?recursive=1") ||
+     ! files=$(jq -ce --arg prefix "${BRANCHES[$key]}/" '
+       if .truncated != false or (.tree|type) != "array" then error("incomplete tree")
+       else [.tree[] | select(.type=="blob") | .path |
+         select(startswith($prefix) or startswith("docs/anatomy/")) |
+         split("/")[-1] | select(endswith(".pdf"))] | unique end
+     ' <<< "$tree"); then
+    err "Could not verify the complete tree for $key"
+    printf '| %s | (unavailable) | UNKNOWN |\n' "$key" >> "$OUT"
     FAILS=$((FAILS+1))
     continue
   fi
-  # List PDFs in docs/anatomy on the branch
-  files=$(gh api "/repos/$SZL_ORG/$repo/contents/docs/anatomy?ref=$head" \
-    --jq '[.[] | select(.name|endswith(".pdf")) | .name]' 2>/dev/null || echo "[]")
   count=$(echo "$files" | jq 'length')
   missing=""
   for fig in "${REQUIRED_FIGURES[@]}"; do
     if ! echo "$files" | jq -e --arg f "$fig" 'index($f)' >/dev/null 2>&1; then
-      # for szl-brand the path may differ; tolerate
-      [ "$repo" = "szl-brand" ] && continue
       missing="$missing $fig"
     fi
   done

@@ -37,15 +37,23 @@ if [ "$OPERATOR" -ne 1 ]; then
   exit 1
 fi
 
+declare -a PRS=()
 case "$WAVE" in
   1)
     LABEL="hygiene"
     # Hygiene PRs were opened by the PM/GHX subagents. Use label or naming convention.
-    QUERY='label:hygiene OR title:"chore: add"'
+    # A live search is for review only, never an implicit merge list.
+    if [ "$EXECUTE" -eq 1 ]; then
+      err "Wave 1 requires an individually reviewed list. Use dry-run to inspect candidates."
+      exit 1
+    fi
+    gh search prs 'label:hygiene OR "chore: add" in:title' --owner "$SZL_ORG" --state open --limit 1000 --json repository,number,title,url
+    exit $?
+
     ;;
   2)
     LABEL="scorecard_security"
-    PRS=("\.github:37" "vsp-otel:6" "vsp-otel:7" "vsp-otel:8" "agi-forecast:6" "agi-forecast:7" "agi-forecast:8" "szl-trust:13" "szl-cookbook:12" "szl-brand:16" "lutar-lean:19")
+    PRS=(".github:37" "vsp-otel:6" "vsp-otel:7" "vsp-otel:8" "agi-forecast:6" "agi-forecast:7" "agi-forecast:8" "szl-trust:13" "szl-cookbook:12" "szl-brand:16" "lutar-lean:19")
     ;;
   3)
     LABEL="ci_wire"
@@ -68,27 +76,33 @@ esac
 hdr "Wave $WAVE: $LABEL"
 log "Mode: $([ "$EXECUTE" -eq 1 ] && echo EXECUTE || echo DRY-RUN)"
 
-if [ "${#PRS[@]:-0}" -gt 0 ]; then
-  for entry in "${PRS[@]}"; do
-    IFS=':' read -r repo num <<< "$entry"
-    info=$(gh pr view "$num" --repo "$SZL_ORG/$repo" --json title,isDraft,mergeStateStatus,statusCheckRollup 2>/dev/null || echo '{}')
-    title=$(echo "$info" | jq -r '.title // "?"')
-    draft=$(echo "$info" | jq -r '.isDraft // false')
-    state=$(echo "$info" | jq -r '.mergeStateStatus // "?"')
-    log "$repo#$num [$state, draft=$draft] $title"
-    if [ "$EXECUTE" -eq 1 ]; then
-      if [ "$draft" = "true" ]; then
-        gh pr ready "$num" --repo "$SZL_ORG/$repo" && ok "Marked ready: $repo#$num"
-      fi
-      if gh pr merge "$num" --repo "$SZL_ORG/$repo" --squash --auto --delete-branch; then
-        ok "Queued merge: $repo#$num"
-      else
-        err "Failed to merge: $repo#$num"
-      fi
+failures=0
+for entry in "${PRS[@]}"; do
+  IFS=':' read -r repo num <<< "$entry"
+  if ! info=$(gh pr view "$num" --repo "$SZL_ORG/$repo" --json title,state,isDraft,headRefOid,mergeStateStatus,reviewDecision,statusCheckRollup); then
+    err "Cannot inspect $repo#$num"
+    failures=$((failures+1))
+    continue
+  fi
+  log "$repo#$num $(jq -r '.title' <<< "$info")"
+  if ! jq -e '
+    .state == "OPEN" and .isDraft == false and .mergeStateStatus == "CLEAN" and
+    (.reviewDecision == "APPROVED" or .reviewDecision == "" or .reviewDecision == null) and
+    (.headRefOid | test("^[0-9a-f]{40}$")) and
+    (.statusCheckRollup | type == "array" and
+      any((.conclusion // .state) == "SUCCESS") and
+      all((.conclusion // .state) as $s | $s == "SUCCESS" or $s == "SKIPPED" or $s == "NEUTRAL"))
+  ' <<< "$info" >/dev/null; then
+    err "Ineligible or unverified: $repo#$num"
+    failures=$((failures+1))
+    continue
+  fi
+  if [ "$EXECUTE" -eq 1 ]; then
+    head=$(jq -r .headRefOid <<< "$info")
+    if ! gh pr merge "$num" --repo "$SZL_ORG/$repo" --squash --match-head-commit "$head"; then
+      err "Failed to merge: $repo#$num"
+      failures=$((failures+1))
     fi
-  done
-else
-  warn "Wave $WAVE uses a label/title query — review UNIFIED_OPERATOR_HANDOFF.md and merge interactively."
-fi
-
-[ "$EXECUTE" -eq 1 ] || warn "Dry-run only. Re-run with --execute to actually merge."
+  fi
+done
+[ "$failures" -eq 0 ]
