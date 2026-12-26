@@ -13,6 +13,24 @@ def workflow():
     return yaml.load(path.read_text(), Loader=yaml.BaseLoader)
 
 
+def test_documented_cpu_install_matches_constraints_and_ci():
+    lab = REPO / "model-lab"
+    constraints = (lab / "constraints-test.txt").read_text(encoding="utf-8")
+    pins = re.findall(r"^torch==\S+$", constraints, flags=re.MULTILINE)
+    assert len(pins) == 1 and pins[0].endswith("+cpu")
+    readme = (lab / "README.md").read_text(encoding="utf-8")
+    commands = "\n".join(
+        step.get("run", "") for step in workflow()["jobs"]["test"]["steps"]
+    )
+    for instructions in (readme, commands):
+        installs = re.findall(
+            r"""python -m pip install ['"]?(torch==[^'"\s]+)['"]? """
+            r"--index-url https://download\.pytorch\.org/whl/cpu(?=\s|$)",
+            instructions,
+        )
+        assert installs == pins
+
+
 def test_workflow_prs_never_get_publication_credentials():
     data = workflow()
     assert data["permissions"] == {"contents": "read"}
