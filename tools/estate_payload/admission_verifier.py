@@ -943,7 +943,7 @@ def enforce_training_entry_hold():
     --confirm-binding, and SZL_CONFIRM_BINDINGS grant nothing.
     """
     sys.stderr.write("HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED: no smoke or full training\n")
-    raise SystemExit("HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED: no smoke or full training")
+    raise SystemExit(HOLD_EXIT)
 
 
 def _parse_args(argv):
@@ -999,8 +999,7 @@ def main(argv=None):
                 code, receipt = ERROR_EXIT, _receipt(
                     "HOLD", ["BYTES_REQUIRED"], "SIGNATURE_NOT_CHECKED", {}, None, args["verifier_commit"]
                 )
-                _emit(receipt, receipt_path)
-                return code
+                return _emit(receipt, receipt_path, code)
         code, receipt = verify_admission(
             envelope_bytes,
             trust_root_path=args["trust_root"],
@@ -1019,18 +1018,28 @@ def main(argv=None):
     except Exception:
         code = ERROR_EXIT
         receipt = _receipt("HOLD", ["INTERNAL_ERROR"], "SIGNATURE_NOT_CHECKED", {}, None, None)
-    _emit(receipt, receipt_path)
-    return code
+    return _emit(receipt, receipt_path, code)
 
 
-def _emit(receipt, receipt_path):
+def _emit(receipt, receipt_path, code):
     rendered = _canonical(receipt) + b"\n"
-    sys.stdout.buffer.write(rendered)
     if receipt_path:
         try:
             Path(receipt_path).write_bytes(rendered)
         except OSError:
-            pass
+            # A requested receipt that cannot be written is not an admission.
+            receipt = _receipt(
+                "HOLD",
+                ["INTERNAL_ERROR"],
+                "SIGNATURE_NOT_CHECKED",
+                {},
+                None,
+                receipt.get("verifier_commit"),
+            )
+            sys.stdout.buffer.write(_canonical(receipt) + b"\n")
+            return ERROR_EXIT
+    sys.stdout.buffer.write(rendered)
+    return code
 
 
 if __name__ == "__main__":

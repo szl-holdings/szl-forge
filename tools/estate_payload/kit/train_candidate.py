@@ -77,11 +77,15 @@ def require_training_admission():
         _admission.enforce_training_entry_hold()
     except SystemExit as exc:
         if exc.code == 3 or (isinstance(exc.code, str) and "HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED" in exc.code):
-            raise SystemExit("HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED: no smoke or full training")
+            import sys as _hold_sys
+            _hold_sys.stderr.write("HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED: no smoke or full training\n")
+            raise SystemExit(3)
         raise
     except Exception:
         pass
-    raise SystemExit("HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED: no smoke or full training")
+    import sys as _hold_sys
+    _hold_sys.stderr.write("HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED: no smoke or full training\n")
+    raise SystemExit(3)
 
 
 def main():

@@ -592,9 +592,39 @@ class EntryHoldTests(unittest.TestCase):
                 text=True,
                 env={**os.environ, "SZL_CONFIRM_BINDINGS": "1"},
             )
-            self.assertNotEqual(proc.returncode, 0, rel + proc.stderr + proc.stdout)
+            self.assertEqual(proc.returncode, 3, rel + proc.stderr + proc.stdout)
             combined = proc.stderr + proc.stdout
             self.assertIn("HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED", combined, rel + combined)
+
+    def test_receipt_write_failure_is_hold_exit_4(self):
+        fx_tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(fx_tmp.cleanup)
+        fx = Fixture(fx_tmp.name)
+        envelope = fx.root / "envelope.json"
+        envelope.write_bytes(fx.envelope())
+        blocked = fx.root / "receipt-dir"
+        blocked.mkdir()
+        cmd = [
+            sys.executable, "-B", str(VERIFIER),
+            "--envelope", str(envelope),
+            "--trust-root", str(fx.root / "trust.json"),
+            "--trust-root-sha256", fx.pins["trust"],
+            "--revocation-list", str(fx.root / "revocation.json"),
+            "--revocation-list-sha256", fx.pins["revocation"],
+            "--nonce-ledger", str(fx.root / "nonce.json"),
+            "--nonce-ledger-sha256", fx.pins["nonce"],
+            "--expected-context", str(fx.root / "expected.json"),
+            "--expected-context-sha256", fx.pins["expected"],
+            "--verifier-commit", "aa" * 20,
+            "--receipt", str(blocked),
+        ]
+        proc = subprocess.run(cmd, capture_output=True)
+        self.assertEqual(proc.returncode, 4, proc.stdout + proc.stderr)
+        receipt = json.loads(proc.stdout.decode("utf-8"))
+        self.assertEqual(receipt["decision"], "HOLD")
+        self.assertIn("INTERNAL_ERROR", receipt["reason_codes"])
+        self.assertTrue(blocked.is_dir())
+        self.assertEqual(list(blocked.iterdir()), [])
 
     def test_entrypoints_enumerated(self):
         found = sorted(str(p.relative_to(REPO)) for p in (REPO / "frontier").glob("*/train_candidate.py"))
