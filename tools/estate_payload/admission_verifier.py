@@ -943,7 +943,7 @@ def enforce_training_entry_hold():
     --confirm-binding, and SZL_CONFIRM_BINDINGS grant nothing.
     """
     sys.stderr.write("HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED: no smoke or full training\n")
-    raise SystemExit(HOLD_EXIT)
+    raise SystemExit("HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED: no smoke or full training")
 
 
 def _parse_args(argv):

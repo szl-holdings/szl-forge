@@ -238,7 +238,7 @@ class Fixture:
 
 class AdmissionMatrix(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(dir="/dev/shm/chakana-exec-20261226")
+        self.tmp = tempfile.TemporaryDirectory()
         self.fx = Fixture(self.tmp.name)
 
     def tearDown(self):

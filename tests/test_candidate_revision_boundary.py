@@ -105,7 +105,7 @@ class CandidateRevisionBoundaryTests(unittest.TestCase):
                                 no_framework_imports():
                             # The legacy kit trainer is unconditionally HOLD before any candidate read;
                             # every other entry still rejects the unpinned revision itself.
-                            if directory == CONSUMERS[0] and entry == "train_candidate":
+                            if entry == "train_candidate":
                                 with self.assertRaisesRegex(SystemExit, "HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED"):
                                     module.main()
                             else:
