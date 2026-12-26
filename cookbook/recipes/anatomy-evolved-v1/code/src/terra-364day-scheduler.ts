@@ -22,12 +22,14 @@ export interface EnochDate {
 
 export function gregorianToEnoch(date: Date): EnochDate {
   const elapsedMs = date.getTime() - ENOCH_EPOCH_MS;
+  if (!Number.isFinite(elapsedMs)) throw new RangeError("Invalid date");
   const elapsedDays = Math.floor(elapsedMs / 86400000);
   const year = Math.floor(elapsedDays / ENOCH_YEAR_DAYS) + 1;
-  const dayOfYear = (elapsedDays % ENOCH_YEAR_DAYS) + 1;
+  const dayOfYear = ((elapsedDays % ENOCH_YEAR_DAYS + ENOCH_YEAR_DAYS) % ENOCH_YEAR_DAYS) + 1;
   const weekOfYear = Math.ceil(dayOfYear / ENOCH_WEEK_DAYS);
   const dayOfWeek = ((dayOfYear - 1) % ENOCH_WEEK_DAYS) + 1;
-  const month = Math.ceil(dayOfYear / 30);
+  // In this recipe days 361–364 extend the final month.
+  const month = Math.min(12, Math.ceil(dayOfYear / 30));
   return { year, dayOfYear, weekOfYear, dayOfWeek, month };
 }
 

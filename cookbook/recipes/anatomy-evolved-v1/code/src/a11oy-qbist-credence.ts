@@ -4,9 +4,6 @@
  * STATUS: TUTORIAL FIXTURE — runnable copy for the recipe smoke tests.
  *   The CANONICAL implementation is:
  *     a11oy/web/packages/a11oy-core/src/quantum/qbist_credence.ts
- *   The canonical version adds input validation, throws on degenerate
- *   evidence (Z ≤ 0), and verifies Dutch-book coherence (Σ=1 AND all ≥ 0),
- *   not just normalization.
  *
  * Source: Fuchs & Schack (2013), Rev. Mod. Phys. 85, 1693
  *         Fuchs, Mermin, Schack (2014), arXiv:1311.5253
@@ -29,6 +26,7 @@ export class QBistCredenceManager {
 
   /** Initialize agent credence (uniform prior) */
   init(agentId: string, nOutcomes: number): Credence {
+    if (!Number.isSafeInteger(nOutcomes) || nOutcomes <= 0) throw new RangeError("Invalid hypothesis count");
     const c: Credence = {
       agentId,
       priorWeights: Array(nOutcomes).fill(1 / nOutcomes),
@@ -41,14 +39,30 @@ export class QBistCredenceManager {
     return c;
   }
 
-  /** Update credence via Born-rule-inspired Bayesian update */
-  update(agentId: string, likelihoods: number[], observedOutcome: number): Credence {
+  /**
+   * Each matrix row gives P(observation | hypothesis) for one observation.
+   * A single vector is the binary shorthand for the likelihood of observation
+   * zero. Its complement is the likelihood of observation one.
+   */
+  update(agentId: string, likelihoods: number[] | number[][], observedOutcome: number): Credence {
     const c = this.credences.get(agentId);
     if (!c) throw new Error(`Unknown agent: ${agentId}`);
     const prior = c.posteriorWeights;
-    const unnorm = prior.map((p, i) => p * likelihoods[i]);
+    const table = Array.isArray(likelihoods[0])
+      ? likelihoods as number[][]
+      : [likelihoods as number[], (likelihoods as number[]).map(p => 1 - p)];
+    if (!Number.isSafeInteger(observedOutcome) || observedOutcome < 0 || observedOutcome >= table.length) {
+      throw new RangeError("Observation outside the likelihood table");
+    }
+    if (!table.every(row => Array.isArray(row) && row.length === prior.length &&
+          row.every(p => Number.isFinite(p) && p >= 0 && p <= 1)) ||
+        prior.some((_, i) => Math.abs(table.reduce((sum, row) => sum + row[i], 0) - 1) > 1e-9)) {
+      throw new RangeError("Expected one probability distribution per hypothesis");
+    }
+    const unnorm = prior.map((p, i) => p * table[observedOutcome][i]);
     const Z = unnorm.reduce((a, b) => a + b, 0);
-    const posterior = unnorm.map(u => u / (Z + 1e-12));
+    if (!Number.isFinite(Z) || Z <= 0) throw new RangeError("Observation has no support");
+    const posterior = unnorm.map(u => u / Z);
     const updated: Credence = {
       ...c,
       priorWeights: prior,

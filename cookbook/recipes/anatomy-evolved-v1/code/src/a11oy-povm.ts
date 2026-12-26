@@ -14,7 +14,7 @@
 export interface POVMElement {
   id: string;
   label: string;
-  probability: number;   // p(m) = tr(ρ E_m)
+  // Probabilities are available only after applying an input state.
   operator: number[][];  // E_m — 2×2 positive semidefinite matrix
 }
 
@@ -36,22 +36,19 @@ export interface POVMVerdict {
  *  Σ E_m = I  ✓
  */
 export function buildCanonicalPolicyPOVM(alpha: number, beta: number): POVM {
-  if (alpha < 0 || alpha > 1) throw new Error("α must be in [0,1]");
-  if (beta < 0 || beta > 1) throw new Error("β must be in [0,1]");
+  if (!Number.isFinite(alpha) || alpha < 0 || alpha > 1) throw new RangeError("α must be in [0,1]");
+  if (!Number.isFinite(beta) || beta < 0 || beta > 1) throw new RangeError("β must be in [0,1]");
   const elements: POVMElement[] = [
     {
       id: "ACCEPT", label: "Accept",
-      probability: alpha,
       operator: [[alpha, 0], [0, 0]],
     },
     {
       id: "ABSTAIN", label: "Abstain",
-      probability: (1 - alpha) + (1 - beta) - 1, // tr(E_ABSTAIN) / 2 not meaningful here
       operator: [[1 - alpha, 0], [0, 1 - beta]],
     },
     {
       id: "REJECT", label: "Reject",
-      probability: beta,
       operator: [[0, 0], [0, beta]],
     },
   ];
@@ -76,6 +73,13 @@ export function verifyPOVMCompleteness(elements: POVMElement[]): boolean {
 
 /** Apply POVM to a density matrix ρ and return verdicts */
 export function applyPOVM(povm: POVM, rho: number[][]): POVMVerdict[] {
+  if (rho.length !== 2 || !rho.every(row => Array.isArray(row) && row.length === 2 && row.every(Number.isFinite))) {
+    throw new RangeError("Expected a finite 2×2 real density matrix");
+  }
+  const [[a, b], [c, d]] = rho;
+  if (a < 0 || d < 0 || Math.abs(a + d - 1) > 1e-9 || Math.abs(b - c) > 1e-9 || a * d - b * c < -1e-9) {
+    throw new RangeError("Expected a symmetric positive semidefinite state with unit trace");
+  }
   return povm.elements.map(el => {
     // p(m) = tr(ρ E_m) = Σ_ij ρ_ij (E_m)_ji
     let p = 0;
