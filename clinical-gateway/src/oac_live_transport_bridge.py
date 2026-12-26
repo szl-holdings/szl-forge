@@ -739,7 +739,8 @@ class MLLPReceiverBase(BaseTransport):
         ).strip()
         self.required_message_type = _safe_hl7_field(required_message_type, "", 64) or None
 
-    def _send_ack(self, connection: socket.socket, frame: bytes, code: str, error: str) -> bool:
+    def _ack_and_continue(self, connection: socket.socket, frame: bytes, code: str, error: str) -> bool:
+        """Send one ACK and report whether another frame may be consumed."""
         try:
             connection.sendall(
                 build_mllp_ack(
@@ -749,7 +750,7 @@ class MLLPReceiverBase(BaseTransport):
                     version_override=self.required_hl7_version,
                 )
             )
-            return True
+            return not self.single_message_per_connection
         except OSError as exc:
             self._set_error("MLLP_ACK_SEND_FAILED", exc)
             return False
@@ -786,30 +787,30 @@ class MLLPReceiverBase(BaseTransport):
                 if end < 0:
                     if len(buffer) > self.max_frame_bytes + len(MLLP_END):
                         self._record_rejection("MLLP_FRAME_TOO_LARGE")
-                        self._send_ack(connection, buffer, "AR", "MLLP_FRAME_TOO_LARGE")
+                        self._ack_and_continue(connection, buffer, "AR", "MLLP_FRAME_TOO_LARGE")
                         return
                     break
                 frame = buffer[: end + len(MLLP_END)]
                 buffer = buffer[end + len(MLLP_END) :]
                 if len(frame) > self.max_frame_bytes:
                     self._record_rejection("MLLP_FRAME_TOO_LARGE")
-                    if not self._send_ack(connection, frame, "AR", "MLLP_FRAME_TOO_LARGE"):
+                    if not self._ack_and_continue(connection, frame, "AR", "MLLP_FRAME_TOO_LARGE"):
                         return
                     continue
                 envelope = _extract_hl7_envelope(frame)
                 if not envelope.valid:
                     self._record_rejection("INVALID_HL7_ENVELOPE")
-                    if not self._send_ack(connection, frame, "AR", "INVALID_HL7_ENVELOPE"):
+                    if not self._ack_and_continue(connection, frame, "AR", "INVALID_HL7_ENVELOPE"):
                         return
                     continue
                 if self.required_hl7_version and envelope.version != self.required_hl7_version:
                     self._record_rejection("HL7_VERSION_DENIED")
-                    if not self._send_ack(connection, frame, "AR", "HL7_VERSION_DENIED"):
+                    if not self._ack_and_continue(connection, frame, "AR", "HL7_VERSION_DENIED"):
                         return
                     continue
                 if self.required_message_type and envelope.message_type != self.required_message_type:
                     self._record_rejection("HL7_MESSAGE_TYPE_DENIED")
-                    if not self._send_ack(connection, frame, "AR", "HL7_MESSAGE_TYPE_DENIED"):
+                    if not self._ack_and_continue(connection, frame, "AR", "HL7_MESSAGE_TYPE_DENIED"):
                         return
                     continue
                 outcome = self._submit(
@@ -825,9 +826,7 @@ class MLLPReceiverBase(BaseTransport):
                 # Once framing/profile admission succeeds, inability to queue,
                 # store, or process is a host application error (AE), not AR.
                 ack_code = "AA" if outcome.ok else "AE"
-                if not self._send_ack(connection, frame, ack_code, outcome.code):
-                    return
-                if self.single_message_per_connection:
+                if not self._ack_and_continue(connection, frame, ack_code, outcome.code):
                     return
 
 

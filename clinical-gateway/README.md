@@ -179,6 +179,10 @@ ACK handling is bounded as follows:
   type, or the wrong configured HL7 version receives AR.
 - Internal ingest rejection, queue/backpressure, or a stopping transport
   receives AE because the host could not process/store the accepted frame.
+- With `single_message_per_connection` enabled, AA, AE and AR each end the
+  connection. A second frame must arrive on a new connection, even when the
+  first frame was rejected. Multi-message listeners may continue after AR
+  for a complete frame if the ACK was sent successfully.
 - MSA-2 echoes the inbound MSH-10. AE and AR include an ERR segment with a local
   error code.
 

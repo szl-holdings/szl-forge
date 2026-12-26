@@ -207,6 +207,27 @@ class RuntimeThrottleTests(unittest.TestCase):
             send.assert_called_once()
             sleep.assert_not_called()
 
+    def test_obsolete_asctime_http_date_is_interpreted_as_utc(self):
+        response = mock.MagicMock()
+        response.__enter__.return_value = response
+        response.status = 200
+        response.read.return_value = b'{"output":"verified"}'
+        with (
+            mock.patch.object(bindings.urllib.request, "urlopen", side_effect=[
+                self.error(retry_after="Thu Jan  1 00:00:45 1970"), response,
+            ]) as send,
+            mock.patch.object(bindings.time, "time", return_value=0.0),
+            mock.patch.object(bindings.time, "sleep") as sleep,
+        ):
+            self.assertEqual(bindings._json_request(self.URL), {"output": "verified"})
+        sleep.assert_called_once_with(45.0)
+        self.assertEqual(send.call_count, 2)
+
+    def test_non_http_naive_date_preserves_fallback(self):
+        error = self.error(retry_after="Thu, 01 Jan 1970 00:00:45")
+        with mock.patch.object(bindings.time, "time", return_value=0.0):
+            self.assertEqual(bindings._runtime_retry_delay(error, 0.8), 0.8)
+
 
 class PublishModelSourceBindingsTests(unittest.TestCase):
     def test_qwen_adapter_contract_pins_immutable_hub_and_actual_base(self) -> None:

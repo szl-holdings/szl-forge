@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
-import json
 import os
 import sys
 from pathlib import Path
@@ -84,6 +83,11 @@ def main() -> None:
     parser.add_argument("--max-new-tokens", type=int, default=200)
     args = parser.parse_args()
 
+    model_ids = [name.strip() for name in args.models.split(",")]
+    if not all(model_ids) or len(set(model_ids)) != len(model_ids):
+        fail_closed("EVAL_MODELS_INVALID: require nonempty, distinct model IDs")
+    compat = _compat()
+    compat.require_unused_receipt(args.out)
     if not os.environ.get("HF_TOKEN"):
         fail_closed("HF_TOKEN is not set")
 
@@ -99,13 +103,12 @@ def main() -> None:
         "max_new_tokens": args.max_new_tokens,
         "models": {},
     }
-    for model_id in [m.strip() for m in args.models.split(",") if m.strip()]:
+    for model_id in model_ids:
         print(f"loading {model_id}", flush=True)
         try:
             tokenizer = AutoTokenizer.from_pretrained(
                 model_id, token=os.environ["HF_TOKEN"]
             )
-            compat = _compat()
             model = AutoModelForCausalLM.from_pretrained(
                 model_id,
                 dtype=compat.unsloth_load_kwargs(torch, load_in_4bit=False)["dtype"],
@@ -158,9 +161,8 @@ def main() -> None:
         del model
         torch.cuda.empty_cache()
 
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
-    print(f"receipt written: {args.out}")
+    digest = compat.write_wave_receipt(args.out, receipt)
+    print(f"receipt written: {args.out} sha256={digest}")
 
 
 if __name__ == "__main__":

@@ -121,6 +121,42 @@ class SmokeReadinessTests(unittest.TestCase):
         self.assertEqual(503, terminal["smoke_verification"]["probes"]["/health"]["status"])
 
 
+class SpaceFileDeletionTests(unittest.TestCase):
+    def test_only_the_exact_extra_files_are_removable(self):
+        live = {"app.py", "b.txt", "a.txt"}
+        expected = {"app.py", "new.txt"}
+        self.assertEqual(
+            ["a.txt", "b.txt"],
+            publisher.reconcile_space_file_deletions(live, expected, {"b.txt", "a.txt"}),
+        )
+        self.assertEqual([], publisher.reconcile_space_file_deletions(expected, expected))
+
+    def test_blocked_file_plan_preserves_evidence_before_volume_cleanup(self):
+        for static in (False, True):
+            for approved in (set(), {"gone.txt", "app.py"}):
+                with self.subTest(static=static, approved=approved):
+                    api = Mock()
+                    api.list_repo_files.return_value = ["app.py", "gone.txt"]
+                    plan = {"repo_id": "owner/space", "files": {"app.py": {}}}
+                    with patch("huggingface_hub.HfApi", return_value=api), \
+                            patch.object(publisher, "ensure_space_repository",
+                                         return_value={"parent_revision": REVISION}), \
+                            patch.object(publisher, "clear_legacy_space_volumes") as clear:
+                        with self.assertRaises(publisher.PublishError):
+                            publisher.publish_and_verify(
+                                plan, token="test", source_dir=Path("."), smoke_paths=[],
+                                wait_seconds=5, static=static, clear_space_volumes=True,
+                                approved_delete_paths=approved,
+                            )
+                        clear.assert_not_called()
+                        api.create_commit.assert_not_called()
+                    evidence = plan["file_reconciliation"]
+                    self.assertEqual("BLOCKED", evidence["state"])
+                    self.assertEqual(["gone.txt"], evidence["extra_paths"])
+                    self.assertEqual(sorted(approved), evidence["approved_paths"])
+                    self.assertEqual([], evidence["delete_targets"])
+
+
 class StaticEntryPointTests(unittest.TestCase):
     origin = "https://owner-space.static.hf.space"
 
