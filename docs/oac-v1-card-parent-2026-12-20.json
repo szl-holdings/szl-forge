@@ -8,7 +8,7 @@
   "permitted_delta": [
     "README.md"
   ],
-  "source_revision": "72d2636e78b7fc4ef2ce2735ab7184319220ae31",
+  "source_revision": "e7a94952d2d9aa874ef6d90e486a8a867c436d41",
   "note": "Proposed v1 README transition. Compare the protected base, staged card and immutable Hub snapshot independently. The prior_source_card binds the original base README. The five other files must match across all three. This proposal grants no publication, clinical authority or visibility change.",
   "live_inventory": [
     ".gitattributes",
@@ -64,42 +64,42 @@
     },
     {
       "kind": "source",
-      "revision": "72d2636e78b7fc4ef2ce2735ab7184319220ae31",
+      "revision": "e7a94952d2d9aa874ef6d90e486a8a867c436d41",
       "path": "LICENSE",
       "bytes": 11346,
       "sha256": "145a78cf10c6cfd87e99b94dd7ede2839a9103ba2293e287ed5fdc1674f81ac6"
     },
     {
       "kind": "source",
-      "revision": "72d2636e78b7fc4ef2ce2735ab7184319220ae31",
+      "revision": "e7a94952d2d9aa874ef6d90e486a8a867c436d41",
       "path": "README.md",
-      "bytes": 29159,
-      "sha256": "b8957f14d69e74fcffe7c5445dd02784817b0cbded97f86ad50492709843b7b2"
+      "bytes": 30285,
+      "sha256": "2b52574eac8d683e5a6a19926e64f0a85c48452ea7f62d23ae9ab0d0e1d531f8"
     },
     {
       "kind": "source",
-      "revision": "72d2636e78b7fc4ef2ce2735ab7184319220ae31",
+      "revision": "e7a94952d2d9aa874ef6d90e486a8a867c436d41",
       "path": "artifact_receipt.json",
       "bytes": 2232,
       "sha256": "d38d16799ec65ef9fa1d55535e92577b0d38aade83ffb257522a032404cb7026"
     },
     {
       "kind": "source",
-      "revision": "72d2636e78b7fc4ef2ce2735ab7184319220ae31",
+      "revision": "e7a94952d2d9aa874ef6d90e486a8a867c436d41",
       "path": "example_input.json",
       "bytes": 270,
       "sha256": "afa7c8e5081c682877ad489259592951f854ba2558d409fdcf071ba845d4fb63"
     },
     {
       "kind": "source",
-      "revision": "72d2636e78b7fc4ef2ce2735ab7184319220ae31",
+      "revision": "e7a94952d2d9aa874ef6d90e486a8a867c436d41",
       "path": "model.json",
       "bytes": 2288,
       "sha256": "f111b7fc65db561c80763b25e538366a19bed18526ca881915777487935d9557"
     },
     {
       "kind": "source",
-      "revision": "72d2636e78b7fc4ef2ce2735ab7184319220ae31",
+      "revision": "e7a94952d2d9aa874ef6d90e486a8a867c436d41",
       "path": "oac_operational_health.py",
       "bytes": 17866,
       "sha256": "5e06ddffce9615a12c351e9926e24fefa142c920017b9dc844c584c58517202e"
