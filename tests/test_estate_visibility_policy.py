@@ -19,6 +19,38 @@ SPEC.loader.exec_module(visibility)
 NOW = datetime(2026, 12, 14, tzinfo=timezone.utc)
 
 
+
+def complete_manifest(*rows, state="COMPLETE_OBSERVED_SCOPE", scope="TOKEN_VISIBLE"):
+    built = []
+    for name, private, kind in rows:
+        built.append({
+            "type": kind,
+            "asset": f"SZLHOLDINGS/{name}",
+            "private": private,
+            "metadata_state": "AVAILABLE",
+            "unavailable_fields": [],
+            "revision_state": "PINNED",
+            "hub_revision": "a" * 40,
+        })
+    by_type = {kind: sum(item["type"] == kind for item in built) for kind in ("model", "dataset", "space", "kernel")}
+    return {
+        "schema": "szl.estate-alignment-manifest/v2",
+        "artifact_estate": "huggingface.co/SZLHOLDINGS",
+        "inventory_state": state,
+        "collection_scope": scope,
+        "rows": built,
+        "counts": {
+            "total": len(built),
+            "by_type": by_type,
+            "metadata_unavailable": 0,
+            "revision_unavailable": 0,
+        },
+        "collection": {
+            kind: {"state": "COMPLETE", "pages": 1, "observed_rows": by_type[kind], "detail_failures": 0}
+            for kind in by_type
+        },
+    }
+
 def key(name, kind="model"):
     return f"{kind}/SZLHOLDINGS/{name}"
 
@@ -284,7 +316,7 @@ def _write(path, payload):
 def test_cli_passes_a_fully_declared_private_estate(tmp_path, capsys):
     args = [
         "--manifest",
-        str(_write(tmp_path / "m.json", manifest(row("hidden", True)))),
+        str(_write(tmp_path / "m.json", complete_manifest(row("hidden", True)))),
         "--policy",
         str(_write(tmp_path / "p.json", policy())),
         "--output",
@@ -353,3 +385,31 @@ def test_cli_refuses_an_anonymous_collection(tmp_path, capsys):
     ]
     assert visibility.main(args) == 2
     assert "not TOKEN_VISIBLE" in capsys.readouterr().out
+
+
+def test_claimed_complete_without_coverage_is_hold(tmp_path, capsys):
+    args = [
+        "--manifest", str(_write(tmp_path / "m.json", manifest(row("hidden", True)))),
+        "--policy", str(_write(tmp_path / "p.json", policy())),
+        "--output", str(tmp_path / "r.json"),
+    ]
+    assert visibility.main(args) == 2
+    assert json.loads((tmp_path / "r.json").read_text())["state"] == "HOLD"
+    capsys.readouterr()
+
+
+def test_empty_collection_is_not_a_pass(tmp_path, capsys):
+    doc = complete_manifest()
+    args = [
+        "--manifest", str(_write(tmp_path / "m.json", doc)),
+        "--policy", str(_write(tmp_path / "p.json", policy())),
+        "--output", str(tmp_path / "r.json"),
+    ]
+    assert visibility.main(args) == 2
+    capsys.readouterr()
+
+
+def test_count_mismatch_is_incomplete(tmp_path):
+    doc = complete_manifest(row("hidden", True))
+    doc["counts"]["total"] = 9
+    assert visibility.complete_inventory(doc) is False

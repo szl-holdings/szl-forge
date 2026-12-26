@@ -14,6 +14,41 @@ from types import SimpleNamespace
 import pytest
 
 
+
+def _admission_config(directory, kind):
+    import json
+    directory = Path(directory)
+    doc = {
+        "schema": "szl.forge.wave-admission/v1",
+        "kind": kind,
+        "rights": "ADMITTED_FOR_TRAINING" if kind == "dpo" else "ADMITTED_FOR_EVALUATION",
+        "recipe_sha256": "a" * 64,
+        "authorization": {
+            "decision": "ALLOW",
+            "scope": kind,
+            "expires_at": "2099-01-01T00:00:00Z",
+            "revoked": False,
+        },
+    }
+    if kind == "dpo":
+        doc.update({
+            "model": {"id": "ExampleOrg/student", "revision": "b" * 40},
+            "dataset": {"id": "ExampleOrg/data", "revision": "c" * 40},
+            "train_sha256": "d" * 64,
+            "holdout_sha256": "e" * 64,
+            "preference_fields": ["prompt", "chosen", "rejected"],
+        })
+    else:
+        doc.update({
+            "models": [{"id": "org/test", "revision": "b" * 40}],
+            "scorer": "verbatim",
+            "template": "chat",
+            "decoding": "greedy",
+        })
+    path = directory / f"{kind}-admission.json"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    return path
+
 def _load(name):
     path = Path(__file__).resolve().parents[1] / "training" / f"{name}.py"
     spec = importlib.util.spec_from_file_location(name, path)
@@ -115,10 +150,15 @@ def test_contending_writers_and_idempotent_replay(tmp_path):
 def test_eval_cannot_silently_drop_requested_models(tmp_path, monkeypatch, capsys, models):
     path = tmp_path / "out.json"
     monkeypatch.delenv("HF_TOKEN", raising=False)
-    monkeypatch.setattr(sys, "argv", ["eval", "--models", models, "--out", str(path)])
+    cfg = _admission_config(tmp_path, "eval")
+    import json
+    doc = json.loads(cfg.read_text())
+    doc["models"] = [{"id": part.strip(), "revision": "b" * 40} for part in models.split(",")] if models else []
+    cfg.write_text(json.dumps(doc))
+    monkeypatch.setattr(sys, "argv", ["eval", "--config", str(cfg), "--out", str(path)])
     with pytest.raises(SystemExit):
         _load("eval_wave").main()
-    assert "EVAL_MODELS_INVALID" in capsys.readouterr().err
+    assert "EVAL_ADMISSION_REJECTED" in capsys.readouterr().err
     assert not path.exists()
 
 
@@ -126,9 +166,9 @@ def test_eval_cannot_silently_drop_requested_models(tmp_path, monkeypatch, capsy
 def test_prior_receipt_stops_before_model_access(tmp_path, monkeypatch, entrypoint):
     path = tmp_path / "train-receipt.json"
     path.write_bytes(b"preserve")
-    args = ["--models", "org/test", "--out", str(path)]
+    args = ["--config", str(_admission_config(tmp_path, "eval")), "--out", str(path)]
     if entrypoint == "dpo_wave":
-        args = ["--model", "org/test", "--dataset", "org/data", "--out", str(tmp_path)]
+        args = ["--config", str(_admission_config(tmp_path, "dpo")), "--out", str(tmp_path)]
     monkeypatch.delenv("HF_TOKEN", raising=False)
     monkeypatch.setattr(sys, "argv", [entrypoint, *args])
     with pytest.raises(FileExistsError, match="RECEIPT_EXISTS"):

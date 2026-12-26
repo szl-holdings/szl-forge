@@ -37,6 +37,41 @@ def _load(name: str, path: Path):
 CONTRACT = _load("szl_launch_contract_under_test", ROOT / "training" / "launch_contract.py")
 TRAIN = _load("szl_train_wave_under_test", ROOT / "training" / "train_wave.py")
 DPO = _load("szl_dpo_wave_under_test", ROOT / "training" / "dpo_wave.py")
+
+def _admission_config(directory, kind):
+    import json
+    directory = Path(directory)
+    doc = {
+        "schema": "szl.forge.wave-admission/v1",
+        "kind": kind,
+        "rights": "ADMITTED_FOR_TRAINING" if kind == "dpo" else "ADMITTED_FOR_EVALUATION",
+        "recipe_sha256": "a" * 64,
+        "authorization": {
+            "decision": "ALLOW",
+            "scope": kind,
+            "expires_at": "2099-01-01T00:00:00Z",
+            "revoked": False,
+        },
+    }
+    if kind == "dpo":
+        doc.update({
+            "model": {"id": "ExampleOrg/student", "revision": "b" * 40},
+            "dataset": {"id": "ExampleOrg/data", "revision": "c" * 40},
+            "train_sha256": "d" * 64,
+            "holdout_sha256": "e" * 64,
+            "preference_fields": ["prompt", "chosen", "rejected"],
+        })
+    else:
+        doc.update({
+            "models": [{"id": "org/test", "revision": "b" * 40}],
+            "scorer": "verbatim",
+            "template": "chat",
+            "decoding": "greedy",
+        })
+    path = directory / f"{kind}-admission.json"
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    return path
+
 PREFLIGHT = _load("szl_training_preflight_under_test", ROOT / "training" / "preflight" / "preflight.py")
 sys.path.insert(0, str(ROOT / "tools"))
 import forge_preflight
@@ -383,8 +418,8 @@ def test_dpo_publication_request_refused_before_model_import(
     else:
         monkeypatch.delenv("HF_TOKEN", raising=False)
     monkeypatch.setattr(sys, "argv", [
-        "dpo_wave.py", "--model", "ExampleOrg/student",
-        "--dataset", "ExampleOrg/data", "--out", str(tmp_path / "out"),
+        "dpo_wave.py", "--config", str(_admission_config(tmp_path, "dpo")),
+        "--out", str(tmp_path / "out"),
         "--repo-id", "ExampleOrg/target",
     ])
     with pytest.raises(SystemExit) as caught:
@@ -399,8 +434,8 @@ def test_local_dpo_retains_prerequisite_checks(
 ):
     monkeypatch.delenv("HF_TOKEN", raising=False)
     monkeypatch.setattr(sys, "argv", [
-        "dpo_wave.py", "--model", "ExampleOrg/student",
-        "--dataset", "ExampleOrg/data", "--out", str(tmp_path / "out"),
+        "dpo_wave.py", "--config", str(_admission_config(tmp_path, "dpo")),
+        "--out", str(tmp_path / "out"),
     ])
     with pytest.raises(SystemExit) as caught:
         DPO.main()

@@ -54,7 +54,34 @@ def _checkpoint_usable(path: Path) -> bool:
     return any((path / name).is_file() for name in _CHECKPOINT_WEIGHTS)
 
 
+def _checkpoint_manifests():
+    path = Path(__file__).resolve().parent / "checkpoint_manifest.py"
+    spec = importlib.util.spec_from_file_location("szl_checkpoint_manifest", path)
+    if spec is None or spec.loader is None:
+        fail_closed(f"CHECKPOINT_MANIFEST_UNREADABLE: missing {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def _select_resume_checkpoint(out: Path, resume_from_checkpoint) -> Path | None:
+    """Resume only from the committed, hash-verified checkpoint pointer.
+
+    The numerically greatest directory name is not a resume identity. A
+    best-effort fresh start is allowed only when no checkpoint directory exists.
+    """
+    if not resume_from_checkpoint:
+        return None
+    selected, reason = _checkpoint_manifests().select_verified_resume(Path(out))
+    if selected is not None:
+        return selected
+    if reason == "NO_CHECKPOINT" and resume_from_checkpoint == "best-effort":
+        print("resume best-effort: no checkpoint-*; starting a separate fresh run")
+        return None
+    fail_closed(f"RESUME_CHECKPOINT_UNVERIFIED: {reason}")
+
+
+def _select_resume_checkpoint_by_directory_name(out: Path, resume_from_checkpoint) -> Path | None:
     if not resume_from_checkpoint:
         return None
     usable: list[tuple[int, Path]] = []
@@ -428,6 +455,27 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
 
     if args["log_repo_id"]:
         threading.Thread(target=_forward_logs, daemon=True).start()
+
+    # FORGE-02: commit a hash manifest whenever the trainer finishes saving a checkpoint.
+    import hashlib as _hashlib
+    from transformers import TrainerCallback
+
+    _recipe = _hashlib.sha256(
+        json.dumps(decision.get("config"), sort_keys=True, default=str).encode()
+    ).hexdigest()
+    _job = Path(args["out"]).name
+
+    class _CheckpointManifestCallback(TrainerCallback):
+        def on_save(self, args_, state, control, **kwargs):
+            checkpoint = Path(args_.output_dir) / f"checkpoint-{state.global_step}"
+            if checkpoint.is_dir() and not checkpoint.is_symlink():
+                _checkpoint_manifests().commit_manifest(
+                    checkpoint,
+                    {"step": int(state.global_step), "job_id": _job, "recipe_sha256": _recipe},
+                )
+            return control
+
+    trainer.add_callback(_CheckpointManifestCallback())
 
     resume_checkpoint = _select_resume_checkpoint(
         Path(args["out"]), args["resume_from_checkpoint"]

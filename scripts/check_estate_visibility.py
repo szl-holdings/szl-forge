@@ -112,6 +112,60 @@ def observe(manifest):
     return observed, manifest.get("inventory_state"), manifest.get("collection_scope")
 
 
+
+def complete_inventory(manifest):
+    """Cross-check a v2 collection against its typed rows. Zero rows is not a pass."""
+    rows = manifest.get("rows")
+    counts = manifest.get("counts")
+    coverage = manifest.get("collection")
+    if (
+        manifest.get("schema") != "szl.estate-alignment-manifest/v2"
+        or manifest.get("artifact_estate") != "huggingface.co/SZLHOLDINGS"
+        or manifest.get("inventory_state") != "COMPLETE_OBSERVED_SCOPE"
+        or not isinstance(rows, list)
+        or not rows
+        or not isinstance(counts, dict)
+        or not isinstance(coverage, dict)
+        or set(coverage) != TYPES
+    ):
+        return False
+
+    def exact(value, expected):
+        return type(value) is int and value == expected
+
+    by_type = counts.get("by_type")
+    if (
+        not isinstance(by_type, dict)
+        or set(by_type) != TYPES
+        or not exact(counts.get("total"), len(rows))
+        or not exact(counts.get("metadata_unavailable"), 0)
+        or not exact(counts.get("revision_unavailable"), 0)
+    ):
+        return False
+    for kind in TYPES:
+        section = coverage[kind]
+        size = sum(isinstance(row, dict) and row.get("type") == kind for row in rows)
+        if (
+            not isinstance(section, dict)
+            or section.get("state") != "COMPLETE"
+            or type(section.get("pages")) is not int
+            or section["pages"] < 1
+            or not exact(section.get("observed_rows"), size)
+            or not exact(by_type[kind], size)
+            or (kind == "kernel" and not exact(section.get("detail_failures"), 0))
+        ):
+            return False
+    return all(
+        isinstance(row, dict)
+        and row.get("metadata_state") == "AVAILABLE"
+        and row.get("unavailable_fields") == []
+        and row.get("revision_state") == "PINNED"
+        and isinstance(row.get("hub_revision"), str)
+        and re.fullmatch(r"[0-9a-fA-F]{40}", row["hub_revision"])
+        for row in rows
+    )
+
+
 def check(observed, allow, deadlines, now):
     """Every public asset needs a declared contract or a live review deadline."""
     undeclared, expired, allowlisted_but_private = [], [], []
@@ -160,7 +214,7 @@ def main(argv=None):
     result = check(observed, allow, deadlines, dt.datetime.now(dt.timezone.utc))
 
     violations = len(result["undeclared_public"]) + len(result["expired_public_review"])
-    incomplete = inventory_state != "COMPLETE_OBSERVED_SCOPE"
+    incomplete = not complete_inventory(manifest)
     anonymous = scope != "TOKEN_VISIBLE"
     state = "HOLD" if (violations or incomplete or anonymous) else "PASS"
     document = {
