@@ -205,7 +205,7 @@ def verify(url, lab_root, run_id, receipt):
     require(before.get("asset_sha256") == assets, "Preview asset mismatch")
     require(before.get("threshold") == calibration["threshold"], "Preview calibration threshold mismatch")
     expected_packages = {"torch": result["runtime"]["torch"], "transformers": result["runtime"]["transformers"],
-                         "huggingface-hub": "1.29.0", "tokenizers": "0.23.2"}
+                         "huggingface-hub": "2.4.0", "tokenizers": "0.23.3"}
     require(before.get("runtime_packages") == expected_packages, "Preview runtime-package binding mismatch")
     require(before.get("documents") == len(documents), "Preview document count mismatch")
     check("readiness_current_source_and_runtime_binding", "Live status matches current wrapper, assets, frozen result and runtime versions.")
