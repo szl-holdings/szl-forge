@@ -18,13 +18,13 @@ No trained weights are included. Test optimizer runs use synthetic fixtures only
 
 ## Install and inspect locally
 
-Use an isolated Python 3.11/3.12 environment. The existing CUDA environments and
+Use an isolated Linux CPU environment with Python 3.11 or 3.12. The existing CUDA environments and
 owner workloads must not be modified to install this small CPU module.
 
 ```bash
 python -m venv ../szl-model-lab-venv
 # Activate the virtual environment using the command appropriate for your shell.
-python -m pip install 'torch==2.14.0+cpu' --index-url https://download.pytorch.org/whl/cpu
+python -m pip install 'torch==2.14.1+cpu' --index-url https://download.pytorch.org/whl/cpu
 python -m pip install -c model-lab/constraints-test.txt -e 'model-lab[test]'
 szl-model-lab plan
 python -m pytest -q -c model-lab/pyproject.toml model-lab/tests
