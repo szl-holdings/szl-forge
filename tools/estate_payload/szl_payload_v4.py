@@ -14,7 +14,7 @@ Lanes (each records OK or BLOCKED with a trace; the others keep running):
   corpora      -> finds local owner corpora (JSONL) and validates their record shape with the candidate kit library
   candidates   -> writes a complete fail-closed training kit (frontier-candidate idiom) for every model with no
                   trainer anywhere; binds local corpora by digest; opens ONE pull request against szl-forge
-  train        -> on this machine: qualify -> curriculum/leakage -> train (smoke|full) -> evaluate -> export -> card
+  train        -> HOLD: no legacy runtime/model subprocesses
   reports      -> SCORECARD.md, CODEX-v4.md, CODEX-PR-REPAIRS.md, OWNER-GPU-RUNBOOK.md, CSVs, summary.json
 
 It is not a publisher, a scheduler, a merge queue, or a promotion authority. It never force-pushes, never bypasses
@@ -50,7 +50,6 @@ REPAIR = os.environ.get("SZL_REPAIR") == "1"
 COMMENT = os.environ.get("SZL_COMMENT_PRS", "1") == "1"
 OPEN_PR = os.environ.get("SZL_OPEN_TRAINING_PR") == "1"
 TRAIN_MODE = os.environ.get("SZL_TRAIN_MODE", "smoke").lower()
-CONFIRM = os.environ.get("SZL_CONFIRM_BINDINGS") == "1"
 CLONE = os.environ.get("SZL_CLONE") == "1"
 KIT_DIR = pathlib.Path(os.environ.get("SZL_KIT_DIR") or (pathlib.Path(__file__).resolve().parent / "kit"))
 DATE = dt.datetime.now().strftime("%Y%m%d")
@@ -1349,9 +1348,9 @@ def gen_candidate(m, corpora, est, existing=None, repo_dir=None):
     else:
         bound = bind_corpus(name, corpora)
         rows = bound["rows"] if bound else 0
-        td = {"origin": "LOCAL_OWNER_CORPUS" if bound else "UNBOUND", "binding_status": "BOUND_LOCAL" if bound else "UNBOUND",
+        td = {"origin": "LOCAL_DISCOVERY_CANDIDATE" if bound else "UNBOUND", "binding_status": "PROPOSED_LOCAL" if bound else "UNBOUND",
               "binding_mode": "HEURISTIC_TOKEN_MATCH_LATEST_VERSION" if bound else None, "confirmed_by_owner": False,
-              "rights": "OPERATOR_DECLARED" if bound else "UNDECLARED",
+              "rights": "UNVERIFIED" if bound else "UNDECLARED",
               "files": bound["files"] if bound else {}, "candidates_observed": (bound or {}).get("alternatives", []),
               "rights_boundary": "Only project-authored or rights-documented rows are admitted. Dev/test rows, Brain rows, OSINT rows, "
                                  "third-party private data and other-model outputs are excluded from gradients.",
@@ -1367,6 +1366,7 @@ def gen_candidate(m, corpora, est, existing=None, repo_dir=None):
                             "role": "FROZEN_COMPARATOR_NOT_WEIGHT_INITIALIZATION"},
             "actual_training_base": {"repo_id": base, "revision": base_sha, "license": base_lic, "selection": sel, "load_in_4bit": True},
             "training_data": td, "training_recipe": recipe, "runtime_lock": (existing or {}).get("runtime_lock") or {},
+             "training_admission": {"state": "HOLD", "reason": "PER_CANDIDATE_REVIEW_NOT_WIRED"},
             "evaluation_protocol": {"do_sample": False, "structured_max_new_tokens": 512, "refusal_max_new_tokens": 128,
                                     "required_strict_case_improvement_over_predecessor": 1,
                                     "claim_scope": "Project-authored, committed, preregistered suite evaluated by the author; "
@@ -1555,47 +1555,13 @@ def run_step(py, folder, script, args, timeout):
 
 
 def train_lane(cands):
+    """Do not invoke runtime or model subprocesses without a trusted admission verifier."""
     if TRAIN_MODE == "off":
         return [{"candidate": c["candidate"], "mode": "off", "outcome": "TRAIN_MODE_OFF"} for c in cands]
-    py, info = find_train_python()
-    out = []
-    if not py:
-        for c in cands:
-            out.append({"candidate": c["candidate"], "mode": TRAIN_MODE, "outcome": "BLOCKED_NO_QUALIFIED_CUDA_ENV",
-                        "detail": "no venv with torch+CUDA, transformers and peft found under ~/szl-*/.venv; set SZL_TRAIN_PY"})
-        return out
-    log(f"training python: {py} {info}")
-    llama = os.environ.get("SZL_LLAMA_CPP")
-    for c in cands:
-        folder = pathlib.Path(c["folder"])
-        row = {"candidate": c["candidate"], "mode": TRAIN_MODE, "python": py, "steps": []}
-        if c["binding"] not in ("BOUND_LOCAL", "BOUND_IN_REPO"):
-            row["outcome"] = "SKIPPED_UNBOUND_CURRICULUM"
-            out.append(row)
-            continue
-        plan = [("qualify_runtime.py", [], 900), ("curriculum.py", [], 900),
-                ("train_candidate.py", ["--smoke"] if TRAIN_MODE == "smoke" else ["--full"] + (["--confirm-binding"] if CONFIRM else []),
-                 2400 if TRAIN_MODE == "smoke" else 6 * 3600),
-                ("evaluate_candidate.py", ["--split", "auto"] + (["--limit", "24"] if TRAIN_MODE == "smoke" else []), 3 * 3600)]
-        if llama:
-            plan.append(("export_gguf.py", ["--llama-cpp", llama], 3 * 3600))
-        plan.append(("render_card.py", [], 300))
-        row["outcome"] = "COMPLETED"
-        for script, args, timeout in plan:
-            log(f"[{c['candidate']}] {script} {' '.join(args)}")
-            code, tail, secs = run_step(py, folder, script, args, timeout)
-            row["steps"].append({"step": script, "exit": code, "seconds": secs})
-            if code != 0:
-                row["outcome"] = f"STOPPED_AT_{script}_EXIT_{code}"
-                row["detail"] = tail
-                break
-        for name in ("training_report.json", "evaluation_report.json", "gate_results.json"):
-            p = folder / "out" / name
-            if p.is_file():
-                j = json.loads(p.read_text(encoding="utf-8"))
-                row[name.split(".")[0]] = {k: j.get(k) for k in ("state", "finalTrainLoss", "adapterSha256", "release_gate", "gate_verdict", "promotion") if k in j}
-        out.append(row)
-    return out
+    return [{"candidate": c["candidate"], "mode": TRAIN_MODE,
+             "outcome": "HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED",
+             "detail": "Neither smoke nor full training is authorized by this legacy runner."}
+            for c in cands]
 
 
 # ------------------------------------------------------------------ reports
@@ -1657,15 +1623,11 @@ def reports(est, A, Q, P, R, C, T):
                     f"- Payload action: {r.get('action')}", f"- Brief: `{r['brief']}`", ""]
     (RUN / "CODEX-PR-REPAIRS.md").write_text("\n".join(repairs) + "\n", encoding="utf-8")
 
-    runbook = ["# Owner GPU runbook", "", f"Generated {now()}. Exact commands, in order, per generated candidate. Run in a qualified venv "
-               "(torch+CUDA, transformers, peft; unsloth optional). Smoke proves the path; full needs a confirmed binding.", ""]
+    runbook = ["# Candidate review runbook — training HOLD", "",
+               f"Generated {now()}. No runtime/model work is admitted by this legacy runner.", ""]
     for c in C:
-        runbook += [f"## {c['candidate']}", "", f"Folder: `{c['folder']}` | predecessor `{c['model']}` | base `{c['base']}` ({c['base_selection']}) | "
-                    f"binding {c['binding']} ({c['rows']} rows)", "", "```powershell", f"Set-Location -LiteralPath '{c['folder']}'",
-                    "python qualify_runtime.py", "python curriculum.py", "python train_candidate.py --smoke",
-                    "python train_candidate.py --full --confirm-binding", "python evaluate_candidate.py --split dev",
-                    "python evaluate_candidate.py --split test", "python export_gguf.py --llama-cpp <path-to-llama.cpp>", "python render_card.py",
-                    "python -m pytest -q test_candidate_contract.py", "```", ""]
+        runbook += [f"## {c['candidate']}", "", f"Binding: {c['binding']} ({c['rows']} rows).",
+                    "Admission: HOLD. Independent per-candidate review and verified execution authority required.", ""]
     (RUN / "OWNER-GPU-RUNBOOK.md").write_text("\n".join(runbook) + "\n", encoding="utf-8")
 
     has_trainer = [m for m in M if m["sft_plan"] == "HAS_TRAINER"]
@@ -1681,7 +1643,7 @@ Generated {now()} by payload {VERSION}. All numbers come from this run's live di
 ## Doctrine (non-negotiable)
 
 1. No fabricated metrics, evidence, provenance, runtime state, or novelty claims.
-2. No training on synthetic-fixture, unlicensed, or untraceable data; local owner corpora carry rights=OPERATOR_DECLARED until documented.
+2. No training on synthetic-fixture, unlicensed, or untraceable data; heuristic corpus matches carry rights=UNVERIFIED and are discovery only.
 3. No promotion without a fresh passing twelve-gate receipt plus owner-signed envelopes and independent inference check.
 4. No red, pending, draft, or HOLD merges. Never bypass branch protection, signatures, or required checks.
 5. Never overwrite a public release; every candidate targets a new repository id with the predecessor as frozen comparator.
@@ -1697,16 +1659,14 @@ Models with an existing trainer (do not add a second one; close their gaps in pl
 
 ## Generated candidates ({len(C)})
 
-Each candidate folder is a complete fail-closed kit (qualify -> curriculum/leakage -> train -> evaluate -> export -> card -> tests)
-in the frontier-candidate idiom. It trains an isolated challenger into a NEW target id; the predecessor is a frozen comparator.
-UNBOUND candidates need a project-authored or rights-documented curriculum before any GPU time.
+Each candidate folder is source/reference scaffolding, not training authority. The legacy training route is HOLD.
+A separately reviewed verifier must bind rights, exact dataset/split evidence and execution authority.
 
 {mdt(["Candidate", "Predecessor", "Base @ revision", "Binding", "Rows"], [[c["candidate"], c["model"], f"{c['base']} @ {c['base_revision']}", c["binding"], c["rows"]] for c in C])}
 
 ## Training runs observed on this machine ({len(T)})
 
-A smoke run proves the path on owner metal; it is not a challenger. A full run yields TRAINED_CHALLENGER_UNSIGNED;
-sign with the owner signer, then evaluate on the preregistered test split with --comparator before any publication decision.
+Both smoke and full are HOLD in this legacy runner; no training or evaluation evidence is implied.
 
 {mdt(["Candidate", "Mode", "Outcome", "Release gate"], [[t["candidate"], t["mode"], t.get("outcome"), (t.get("evaluation_report") or {}).get("release_gate")] for t in T])}
 

@@ -78,14 +78,26 @@ PROBES = [
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--models", required=True, help="Comma-separated HF model ids")
+    parser.add_argument(
+        "--config",
+        required=True,
+        type=Path,
+        help="Eval admission manifest (szl.forge.wave-admission/v1); bare --models is not a launch path",
+    )
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--max-new-tokens", type=int, default=200)
     args = parser.parse_args()
 
-    model_ids = [name.strip() for name in args.models.split(",")]
-    if not all(model_ids) or len(set(model_ids)) != len(model_ids):
-        fail_closed("EVAL_MODELS_INVALID: require nonempty, distinct model IDs")
+    admission_path = Path(__file__).resolve().parent / "wave_admission.py"
+    spec = importlib.util.spec_from_file_location("szl_wave_admission", admission_path)
+    if spec is None or spec.loader is None:
+        fail_closed(f"ADMISSION_UNREADABLE: missing {admission_path}")
+    admission = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(admission)
+    decision = admission.evaluate_path(args.config, expected_kind="eval")
+    if not decision["ok"]:
+        fail_closed("EVAL_ADMISSION_REJECTED: " + ",".join(decision["codes"]))
+    model_pins = decision["models"]
     compat = _compat()
     compat.require_unused_receipt(args.out)
     if not os.environ.get("HF_TOKEN"):
@@ -100,20 +112,29 @@ def main() -> None:
 
     receipt = {
         "schema": "szl.model-eval/v1",
+        "admission_schema": decision["schema"],
+        "model_pins": model_pins,
         "max_new_tokens": args.max_new_tokens,
         "models": {},
     }
-    for model_id in model_ids:
+    for pin in model_pins:
+        if pin["kind"] == "hub":
+            model_id = pin["id"]
+            revision_kwargs = {"revision": pin["revision"]}
+        else:
+            model_id = pin["path"]
+            revision_kwargs = {}
         print(f"loading {model_id}", flush=True)
         try:
             tokenizer = AutoTokenizer.from_pretrained(
-                model_id, token=os.environ["HF_TOKEN"]
+                model_id, token=os.environ["HF_TOKEN"], **revision_kwargs
             )
             model = AutoModelForCausalLM.from_pretrained(
                 model_id,
                 dtype=compat.unsloth_load_kwargs(torch, load_in_4bit=False)["dtype"],
                 device_map="cuda",
                 token=os.environ["HF_TOKEN"],
+                **revision_kwargs,
             )
             compat.require_chat_template(tokenizer)
             compat.require_padding_token(tokenizer)

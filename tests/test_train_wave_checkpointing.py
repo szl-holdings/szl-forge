@@ -23,6 +23,8 @@ def load(name: str, path: str):
 
 
 TRAIN = load("szl_train_ckpt", "training/train_wave.py")
+MANIFESTS = load("szl_ckpt_manifest", "training/checkpoint_manifest.py")
+
 
 
 class TestCheckpointCadence(unittest.TestCase):
@@ -132,6 +134,7 @@ class TestResumeSelection(unittest.TestCase):
     def test_highest_step_wins_numerically(self):
         self.make("checkpoint-9")
         expected = self.make("checkpoint-10")
+        MANIFESTS.commit_manifest(expected, {"step": 10, "job_id": "job", "recipe_sha256": "a" * 64})
         self.assertEqual(TRAIN._select_resume_checkpoint(self.out, True), expected)
 
     def test_non_numeric_names_are_ignored(self):
@@ -139,17 +142,20 @@ class TestResumeSelection(unittest.TestCase):
         (self.out / "checkpoint-400-incomplete").mkdir()
         (self.out / "checkpoint-").mkdir()
         expected = self.make("checkpoint-25")
+        MANIFESTS.commit_manifest(expected, {"step": 25, "job_id": "job", "recipe_sha256": "a" * 64})
         self.assertEqual(TRAIN._select_resume_checkpoint(self.out, True), expected)
 
     def test_partial_newest_falls_back_to_older_complete(self):
         expected = self.make("checkpoint-100")
         self.make("checkpoint-200", state=None)
+        MANIFESTS.commit_manifest(expected, {"step": 100, "job_id": "job", "recipe_sha256": "a" * 64})
         self.assertEqual(TRAIN._select_resume_checkpoint(self.out, True), expected)
 
     def test_missing_weights_and_bad_state_are_unusable(self):
         expected = self.make("checkpoint-50")
         self.make("checkpoint-500", weights=None)
         self.make("checkpoint-600", state="{not json")
+        MANIFESTS.commit_manifest(expected, {"step": 50, "job_id": "job", "recipe_sha256": "a" * 64})
         self.assertEqual(TRAIN._select_resume_checkpoint(self.out, True), expected)
 
     def test_strict_resume_without_checkpoint_fails_closed(self):
@@ -166,9 +172,22 @@ class TestResumeSelection(unittest.TestCase):
 
     def test_best_effort_resume_still_uses_usable_checkpoint(self):
         expected = self.make("checkpoint-200")
+        MANIFESTS.commit_manifest(expected, {"step": 200, "job_id": "job", "recipe_sha256": "a" * 64})
         self.assertEqual(
             TRAIN._select_resume_checkpoint(self.out, "best-effort"), expected
         )
+
+    def test_unverified_directory_name_is_not_resumed(self):
+        self.make("checkpoint-300")
+        with self.assertRaises(SystemExit):
+            TRAIN._select_resume_checkpoint(self.out, True)
+
+    def test_altered_checkpoint_bytes_are_rejected(self):
+        expected = self.make("checkpoint-40")
+        MANIFESTS.commit_manifest(expected, {"step": 40, "job_id": "job", "recipe_sha256": "a" * 64})
+        (expected / "adapter_model.safetensors").write_bytes(b"tampered")
+        with self.assertRaises(SystemExit):
+            TRAIN._select_resume_checkpoint(self.out, True)
 
     def test_receipt_records_resume_decision(self):
         source = (ROOT / "training/train_wave.py").read_text()
