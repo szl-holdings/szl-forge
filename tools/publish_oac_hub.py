@@ -22,6 +22,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -759,6 +760,89 @@ def assert_dataset_release(profile: HubProfile, report: dict[str, Any],
         raise PublicationRefused("dataset release bytes or inventory differ")
 
 
+def verify_observation(subject: bytes, base: str) -> bool:
+    """Require a GitHub-hosted signature from the exact protected source."""
+    workflow = ".github/workflows/oac-private-observation.yml"
+    identity = f"https://github.com/{SOURCE_REPOSITORY}/{workflow}@refs/heads/main"
+    with tempfile.TemporaryDirectory(prefix="oac-observation-") as root:
+        target = Path(root) / "oac-private-observation.json"
+        target.write_bytes(subject)
+        try:
+            result = subprocess.run([
+                "gh", "attestation", "verify", str(target), "--repo", SOURCE_REPOSITORY,
+                "--cert-identity", identity,
+                "--cert-oidc-issuer", "https://token.actions.githubusercontent.com",
+                "--source-ref", "refs/heads/main", "--source-digest", require_sha(base),
+                "--signer-digest", base, "--deny-self-hosted-runners",
+                "--predicate-type", "https://szl-holdings.github.io/oac/private-observation/v1",
+                "--format", "json",
+            ], cwd=root, capture_output=True, timeout=35, check=False)
+            verified = json.loads(result.stdout) if result.returncode == 0 else None
+            if not isinstance(verified, list):
+                return False
+            for record in verified:
+                evidence = record["verificationResult"]
+                statement = evidence["statement"]
+                if (evidence["verifiedTimestamps"]
+                        and statement["predicateType"] == "https://szl-holdings.github.io/oac/private-observation/v1"
+                        and statement["predicate"].get("scope") == "private-v1-byte-observation-only"
+                        and statement["predicate"].get("publication_authorized") is False
+                        and len(statement["subject"]) == 1
+                        and statement["subject"][0]["digest"]["sha256"] == sha256_bytes(subject)):
+                    return True
+            return False
+        except (ValueError, KeyError, TypeError, AttributeError, OSError, subprocess.TimeoutExpired):
+            return False
+
+
+def private_observation(profile: HubProfile, source: str, base: str, report: dict[str, Any],
+                        approval: dict[str, Any], env: Mapping[str, str]) -> None:
+    """Read-only v1 proof for a single pull request. Never an input to a writer."""
+    number = env.get("OAC_PULL_NUMBER", "")
+    if (profile != PROFILES["oac-v1-model"] or report.get("mode") != "dry_run"
+            or env.get("GITHUB_EVENT_NAME") != "pull_request"
+            or env.get("GITHUB_REPOSITORY") != SOURCE_REPOSITORY
+            or env.get("GITHUB_BASE_REF") != "main"
+            or not re.fullmatch("[1-9][0-9]{0,8}", number)
+            or env.get("GITHUB_REF") != f"refs/pull/{number}/merge"
+            or env.get("BASE_REVISION") != require_sha(base)
+            or env.get("SOURCE_REVISION") != require_sha(source)
+            or approval.get("profile") != profile.key or approval.get("target") != profile.repo_id):
+        raise PublicationRefused("private observation is outside its PR verification scope")
+    parent = require_sha(approval["reviewed_parent"], "observed parent")
+    rows = [r for r in approval["files"] if r["kind"] == "live"]
+    inventory = sorted(approval["live_inventory"])
+    before = {r["path"]: {"bytes": r["bytes"], "sha256": r["sha256"]} for r in rows}
+    if (set(before) != profile.files or len(rows) != len(before)
+            or any(r["revision"] != parent for r in rows)
+            or inventory != sorted(profile.files | HUB_METADATA)):
+        raise PublicationRefused("private observation has a different closed inventory")
+    measured = {
+        "profile": profile.key, "target": profile.repo_id, "revision": parent,
+        "inventory": inventory,
+        "files": [[k, v["bytes"], v["sha256"]] for k, v in sorted(before.items())],
+    }
+    digest = sha256_bytes(json.dumps(measured, separators=(",", ":")).encode("ascii"))
+    now = int(time.time()) // 300
+    for period in (now, now - 1):
+        subject = ["szl.oac-private-observation/v1", SOURCE_REPOSITORY,
+                   number, source, base, digest, period]
+        if verify_observation(json.dumps(subject, separators=(",", ":")).encode("ascii"), base):
+            if not period <= int(time.time()) // 300 <= period + 1:
+                raise PublicationRefused("private observation expired during verification")
+            break
+    else:
+        raise PublicationRefused("fresh protected-main private v1 attestation required")
+    staged = report["staged"]
+    delta = sorted(p for p in profile.files if staged[p] != before[p])
+    if set(delta) - {"README.md"}:
+        raise PublicationRefused("private observation includes non-card drift")
+    report.update(lookup="protected-main-attestation", target_observation="PRIVATE_ATTESTED",
+                  parent_revision=parent, hub_before=before, hub_files=inventory,
+                  delta=delta, artifacts_unchanged=True, observation_period=period,
+                  state="DELTA" if delta else "NO_CHANGE")
+
+
 def public_card_changes(
     profile: HubProfile, approval: dict[str, Any], parent: str,
     staged: Mapping[str, bytes], live: Mapping[str, bytes],
@@ -901,6 +985,7 @@ def execute(
     write_dataset: dict[str, Any] | None = None,
     release_preflight: bool = False,
     dataset_review: dict[str, Any] | None = None,
+    observation: tuple[str, dict[str, Any], Mapping[str, str]] | None = None,
     fresh_main: Callable[[str], None] | None = None,
     git: Callable[[list[str]], bytes] | None = None,
     auth_api: Any = None,
@@ -914,6 +999,9 @@ def execute(
     Publication never touches the fallback.
     """
     require_sha(source_revision, "source revision")
+    if observation and (publish or release_preflight or allow_create_grant
+                        or auth_api is not None or expected_parent is not None):
+        raise PublicationRefused("private observation is restricted to anonymous dry runs")
     if release_preflight:
         if (publish or auth_api is not None or auth_read_file is not None
                 or (write_card is None) == (write_dataset is None)):
@@ -978,6 +1066,10 @@ def execute(
                 target_api = auth_api
                 target_read = auth_read_file or read_file
                 report["lookup"] = "authenticated-fallback"
+    if info is None and observation is not None:
+        base, approved, env = observation
+        private_observation(profile, source_revision, base, report, approved, env)
+        return report
     if info is None:
         # The Hub uses one not-found exception for missing and inaccessible
         # private repositories. An anonymous read proves neither condition.
@@ -1315,6 +1407,10 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
                 write_card=write_card, write_dataset=write_dataset,
                 release_preflight=args.release_preflight,
                 dataset_review=approval if profile.key == "oac-v1-dataset" else None,
+                observation=(args.expect_delta_since.strip(), approval, environ)
+                if (profile.key == "oac-v1-model" and approval is not None
+                    and args.expect_delta_since and environ.get("GITHUB_EVENT_NAME") == "pull_request"
+                    and not args.publish and not args.release_preflight) else None,
                 auth_api=None if fallback_clients is None else fallback_clients["api"],
                 auth_read_file=None if fallback_clients is None else fallback_clients["read_file"],
             )
@@ -1323,7 +1419,11 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
         if args.expect_delta_since:
             assert_expected_delta(profile, args.expect_delta_since.strip(), source_revision, report,
                                   reviewed_parent=approval)
-            if report["expected_delta_since"].get("reviewed_reconciliation"):
+            if report.get("lookup") == "protected-main-attestation":
+                if not report["observation_period"] <= int(time.time()) // 300 <= report["observation_period"] + 1:
+                    raise PublicationRefused("private observation expired during reconciliation")
+                report["expected_delta_since"]["verification"] = "SIGNED_PRIVATE_OBSERVATION"
+            elif report["expected_delta_since"].get("reviewed_reconciliation"):
                 used_fallback = report.get("lookup") == "authenticated-fallback"
                 confirm_clients = fallback_clients if used_fallback else clients
                 if confirm_clients is None:
@@ -1344,7 +1444,7 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
         report["state"] = "FAILED"
         report["failure_type"] = type(error).__name__
         report["failure_sha256"] = sha256_bytes(str(error).encode("utf-8"))
-    if report.get("lookup") == "authenticated-fallback":
+    if report.get("lookup") in {"authenticated-fallback", "protected-main-attestation"}:
         # Both the job log and its artifact are public. Never serialize private
         # file names, hashes, provider details or messages from refusal paths.
         report = {

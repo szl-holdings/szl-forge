@@ -44,6 +44,9 @@ permissions:
 
 jobs:
   verify:
+    permissions:
+      contents: read
+      attestations: read
     if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}
     name: Verify OAC publisher contracts and dry-run every profile
     runs-on: ubuntu-24.04
@@ -86,6 +89,8 @@ jobs:
       - name: Dry-run every closed profile against the Hub
         env:
           EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          OAC_PULL_NUMBER: ${{ github.event.pull_request.number }}
           RELEASE_PREFLIGHT: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
           SOURCE_REVISION: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
           BASE_REVISION: ${{ github.event.pull_request.base.sha }}

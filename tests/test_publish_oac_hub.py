@@ -324,7 +324,8 @@ def test_workflow_permissions_triggers_and_main_only_dispatch() -> None:
     data = workflow()
     triggers = data.get("on", data.get(True))
     assert data["permissions"] == {"contents": "read"}
-    assert all("permissions" not in job for job in data["jobs"].values())
+    assert data["jobs"]["verify"]["permissions"] == {"contents": "read", "attestations": "read"}
+    assert all("permissions" not in job for key, job in data["jobs"].items() if key != "verify")
     assert "id-token" not in WORKFLOW.read_text(encoding="utf-8")
     assert triggers["pull_request"] == {"branches": ["main"], "paths": WATCHED_PATHS}
     # Publishing is dispatch-only: push runs failed closed on the parent-commit
@@ -691,6 +692,98 @@ def test_dataset_adoption_checks_every_live_file_and_requires_metadata_repair():
     assert raw.replace(b"\r\n", b"\n").endswith(body)
     with pytest.raises(publisher.PublicationRefused, match="outside replace_paths"):
         publisher.plan_delta(DATASET, {**staged, "README.md": fixed}, staged)
+
+
+def observation_context():
+    return {"GITHUB_EVENT_NAME": "pull_request", "GITHUB_REPOSITORY": publisher.SOURCE_REPOSITORY,
+            "OAC_PULL_NUMBER": "931", "GITHUB_REF": "refs/pull/931/merge", "GITHUB_BASE_REF": "main",
+            "SOURCE_REVISION": SOURCE, "BASE_REVISION": BASE}
+
+
+def test_protected_observation_still_requires_full_byte_comparison(monkeypatch):
+    raw = (ROOT / "docs/oac-v1-card-parent-2026-12-20.json").read_bytes()
+    approval = publisher.parse_reviewed_card_approval(raw)
+    staged = publisher.staged_package(MODEL, real_head())
+    seen = []
+    monkeypatch.setattr(publisher.time, "time", lambda: 9001)
+
+    def verified(subject, base):
+        seen.append(json.loads(subject))
+        return base == BASE
+
+    monkeypatch.setattr(publisher, "verify_observation", verified)
+    report = publisher.base_report(MODEL, SOURCE, False)
+    api = FakeApi(MODEL, None)
+    git = FakeGit({SOURCE: tree(MODEL, staged), BASE: tree(MODEL, staged)})
+    publisher.execute(MODEL, SOURCE, report, api=api, read_file=api.read_file, publish=False,
+                      not_found=Missing, operation_factory=Operation, git=git,
+                      observation=(BASE, approval, observation_context()))
+    assert seen == [["szl.oac-private-observation/v1", "szl-holdings/szl-forge", "931",
+                     SOURCE, BASE, "44d5058359ac01fb220192bcf44f6f4d684d14086a966ff95f94a5e6176b4d2c", 30]]
+    assert report["lookup"] == "protected-main-attestation"
+    assert report["target_observation"] == "PRIVATE_ATTESTED"
+    publisher.assert_expected_delta(MODEL, BASE, SOURCE, report, git=git, reviewed_parent=approval)
+    assert report["expected_delta_since"]["hub_equals_base"] is False
+    assert report["delta"] == ["README.md"]
+    report["staged"]["model.json"]["sha256"] = "0" * 64
+    with pytest.raises(publisher.PublicationRefused):
+        publisher.assert_expected_delta(MODEL, BASE, SOURCE, report, git=git, reviewed_parent=approval)
+    assert api.names() == ["repo_info"]
+
+
+@pytest.mark.parametrize("fault", ["wrong_base", "wrong_head", "wrong_ref", "wrong_event",
+                                   "unsigned", "expired", "publish", "profile", "inventory"])
+def test_private_observation_rejects_mismatched_or_stale_context(monkeypatch, fault):
+    raw = (ROOT / "docs/oac-v1-card-parent-2026-12-20.json").read_bytes()
+    approval = publisher.parse_reviewed_card_approval(raw)
+    env = observation_context()
+    if fault == "wrong_head":
+        env["SOURCE_REVISION"] = NEW
+    if fault == "wrong_base":
+        env["BASE_REVISION"] = NEW
+    if fault == "wrong_ref":
+        env["GITHUB_REF"] = "refs/pull/910/merge"
+    if fault == "wrong_event":
+        env["GITHUB_EVENT_NAME"] = "workflow_dispatch"
+    if fault == "inventory":
+        approval["live_inventory"].append("unknown")
+    monkeypatch.setattr(publisher.time, "time", lambda: 9001)
+    monkeypatch.setattr(publisher, "verify_observation",
+                        lambda subject, _: json.loads(subject)[-1] == 28 if fault == "expired" else fault != "unsigned")
+    profile = V2_MODEL if fault == "profile" else MODEL
+    report = publisher.base_report(profile, SOURCE, fault == "publish")
+    report["staged"] = publisher.evidence_for(package(profile))
+    with pytest.raises(publisher.PublicationRefused):
+        publisher.private_observation(profile, SOURCE, BASE, report, approval, env)
+
+
+@pytest.mark.parametrize(("returncode", "output", "accepted"), [
+    (1, b"[{}]", False), (0, b"[]", False), (0, b"invalid", False), (0, b"[{}]", False), (0, None, True),
+])
+def test_observation_verifier_pins_workflow_source_issuer_and_predicate(
+        monkeypatch, returncode, output, accepted):
+    def run(args, **kwargs):
+        assert args[:3] == ["gh", "attestation", "verify"]
+        assert Path(args[3]).read_bytes() == b"subject"
+        assert args[args.index("--cert-identity") + 1] == (
+            "https://github.com/szl-holdings/szl-forge/.github/workflows/"
+            "oac-private-observation.yml@refs/heads/main"
+        )
+        assert args[args.index("--source-ref") + 1] == "refs/heads/main"
+        assert args[args.index("--source-digest") + 1] == BASE
+        assert args[args.index("--signer-digest") + 1] == BASE
+        assert args[args.index("--cert-oidc-issuer") + 1] == "https://token.actions.githubusercontent.com"
+        assert args[args.index("--predicate-type") + 1].endswith("/oac/private-observation/v1")
+        assert "--deny-self-hosted-runners" in args
+        valid = {"verificationResult": {"verifiedTimestamps": [{"witness": "fixture"}], "statement": {
+            "predicateType": args[args.index("--predicate-type") + 1],
+            "predicate": {"scope": "private-v1-byte-observation-only", "publication_authorized": False},
+            "subject": [{"digest": {"sha256": publisher.sha256_bytes(b"subject")}}],
+        }}}
+        return SimpleNamespace(returncode=returncode, stdout=output if output is not None else json.dumps([valid]))
+
+    monkeypatch.setattr(publisher.subprocess, "run", run)
+    assert publisher.verify_observation(b"subject", BASE) is accepted
 
 
 def test_preflight_proves_the_card_without_requesting_write_operations():
