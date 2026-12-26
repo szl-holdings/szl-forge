@@ -1,0 +1,60 @@
+name: Model Lab Windows archive checks
+
+on:
+  pull_request:
+    paths:
+      - 'model-lab/**'
+      - '.github/workflows/model-lab-windows-archive.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'model-lab/**'
+      - '.github/workflows/model-lab-windows-archive.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  native-archive:
+    name: Windows archive metadata (Python ${{ matrix.python }})
+    runs-on: windows-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      # These stdlib tests use disposable synthetic files. Linux skips both.
+      - name: Require the native metadata and lookup failure regressions to execute
+        shell: python
+        run: |
+          import os
+          import sys
+          import unittest
+          from pathlib import Path
+
+          if os.name != "nt":
+              raise SystemExit("Windows is required for the native metadata contracts")
+          sys.path.insert(0, str(Path("model-lab/tests").resolve()))
+          from test_archive_stage import ArchiveStageTests
+
+          required = {
+              "test_native_cloud_metadata_overrides_masked_python_attributes",
+              "test_native_lookup_errors_do_not_fall_back_to_lstat",
+          }
+          native = {
+              name for name in unittest.defaultTestLoader.getTestCaseNames(ArchiveStageTests)
+              if name.startswith("test_native_")
+          }
+          if not required <= native:
+              raise SystemExit("Required archive regressions are missing")
+          suite = unittest.TestSuite(ArchiveStageTests(name) for name in sorted(native))
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          if not result.wasSuccessful() or result.skipped or result.testsRun != len(native):
+              raise SystemExit("Native archive verification did not complete")
