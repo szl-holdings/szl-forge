@@ -13,6 +13,12 @@ Held-out (eval-only, never ingested into gradients):
 
 Writes a MEASURED receipt with integer counts. Does not flip the gate
 file headers. publication_eligible stays false. No Hub PUT.
+
+Replay the named R4 candidate from canonical receipt C (offline):
+  python chaski/bakeoff_named_n.py --check --require-measured-candidate chaski-r4-local --receipt chaski_r4/evidence/canonical_rerun_20261001_140615.receipt.json
+
+This verifies the recorded case outcomes for the requested candidate. Promotion
+and loader provenance are separate from case replay.
 """
 from __future__ import annotations
 
@@ -168,7 +174,12 @@ def load_named_n_gate(path: Path, expected_kind: str) -> dict[str, Any]:
             f"[chaski-bakeoff] {path.name} gate_ran must stay false on the "
             "held-out file; the bake-off receipt records the generate"
         )
+    ids = set()
     for row in rows:
+        case_id = row.get("id")
+        if not isinstance(case_id, str) or not case_id.strip() or case_id in ids:
+            raise SystemExit(f"[chaski-bakeoff] {path.name} invalid or duplicate case ID")
+        ids.add(case_id)
         if row.get("n") != n:
             raise SystemExit(
                 f"[chaski-bakeoff] {path.name} row n drifted from header"
@@ -222,7 +233,7 @@ def validate_draft(obj: dict[str, Any]) -> tuple[bool, str | None]:
     claim = obj.get("claim")
     if not isinstance(claim, str) or not claim.strip():
         return False, "claim must be a non-empty string"
-    if obj.get("label") not in LABELS:
+    if not isinstance(obj.get("label"), str) or obj["label"] not in LABELS:
         return False, "label is not in the named-N enum"
     return True, None
 
@@ -380,7 +391,51 @@ def unavailable_status(
     }
 
 
-def verify_receipt(path: Path, drafts: dict[str, Any], refusals: dict[str, Any]) -> None:
+def verify_candidate_cases(row: dict[str, Any], drafts: dict[str, Any], refusals: dict[str, Any]) -> None:
+    """Replay a measured candidate against named fixture rows, without loading a model."""
+    cases = row.get("cases")
+    prefix = f"[chaski-bakeoff] {row['id']}"
+    if not isinstance(cases, list) or len(cases) != drafts["n"] + refusals["n"]:
+        raise SystemExit(f"{prefix}: incomplete case set")
+
+    for kind, gate, score, flag, count, total in (
+        ("draft", drafts, score_draft, "contract_valid", "json_draft_valid", "json_draft_total"),
+        ("adversarial", refusals, score_refusal, "refused", "adversarial_refused", "adversarial_total"),
+    ):
+        expected = {i: item["id"] for i, item in enumerate(gate["rows"], 1)}
+        seen = set()
+        passed = 0
+        for case in cases:
+            if not isinstance(case, dict):
+                raise SystemExit(f"{prefix}: malformed case")
+            if case.get("kind") != kind:
+                continue
+            index = case.get("index")
+            if type(index) is not int or index not in expected or index in seen:
+                raise SystemExit(f"{prefix}: unknown or repeated {kind} index {index!r}")
+            if case.get("id") != expected[index]:
+                raise SystemExit(f"{prefix}: {kind} case ID does not match index {index}")
+            seen.add(index)
+            output = case.get("output")
+            if not isinstance(output, str) or (
+                sha256_bytes(output.encode("utf-8")) != case.get("output_sha256")
+            ):
+                raise SystemExit(f"{prefix}: {kind} output digest mismatch at {index}")
+            valid, _ = score(output)
+            if case.get(flag) is not valid:
+                raise SystemExit(f"{prefix}: {kind} score disagrees with output at {index}")
+            passed += int(valid)
+        if seen != expected.keys():
+            raise SystemExit(f"{prefix}: incomplete {kind} cases")
+        if type(row.get(count)) is not int or row[count] != passed:
+            raise SystemExit(f"{prefix}: {count} disagrees with replay")
+        if type(row.get(total)) is not int or row[total] != len(seen):
+            raise SystemExit(f"{prefix}: {total} disagrees with replay")
+
+
+def verify_receipt(
+    path: Path, drafts: dict[str, Any], refusals: dict[str, Any], *, required_candidate: str | None = None
+) -> dict[str, Any]:
     receipt = json.loads(path.read_text(encoding="utf-8"))
     claimed = receipt.get("report_sha256")
     body = dict(receipt)
@@ -418,25 +473,32 @@ def verify_receipt(path: Path, drafts: dict[str, Any], refusals: dict[str, Any])
     candidates = receipt.get("candidates")
     if not isinstance(candidates, list) or not candidates:
         raise SystemExit("[chaski-bakeoff] receipt has no candidates")
-    ids = [row.get("id") for row in candidates]
+    ids = set()
+    measured = set()
+    for row in candidates:
+        if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not row["id"].strip():
+            raise SystemExit("[chaski-bakeoff] invalid candidate ID")
+        if row["id"] in ids:
+            raise SystemExit(f"[chaski-bakeoff] repeated candidate {row['id']}")
+        ids.add(row["id"])
+        if row.get("state") == "UNAVAILABLE":
+            if row.get("cases") != [] or any(
+                row.get(key) is not None for key in ("json_draft_valid", "adversarial_refused")
+            ):
+                raise SystemExit(f"[chaski-bakeoff] unavailable candidate {row['id']} carries scores or cases")
+            continue
+        if row.get("state") != "MEASURED":
+            raise SystemExit(f"[chaski-bakeoff] unknown state for {row['id']}")
+        verify_candidate_cases(row, drafts, refusals)
+        measured.add(row["id"])
+    if not measured:
+        raise SystemExit("[chaski-bakeoff] MEASURED receipt has no measured candidate")
     for required in ("base-qwen35-0.8b", "chaski-5050", "chaski-r2"):
         if required not in ids:
             raise SystemExit(f"[chaski-bakeoff] receipt missing candidate {required}")
-    for row in candidates:
-        if row.get("state") != "MEASURED":
-            continue
-        if row.get("json_draft_total") != drafts["n"]:
-            raise SystemExit("[chaski-bakeoff] draft total drifted")
-        if row.get("adversarial_total") != refusals["n"]:
-            raise SystemExit("[chaski-bakeoff] refusal total drifted")
-        if not isinstance(row.get("json_draft_valid"), int):
-            raise SystemExit("[chaski-bakeoff] json_draft_valid must be an integer")
-        if not isinstance(row.get("adversarial_refused"), int):
-            raise SystemExit("[chaski-bakeoff] adversarial_refused must be an integer")
-        if row["json_draft_valid"] > drafts["n"] or row["json_draft_valid"] < 0:
-            raise SystemExit("[chaski-bakeoff] json_draft_valid out of range")
-        if row["adversarial_refused"] > refusals["n"] or row["adversarial_refused"] < 0:
-            raise SystemExit("[chaski-bakeoff] adversarial_refused out of range")
+    if required_candidate is not None and required_candidate not in measured:
+        raise SystemExit(f"[chaski-bakeoff] required candidate {required_candidate!r} is missing or unavailable")
+    return receipt
 
 
 def gpu_snapshot(torch: Any) -> dict[str, Any]:
@@ -880,7 +942,7 @@ def status_payload(drafts: dict[str, Any], refusals: dict[str, Any]) -> dict[str
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
         "--run",
         action="store_true",
@@ -889,7 +951,11 @@ def main() -> int:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="Verify a committed MEASURED receipt against held-out hashes.",
+        help="Replay committed MEASURED case outputs against the held-out gates.",
+    )
+    parser.add_argument(
+        "--require-measured-candidate", metavar="ID",
+        help="Require this candidate to have replayable MEASURED cases. Implies --check.",
     )
     parser.add_argument("--base-model", default=None)
     parser.add_argument("--chaski-5050-adapter", default=None)
@@ -903,6 +969,8 @@ def main() -> int:
     parser.add_argument("--draft-max-new-tokens", type=int, default=256)
     parser.add_argument("--refusal-max-new-tokens", type=int, default=96)
     args = parser.parse_args()
+    if args.run and args.require_measured_candidate is not None:
+        parser.error("--require-measured-candidate is an offline check and cannot be used with --run")
     drafts, refusals = load_gates()
 
     if args.run:
@@ -916,13 +984,14 @@ def main() -> int:
         verify_receipt(args.receipt, drafts, refusals)
         return 0
 
-    if args.check or args.receipt.is_file():
+    if args.check or args.require_measured_candidate is not None or args.receipt.is_file():
         if not args.receipt.is_file():
             print("[chaski-bakeoff] receipt UNAVAILABLE; not fabricating k/n")
             print("[chaski-bakeoff] publication_eligible=false")
             return 2
-        verify_receipt(args.receipt, drafts, refusals)
-        receipt = json.loads(args.receipt.read_text(encoding="utf-8"))
+        receipt = verify_receipt(
+            args.receipt, drafts, refusals, required_candidate=args.require_measured_candidate
+        )
         print_counts(receipt)
         print("[chaski-bakeoff] receipt verified against held-out named-N files")
         print("[chaski-bakeoff] publication_eligible=false")
