@@ -496,6 +496,66 @@
       "asset": "space/SZLHOLDINGS/yarqa",
       "contract": "public yarqa product surface served from GitHub szl-holdings/yarqa",
       "owner": "szl-holdings/yarqa"
+    },
+    {
+      "asset": "dataset/SZLHOLDINGS/szl-energy-mcp",
+      "contract": "public mirror manifest of the public GitHub repository szl-holdings/szl-energy-mcp",
+      "owner": "szl-holdings/szl-energy-mcp"
+    },
+    {
+      "asset": "dataset/SZLHOLDINGS/szl-formulas",
+      "contract": "public mirror manifest of the public GitHub repository szl-holdings/szl-formulas",
+      "owner": "szl-holdings/szl-formulas"
+    },
+    {
+      "asset": "dataset/SZLHOLDINGS/szl-govsign",
+      "contract": "public mirror manifest of the public GitHub repository szl-holdings/szl-govsign",
+      "owner": "szl-holdings/szl-govsign"
+    },
+    {
+      "asset": "model/SZLHOLDINGS/START-HERE",
+      "contract": "organization entry and index page; card-only org profile with no model weights",
+      "owner": "szl-holdings/szl-forge"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/agents-studio",
+      "contract": "active public agents-studio product Space served from GitHub szl-holdings/agents-studio",
+      "owner": "szl-holdings/agents-studio"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/david-leads",
+      "contract": "active public david-leads product Space served from GitHub szl-holdings/david-leads",
+      "owner": "szl-holdings/david-leads"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/immune",
+      "contract": "active public immune product Space served from GitHub szl-holdings/immune",
+      "owner": "szl-holdings/immune"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/immune-lattice",
+      "contract": "active public immune-lattice product Space",
+      "owner": "szl-holdings/szl-forge"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/receiptagent-v3-gguf-demo",
+      "contract": "owner-authorized public Gate A ReceiptAgent v3 GGUF demo Space, running",
+      "owner": "szl-holdings/szl-forge"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/szl-command-center",
+      "contract": "active public szl-command-center product Space",
+      "owner": "szl-holdings/szl-forge"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/szl-safe-stack",
+      "contract": "active public szl-safe-stack product Space",
+      "owner": "szl-holdings/szl-forge"
+    },
+    {
+      "asset": "space/SZLHOLDINGS/szlholdings-si",
+      "contract": "active public szlholdings-si product Space",
+      "owner": "szl-holdings/szl-forge"
     }
   ],
   "public_pending_review": [
