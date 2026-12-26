@@ -2,11 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """Step 3 - train an isolated challenger adapter. Writes out/adapter/ and out/training_report.json.
 
-Preconditions (fail closed): runtime_qualification PASS, leakage_receipt PASS for the bound digests.
---smoke runs `smoke_optimizer_steps` (default 1) to prove the path on this metal; it is NOT a challenger.
---full runs `full_optimizer_steps`; it needs the curriculum binding confirmed (candidate.json
-training_data.confirmed_by_owner=true or --confirm-binding) because a heuristically bound corpus must be
-checked by a human before GPU hours and a receipt are spent on it.
+Legacy route HOLD: both smoke and full are blocked until an independently reviewed
+per-candidate admission verifier exists. The bare --confirm-binding flag and
+candidate booleans are not evidence of authority, rights or split separation.
 The report is UNSIGNED. Sign it with the owner's existing signer (receiptagent/sign_receipt.py canonical JSON);
 an unsigned report is not receipt-eligible and never publication-eligible.
 """
@@ -71,14 +69,20 @@ def collate(pad_id):
     return _c
 
 
+def require_training_admission():
+    """No trusted per-candidate admission verifier exists in this legacy entry."""
+    raise SystemExit("HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED: no smoke or full training")
+
+
 def main():
     ap = argparse.ArgumentParser()
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--smoke", action="store_true")
     mode.add_argument("--full", action="store_true")
-    ap.add_argument("--confirm-binding", action="store_true")
+    ap.add_argument("--confirm-binding", action="store_true", help="deprecated; grants no authority")
     ap.add_argument("--allow-cpu", action="store_true")
     args = ap.parse_args()
+    require_training_admission()
 
     cand = lib.load_candidate()
     lib.require_pinned_revision(cand["actual_training_base"].get("revision"))
@@ -89,10 +93,6 @@ def main():
     bound = {k: v.get("sha256") for k, v in (td.get("files") or {}).items()}
     if leak.get("curriculum_digests") != bound:
         raise SystemExit("[train] leakage receipt covers different curriculum digests; rerun curriculum.py")
-    if args.full and not (td.get("confirmed_by_owner") is True or args.confirm_binding):
-        raise SystemExit("[train] --full needs training_data.confirmed_by_owner=true or --confirm-binding "
-                         f"(binding_mode={td.get('binding_mode')}). Smoke runs do not need confirmation.")
-
     rows, _, _ = lib.load_splits(cand)
     train_rows = rows["train"]
     steps = int(recipe["smoke_optimizer_steps"] if args.smoke else recipe["full_optimizer_steps"])

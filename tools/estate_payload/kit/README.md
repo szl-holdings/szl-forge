@@ -5,29 +5,15 @@ State: `SOURCE_READY_NOT_TRAINED`. Presence of this folder is not production adm
 
 ## What this is
 
-A complete, self-contained QLoRA training, evaluation and export kit in the frontier-candidate idiom. It trains an
-isolated challenger into a NEW target (`__TARGET__`); the predecessor is a frozen comparator and is never overwritten.
-It fails closed at every step: unbound or drifted curriculum, leaky splits, runtime drift, missing reports, and
-tampered gate thresholds all stop the run with a receipt that says why.
-
-## Run order (owner metal, qualified venv)
-
-```powershell
-$env:SZL_CANDIDATE_OUT = "<run-folder>\out"      # optional; defaults to .\out
-python qualify_runtime.py                        # 1. environment + exact base pin; freezes runtime_lock
-python curriculum.py                             # 2. digest check + split derivation + leakage gate
-python train_candidate.py --smoke                # 3a. one optimizer step proves the path (not a challenger)
-python train_candidate.py --full --confirm-binding   # 3b. full recipe; needs a human-confirmed corpus binding
-python evaluate_candidate.py --split dev         # 4. frozen evaluation + 12-gate derivation
-python evaluate_candidate.py --split test --comparator <predecessor-adapter-dir>   # preregistered final + strict beat
-python export_gguf.py --llama-cpp <llama.cpp>    # 5. merge, GGUF, QUANT_MANIFEST.json, parity receipt
-python render_card.py                            # 6. card from reports only; sets G12
-python -m pytest -q test_candidate_contract.py   # contract tests (stdlib + pytest; no GPU)
-```
+Source/reference scaffolding only. The legacy training entry is **HOLD** in both smoke and full modes.
+A filename match, global toggle or mutable confirmed field is not signed per-candidate authority.
+Do not launch the legacy qualification/training/evaluation/export sequence until a separately reviewed
+verifier binds exact candidate and source revision, data bytes and documented rights, split/heldout
+evidence, execution authority, expiry and revocation. This kit does not invent that authority.
 
 ## Binding the curriculum
 
-`candidate.json` -> `training_data`. `binding_status` is `UNBOUND` until files are bound with SHA-256 digests.
+`candidate.json` -> `training_data`. `binding_status` is `UNBOUND` when no corpus is found; heuristic matches become `PROPOSED_LOCAL` with rights `UNVERIFIED`. Matching bytes and manually entered bound fields do not establish admission.
 Admitted rows must be project-authored or rights-documented; dev/test rows, Brain rows, OSINT rows and
 other-model outputs never enter gradients. Accepted record shapes: `messages`, `prompt`/`completion`,
 `instruction`(+`input`)/`output`, `input`/`output`, `text`/`label`; an optional `split` field

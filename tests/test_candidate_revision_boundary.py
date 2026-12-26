@@ -103,8 +103,14 @@ class CandidateRevisionBoundaryTests(unittest.TestCase):
                                 patch.object(lib, "write_json", side_effect=AssertionError("report write")) as write, \
                                 patch.object(Path, "mkdir", side_effect=AssertionError("output creation")) as mkdir, \
                                 no_framework_imports():
-                            with self.assertRaisesRegex(ValueError, "BASE_REVISION_UNPINNED"):
-                                module.main()
+                            # The legacy kit trainer is unconditionally HOLD before any candidate read;
+                            # every other entry still rejects the unpinned revision itself.
+                            if directory == CONSUMERS[0] and entry == "train_candidate":
+                                with self.assertRaisesRegex(SystemExit, "HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED"):
+                                    module.main()
+                            else:
+                                with self.assertRaisesRegex(ValueError, "BASE_REVISION_UNPINNED"):
+                                    module.main()
                             for effect in (gates, splits, reports, versions, gpu, save, write, mkdir):
                                 effect.assert_not_called()
                             self.assertEqual(value, initial)

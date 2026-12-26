@@ -153,7 +153,9 @@ def test_candidate_generation_is_fail_closed(op, tmp_path, monkeypatch):
     bound = op.gen_candidate(m, corpora, {"github": []})
     folder = Path(bound["folder"])
     cand = json.loads((folder / "candidate.json").read_text(encoding="utf-8"))
-    assert bound["binding"] == "BOUND_LOCAL" and bound["rows"] == 40, "numeric tokens like '5' must not steer the binding"
+    assert bound["binding"] == "PROPOSED_LOCAL" and bound["rows"] == 40, "numeric tokens like '5' must not steer the binding"
+    assert cand["training_data"]["rights"] == "UNVERIFIED" and cand["training_data"]["confirmed_by_owner"] is False
+    assert cand["training_admission"] == {"state": "HOLD", "reason": "PER_CANDIDATE_REVIEW_NOT_WIRED"}
     assert cand["training_data"]["files"]["all"]["path"].endswith("demo_distill_v0.2_deduped.jsonl")
     assert cand["training_data"]["candidates_observed"][0].endswith("demo_distill_v0.1.jsonl")
     assert cand["actual_training_base"]["revision"] == "a" * 40 and cand["promotion"] == "NOT_PROMOTABLE"
@@ -174,7 +176,14 @@ def test_candidate_generation_is_fail_closed(op, tmp_path, monkeypatch):
         with pytest.raises(SystemExit) as e:
             lib.curriculum_files(json.loads((Path(unbound["folder"]) / "candidate.json").read_text(encoding="utf-8")))
         assert e.value.code == 3
-        rows_by_split, bad, excluded = lib.load_splits(cand)
+        # A heuristic PROPOSED_LOCAL match is discovery only: the kit refuses to resolve its curriculum.
+        with pytest.raises(SystemExit) as proposed:
+            lib.load_splits(cand)
+        assert proposed.value.code == 3
+        # Split derivation and leakage checks still hold for an explicitly bound copy of the same files.
+        explicit = json.loads(json.dumps(cand))
+        explicit["training_data"]["binding_status"] = "BOUND_IN_REPO"
+        rows_by_split, bad, excluded = lib.load_splits(explicit)
         assert len(rows_by_split["train"]) == 32 and len(rows_by_split["dev"]) == 8 and not bad and excluded == 0
         leak = lib.leakage_report(rows_by_split["train"], rows_by_split["dev"], json.loads(gates_text)["leakage"])
         assert leak["verdict"] == "PASS"
