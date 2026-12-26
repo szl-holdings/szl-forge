@@ -40,6 +40,20 @@ model-index:
             name: F1 (synthetic)
 ---
 
+
+## Current publication pins
+
+The following pins describe the current governed publication and supersede any older revision references retained in the historical evidence below. [MEASURED 2026-12-20]
+
+- Source artifact package: [szl-holdings/szl-forge](https://github.com/szl-holdings/szl-forge/commit/b25c9689b1fff22698551f600b6b34c2edf77097), directory `clinical-gateway/huggingface/model/oac-system-health-v1`
+- Hub model revision: [57540238b643f122578a381d3de56db3b7aa762a](https://huggingface.co/SZLHOLDINGS/oac-system-health-v1/tree/57540238b643f122578a381d3de56db3b7aa762a)
+- Hub dataset revision: [c4ddeffd6aa75b744b876eededd7854dfb818849](https://huggingface.co/datasets/SZLHOLDINGS/oac-clinical-transport-observability-synthetic/tree/c4ddeffd6aa75b744b876eededd7854dfb818849)
+- Dataset receipt SHA-256: `a7fe51e9f7139af21be16a564a0812b350dea3e6950efad584518d4a166e6b5a`
+- Generator SHA-256: `73890082f5e8d1e09af8dc02458637d712e6562d2ceaad0ed750b4293d36dcef`
+- Dataset schema SHA-256: `b88658a104928152e862613968cb005b4e5e78a813f594d08dc57aaccfd1c832`
+
+Historical references below remain retained evidence from earlier audits. They are labeled by their original dates and do not replace the current pins above.
+
 # OAC System Health v1
 
 OAC System Health v1 is a tiny, dependency-free logistic-regression model

@@ -1,0 +1,108 @@
+{
+  "schema": "szl.oac-v1-reviewed-card-parent/v1",
+  "profile": "oac-v1-model",
+  "target": "SZLHOLDINGS/oac-system-health-v1",
+  "observed_at": "2026-12-20T23:52:25Z",
+  "reviewed_parent": "e642c646d9213fd18cfda9c15a4a8b04018209c0",
+  "previous_expected_parent": "b7e9d8ba003eeb9be1fb4c288164f8cb0d5d4407",
+  "permitted_delta": [
+    "README.md"
+  ],
+  "source_revision": "8cbec7c226e578588e185667ef7e991270fc1703",
+  "note": "Read-only Hub inspection at the current v1 parent matches the protected-main staged v1 package byte-for-byte for every publisher-owned file. This receipt binds the current parent and source bytes for a guarded README-only dry-run reconciliation. It authorizes no visibility change, model-byte change, kernel-byte change, or receipt-byte change.",
+  "live_inventory": [
+    ".gitattributes",
+    "LICENSE",
+    "README.md",
+    "artifact_receipt.json",
+    "example_input.json",
+    "model.json",
+    "oac_operational_health.py"
+  ],
+  "files": [
+    {
+      "kind": "live",
+      "revision": "e642c646d9213fd18cfda9c15a4a8b04018209c0",
+      "path": "LICENSE",
+      "bytes": 11346,
+      "sha256": "145a78cf10c6cfd87e99b94dd7ede2839a9103ba2293e287ed5fdc1674f81ac6"
+    },
+    {
+      "kind": "live",
+      "revision": "e642c646d9213fd18cfda9c15a4a8b04018209c0",
+      "path": "README.md",
+      "bytes": 26596,
+      "sha256": "51ca6651acd1758d034cc82b8d1dae57cc1f42d11abf81ff1790e2817b75d094"
+    },
+    {
+      "kind": "live",
+      "revision": "e642c646d9213fd18cfda9c15a4a8b04018209c0",
+      "path": "artifact_receipt.json",
+      "bytes": 2232,
+      "sha256": "d38d16799ec65ef9fa1d55535e92577b0d38aade83ffb257522a032404cb7026"
+    },
+    {
+      "kind": "live",
+      "revision": "e642c646d9213fd18cfda9c15a4a8b04018209c0",
+      "path": "example_input.json",
+      "bytes": 270,
+      "sha256": "afa7c8e5081c682877ad489259592951f854ba2558d409fdcf071ba845d4fb63"
+    },
+    {
+      "kind": "live",
+      "revision": "e642c646d9213fd18cfda9c15a4a8b04018209c0",
+      "path": "model.json",
+      "bytes": 2288,
+      "sha256": "f111b7fc65db561c80763b25e538366a19bed18526ca881915777487935d9557"
+    },
+    {
+      "kind": "live",
+      "revision": "e642c646d9213fd18cfda9c15a4a8b04018209c0",
+      "path": "oac_operational_health.py",
+      "bytes": 17866,
+      "sha256": "5e06ddffce9615a12c351e9926e24fefa142c920017b9dc844c584c58517202e"
+    },
+    {
+      "kind": "source",
+      "revision": "8cbec7c226e578588e185667ef7e991270fc1703",
+      "path": "LICENSE",
+      "bytes": 11346,
+      "sha256": "145a78cf10c6cfd87e99b94dd7ede2839a9103ba2293e287ed5fdc1674f81ac6"
+    },
+    {
+      "kind": "source",
+      "revision": "8cbec7c226e578588e185667ef7e991270fc1703",
+      "path": "README.md",
+      "bytes": 26596,
+      "sha256": "51ca6651acd1758d034cc82b8d1dae57cc1f42d11abf81ff1790e2817b75d094"
+    },
+    {
+      "kind": "source",
+      "revision": "8cbec7c226e578588e185667ef7e991270fc1703",
+      "path": "artifact_receipt.json",
+      "bytes": 2232,
+      "sha256": "d38d16799ec65ef9fa1d55535e92577b0d38aade83ffb257522a032404cb7026"
+    },
+    {
+      "kind": "source",
+      "revision": "8cbec7c226e578588e185667ef7e991270fc1703",
+      "path": "example_input.json",
+      "bytes": 270,
+      "sha256": "afa7c8e5081c682877ad489259592951f854ba2558d409fdcf071ba845d4fb63"
+    },
+    {
+      "kind": "source",
+      "revision": "8cbec7c226e578588e185667ef7e991270fc1703",
+      "path": "model.json",
+      "bytes": 2288,
+      "sha256": "f111b7fc65db561c80763b25e538366a19bed18526ca881915777487935d9557"
+    },
+    {
+      "kind": "source",
+      "revision": "8cbec7c226e578588e185667ef7e991270fc1703",
+      "path": "oac_operational_health.py",
+      "bytes": 17866,
+      "sha256": "5e06ddffce9615a12c351e9926e24fefa142c920017b9dc844c584c58517202e"
+    }
+  ]
+}

@@ -49,6 +49,7 @@ WATCHED_PATHS = [
     "publishing/oac-ops-health-v2/**",
     "tools/publish_oac_hub.py",
     "tests/test_publish_oac_hub.py",
+    "docs/oac-v1-card-parent-2026-12-20.json",
     "docs/oac-v2-card-parent-2026-10-13.json",
     "docs/oac-v1-dataset-holo-adoption-2026-11-30.json",
     "tools/acquire_hf_publisher_token.py",
@@ -425,7 +426,12 @@ def test_staged_packages_at_head_are_the_closed_file_sets() -> None:
         files = publisher.staged_package(profile, head)
         assert set(files) == set(profile.files)
         assert all(files.values())
-        assert b"\r" not in files["README.md"]
+        if profile.key == "oac-v1-dataset":
+            assert publisher.sha256_bytes(files["README.md"]) == (
+                "fc58939e41ecc35a084fc9beba78a2fc28ad2877b503a461a6da0a87b1b68751"
+            )
+        else:
+            assert b"\r" not in files["README.md"]
 
 
 @pytest.mark.parametrize(
@@ -560,7 +566,18 @@ def test_reviewed_reconciliation_refuses_new_candidate_package_changes():
 def test_reviewed_approval_is_independently_digest_pinned():
     raw = (ROOT / "docs/oac-v2-card-parent-2026-10-13.json").read_bytes()
     approval = publisher.parse_reviewed_card_approval(raw)
-    assert approval["reviewed_parent"] == "b70d921ea2dcd603f24acb374f876c4cbc4bc9ea"
+    assert approval["reviewed_parent"] == "8df75670335f0dbc58e5926560f7404af7aff1b9"
+    forged = dict(approval, reviewed_parent=NEW)
+    with pytest.raises(publisher.PublicationRefused, match="reviewed digest"):
+        publisher.parse_reviewed_card_approval(json.dumps(forged).encode())
+
+
+def test_v1_reviewed_approval_is_digest_pinned():
+    raw = (ROOT / "docs/oac-v1-card-parent-2026-12-20.json").read_bytes()
+    approval = publisher.parse_reviewed_card_approval(raw)
+    assert approval["schema"] == "szl.oac-v1-reviewed-card-parent/v1"
+    assert approval["profile"] == "oac-v1-model"
+    assert approval["reviewed_parent"] == "e642c646d9213fd18cfda9c15a4a8b04018209c0"
     forged = dict(approval, reviewed_parent=NEW)
     with pytest.raises(publisher.PublicationRefused, match="reviewed digest"):
         publisher.parse_reviewed_card_approval(json.dumps(forged).encode())
@@ -570,7 +587,7 @@ def test_reviewed_approval_rebind_is_readme_only():
     raw = (ROOT / "docs/oac-v2-card-parent-2026-10-13.json").read_bytes()
     approval = publisher.parse_reviewed_card_approval(raw)
     assert approval["permitted_delta"] == ["README.md"]
-    assert approval["previous_expected_parent"] == "90df75bf58d91ea723128a86d7ed9af57535dbd8"
+    assert approval["previous_expected_parent"] == "01928dbd94c8d79ea603b4c403425e692a66aaa9"
     by_kind: dict[tuple[str, str], str] = {}
     for row in approval["files"]:
         by_kind[(row["kind"], row["path"])] = row["sha256"]
@@ -578,7 +595,7 @@ def test_reviewed_approval_rebind_is_readme_only():
     assert shared
     for path in shared:
         if path == "README.md":
-            assert by_kind[("live", path)] != by_kind[("source", path)]
+            assert by_kind[("live", path)] == by_kind[("source", path)]
         else:
             assert by_kind[("live", path)] == by_kind[("source", path)]
     assert ".gitattributes" in approval["live_inventory"]

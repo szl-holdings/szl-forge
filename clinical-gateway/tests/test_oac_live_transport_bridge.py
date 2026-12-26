@@ -10,7 +10,7 @@ import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import urllib.error
 import urllib.request
 
@@ -321,6 +321,50 @@ class ListenerTests(unittest.TestCase):
         self.assertEqual(seen, [first])
         self.assertIn(b"MSA|AA|CONTROL-FIRST|INGESTED", response)
         self.assertNotIn(b"CONTROL-SECOND", response)
+
+    def test_rejection_consumes_one_message_even_with_more_bytes_available(self) -> None:
+        first = hl7_frame(control_id="REJECT")
+        second = hl7_frame(control_id="NEXT")
+        # One byte beyond the limit, including the MLLP delimiters.
+        oversized = first[:-2] + b"x" * (257 - len(first)) + first[-2:]
+        for reason, frame, control in (
+            ("MLLP_FRAME_TOO_LARGE", oversized, "REJECT"),
+            ("INVALID_HL7_ENVELOPE", b"\x0bINVALID\r\x1c\r", "UNKNOWN"),
+            ("HL7_VERSION_DENIED", hl7_frame("REJECT", version="2.3"), "REJECT"),
+            ("HL7_MESSAGE_TYPE_DENIED", first.replace(b"ORU^R30^ORU_R30", b"ADT^A01"), "REJECT"),
+        ):
+            for single in (True, False):
+                with self.subTest(reason=reason, single=single):
+                    transport = MLLPListenerTransport(
+                        "ack-boundary",
+                        {
+                            "bind_host": "127.0.0.1", "bind_port": 0,
+                            "required_hl7_version": "2.5.1",
+                            "max_frame_bytes": 256,
+                            "single_message_per_connection": single,
+                        },
+                        lambda *_: {"ok": True},
+                        stop_event=threading.Event(),
+                    )
+                    wire = frame + second
+                    connection = Mock(spec=socket.socket)
+                    # Match the receiver's read limit. Exercise a coalesced
+                    # second frame and a split one after an oversized frame.
+                    connection.recv.side_effect = [wire[:258], wire[258:], b""]
+                    with patch.object(transport, "_submit", return_value=IngestOutcome(True, "INGESTED")) as submit:
+                        transport._consume_connection(connection)
+                    replies = [call.args[0] for call in connection.sendall.call_args_list]
+                    self.assertEqual(len(replies), 1 if single else 2)
+                    self.assertIn(f"MSA|AR|{control}|{reason}\r".encode(), replies[0])
+                    self.assertIn(b"\rERR|", replies[0])
+                    self.assertEqual(transport.status().messages_failed, 1)
+                    if single:
+                        submit.assert_not_called()
+                        connection.recv.assert_called_once()
+                    else:
+                        submit.assert_called_once()
+                        self.assertEqual(submit.call_args.args[0], second)
+                        self.assertIn(b"MSA|AA|NEXT|INGESTED", replies[1])
 
     def test_queue_failure_returns_ae_not_ar(self) -> None:
         transport = MLLPListenerTransport(
@@ -913,6 +957,12 @@ class RuntimeGateTests(unittest.TestCase):
         class Kernel:
             def run(self, _command, args, **_kwargs):
                 calls.append(dict(args))
+                if len(calls) == 1:
+                    return {
+                        "ok": False,
+                        "return_code": 1,
+                        "payload": {"ok": False, "code": "STORE_FAILED"},
+                    }
                 return {"ok": True, "return_code": 0, "payload": {"ok": True}}
 
         with tempfile.TemporaryDirectory() as temporary:
@@ -947,30 +997,52 @@ class RuntimeGateTests(unittest.TestCase):
                 cafile=str(certificate),
             )
             client_context.minimum_version = ssl.TLSVersion.TLSv1_2
-            try:
+
+            def exchange(frames: bytes) -> bytes:
                 with socket.create_connection(
                     ("127.0.0.1", int(status.listener_port)), timeout=10.0
                 ) as plain_socket:
                     with client_context.wrap_socket(
                         plain_socket, server_hostname="localhost"
                     ) as client:
-                        negotiated = client.version()
+                        self.assertIn(client.version(), {"TLSv1.2", "TLSv1.3"})
                         # TLS and durable temporary-file admission share the
                         # host scheduler; the outer deadline exceeds ingestion.
                         client.settimeout(15.0)
-                        client.sendall(live_shadow_frame())
+                        client.sendall(frames)
                         response = b""
                         while not response.endswith(b"\x1c\r"):
                             chunk = client.recv(4096)
                             self.assertTrue(chunk, "connection closed before a complete ACK")
                             response += chunk
+                        self.assertEqual(response.count(b"\x1c\r"), 1)
+                        self.assertIn(b"ACK^R33^ACK", response)
+                        return response
+
+            try:
+                invalid = live_shadow_frame(control_id="TECH-BAD-001").replace(
+                    b"|P|2.5|", b"|P|2.3|", 1
+                )
+                rejected = exchange(invalid + live_shadow_frame(control_id="TECH-EXTRA-001"))
+                self.assertIn(b"MSA|AR|TECH-BAD-001|HL7_VERSION_DENIED\r", rejected)
+                self.assertIn(b"\rERR|", rejected)
+                self.assertNotIn(b"TECH-EXTRA-001", rejected)
+                self.assertEqual(calls, [])
+
+                # Retry the identical control ID over a new TLS connection.
+                valid = live_shadow_frame()
+                failed = exchange(valid)
+                self.assertIn(b"MSA|AE|TECH-MSG-001|STORE_FAILED\r", failed)
+                self.assertIn(b"\rERR|", failed)
+                self.assertEqual(len(calls), 1)
+
+                accepted = exchange(valid)
+                self.assertIn(b"MSA|AA|TECH-MSG-001|INGESTED\r", accepted)
+                self.assertNotIn(b"\rERR|", accepted)
             finally:
                 stopped = runtime.stop("roche-tls-loopback")
 
-            self.assertIn(negotiated, {"TLSv1.2", "TLSv1.3"})
-            self.assertIn(b"ACK^R33^ACK", response)
-            self.assertIn(b"MSA|AA|TECH-MSG-001|INGESTED", response)
-            self.assertEqual(len(calls), 1)
+            self.assertEqual(len(calls), 2)
             self.assertIsNotNone(stopped)
             self.assertFalse(stopped.running)
 

@@ -8,7 +8,6 @@ and is applied before TRL sees the rows.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 
@@ -174,7 +173,7 @@ def train_after_gates(
         )
     print("qwen3.5 lora targets: " + ",".join(evidence["lora_targets"]))
     print("training start")
-    trainer.train()
+    train_output = trainer.train()
     trainer.save_model(str(args["out"]))
     tokenizer.save_pretrained(str(args["out"]))
 
@@ -183,7 +182,9 @@ def train_after_gates(
         "student_revision": decision["student_revision"],
         "dataset": decision["dataset_id"],
         "dataset_revision": decision["dataset_revision"],
+        "stage": "SFT",
         "corpus_sha256": decision["corpus_sha256"],
+        "holdout_sha256": decision["holdout_sha256"],
         "accepted_examples": decision["accepted_examples"],
         "train_jsonl": decision["train_jsonl"],
         "method": args["method"],
@@ -195,16 +196,10 @@ def train_after_gates(
         "enable_thinking": reasoning["enable_thinking"],
         "max_steps": args["max_steps"],
         "steps": int(trainer.state.global_step),
-        "final_loss": float(
-            trainer.state.log_history[-1].get("train_loss", float("nan"))
-        )
-        if trainer.state.log_history
-        else None,
         "qwen35": evidence,
         "launch_contract": contract.SCHEMA,
-        "training_authorization": "THIS_RECEIPT_IS_A_RUN_RECORD_NOT_A_PROMOTION",
     }
     receipt_path = Path(args["out"]) / "train-receipt.json"
-    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
-    print(f"receipt written: {receipt_path}")
+    digest = compat.finalize_training_receipt(receipt_path, receipt, train_output)
+    print(f"receipt written: {receipt_path} sha256={digest}")
     print("wave complete")

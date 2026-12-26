@@ -273,6 +273,42 @@ def test_holdout_bytes_are_bound_to_operator_admission(tmp_path, forbid_launch_i
     assert changed["hub_write"] is False
 
 
+@pytest.mark.parametrize("change", ["holdout_and_admission", "recipe", "student"])
+def test_recheck_rejects_replacement_even_when_both_snapshots_pass(
+    tmp_path, forbid_launch_imports, monkeypatch, capsys, change
+):
+    path = materialize(tmp_path, 32, extra={"local_only": True})
+    approved = CONTRACT.evaluate_path(path, expected_kind="sft")
+    assert approved["ok"]
+    if change == "holdout_and_admission":
+        holdout = tmp_path / "holdout.jsonl"
+        _write_jsonl(holdout, [_row("fresh-holdout")])
+        admission = tmp_path / "admission.json"
+        record = json.loads(admission.read_text(encoding="utf-8"))
+        record["holdout_sha256"] = hashlib.sha256(holdout.read_bytes()).hexdigest()
+        admission.write_text(json.dumps(record), encoding="utf-8")
+    else:
+        config = json.loads(path.read_text(encoding="utf-8"))
+        if change == "recipe":
+            config["max_steps"] = 17
+        else:
+            config["student"]["id"] = "ExampleOrg/other"
+        path.write_text(json.dumps(config), encoding="utf-8")
+    assert CONTRACT.evaluate_path(path, expected_kind="sft")["ok"]
+
+    def refuse_credentials(key, *args):
+        if key == "HF_TOKEN":
+            pytest.fail("replaced admission reached the credential boundary")
+        return original(key, *args)
+
+    original = TRAIN.os.environ.get
+    monkeypatch.setattr(TRAIN.os.environ, "get", refuse_credentials)
+    with pytest.raises(SystemExit):
+        TRAIN._train_after_gates(approved, path)
+    assert "LAUNCH_ADMISSION_MISMATCH" in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()
+
+
 @pytest.mark.parametrize("bad", [None, "main", "0" * 64])
 def test_missing_or_wrong_holdout_digest_refuses(tmp_path, forbid_launch_imports, bad):
     path = materialize(tmp_path, 32)

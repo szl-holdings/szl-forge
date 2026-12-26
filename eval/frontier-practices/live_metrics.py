@@ -188,29 +188,23 @@ def psi(expected: np.ndarray, actual: np.ndarray, floor: float = 1e-4) -> float:
 
 
 def ks_two_sample(x: np.ndarray, y: np.ndarray) -> dict[str, Any]:
-    """KS statistic plus a conservative asymptotic p-value (no scipy)."""
+    """Empirical KS distance and a continuous-null asymptotic p-value."""
     x = np.sort(np.asarray(x, dtype=float))
     y = np.sort(np.asarray(y, dtype=float))
     n, m = len(x), len(y)
     if n == 0 or m == 0:
         return {"D": None, "p": None, "n": n, "m": m}
-    # Two-pointer CDF max deviation
-    i = j = 0
-    d = 0.0
-    while i < n and j < m:
-        if x[i] <= y[j]:
-            i += 1
-        else:
-            j += 1
-        d = max(d, abs(i / n - j / m))
-    while i < n:
-        i += 1
-        d = max(d, abs(i / n - j / m))
-    while j < m:
-        j += 1
-        d = max(d, abs(i / n - j / m))
+    # Evaluate both right-continuous empirical CDFs after each distinct value.
+    # Advancing just one sample at a tie creates a difference at a point that
+    # does not exist in either distribution.
+    support = np.union1d(x, y)
+    cdf_x = np.searchsorted(x, support, side="right") / n
+    cdf_y = np.searchsorted(y, support, side="right") / m
+    d = float(np.max(np.abs(cdf_x - cdf_y)))
+    if d == 0.0:
+        return {"D": d, "p": 1.0, "n": n, "m": m, "method": "ks-asymptotic"}
     en = math.sqrt(n * m / (n + m))
-    # Asymptotic survival function of Kolmogorov distribution (leading term).
+    # Asymptotic survival function of the Kolmogorov distribution.
     lam = (en + 0.12 + 0.11 / max(en, 1e-9)) * d
     p = 0.0
     for k in range(1, 80):
@@ -613,6 +607,22 @@ def selftest() -> int:
     d = out2["points"][0]["drift"]
     if d.get("psi") is None or d["psi"] < POLICY["psi_warn"]:
         failures.append(f"expected confidence PSI to flag the overconfident model, got {d}")
+    # Repeated confidence values are common for quantized outputs. A window
+    # compared to itself must not raise a drift alarm.
+    repeated = [dict(row, confidence=0.75) for row in good]
+    identical = run(repeated, repeated, args2)["points"][0]
+    ks = identical["drift"]["ks"]
+    if ks["D"] != 0.0 or ks["p"] != 1.0 or any(a["id"] == "DRIFT_KS" for a in identical["alarms"]):
+        failures.append(f"expected zero empirical drift against the same window, got {ks}")
+
+    # Unequal sample sizes and shared support. The two CDFs at 0 are 2/3
+    # and 1/4; at 1 they are both 1. The distance is symmetric.
+    left = np.array([0.0, 0.0, 1.0])
+    right = np.array([1.0, 0.0, 1.0, 1.0])
+    for first, second in ((left, right), (right, left)):
+        result = ks_two_sample(first, second)
+        if not math.isclose(result["D"], 5 / 12):
+            failures.append(f"incorrect distance for tied samples: {result}")
     if failures:
         print("SELFTEST FAIL:")
         for f in failures:
