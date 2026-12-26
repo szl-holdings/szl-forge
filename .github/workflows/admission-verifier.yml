@@ -28,3 +28,9 @@ jobs:
         run: python -B -O -m unittest -v tools.estate_payload.tests.test_admission_verifier
       - name: Legacy admission HOLD
         run: python -B -m unittest -v tools.estate_payload.tests.test_legacy_admission_hold
+      - name: Legacy admission HOLD under python -O
+        run: python -B -O -m unittest -v tools.estate_payload.tests.test_legacy_admission_hold
+      - name: Generated trainers hold with no owner-confirmation bypass
+        run: python -B -m unittest -v tools.estate_payload.tests.test_generated_trainer_no_bypass
+      - name: Generated trainers hold with no owner-confirmation bypass under python -O
+        run: python -B -O -m unittest -v tools.estate_payload.tests.test_generated_trainer_no_bypass
