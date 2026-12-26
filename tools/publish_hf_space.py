@@ -764,10 +764,6 @@ def publish_and_verify(
         wrappers = {"Dockerfile", "default.conf"} & (live_files | set(plan["files"]))
         if wrappers:
             raise PublishError("static publication refused Docker runtime files: " + ", ".join(sorted(wrappers)))
-    if clear_space_volumes:
-        plan["volume_reconciliation"] = {
-            "pre_publish": clear_legacy_space_volumes(api, repo_id)
-        }
     if reject_attached_space_volumes:
         plan["volume_observation"] = {
             "policy": "READ_ONLY_REJECT_EXPLICIT_ATTACHMENTS",
@@ -778,17 +774,25 @@ def publish_and_verify(
     if not static:
         live_files = set(api.list_repo_files(repo_id=repo_id, repo_type="space"))
     expected_files = set(plan["files"])
+    plan["file_reconciliation"] = {
+        "policy": "EXPLICIT_ALLOWLIST_REQUIRED",
+        "state": "BLOCKED",
+        "live_count": len(live_files),
+        "expected_count": len(expected_files),
+        "extra_paths": sorted(live_files - expected_files),
+        "approved_paths": sorted(approved_delete_paths or ()),
+        "delete_targets": [],
+    }
     delete_targets = reconcile_space_file_deletions(
         live_files,
         expected_files,
         approved_delete_paths,
     )
-    plan["file_reconciliation"] = {
-        "policy": "EXPLICIT_ALLOWLIST_REQUIRED",
-        "live_count": len(live_files),
-        "expected_count": len(expected_files),
-        "delete_targets": delete_targets,
-    }
+    plan["file_reconciliation"].update(state="VALIDATED", delete_targets=delete_targets)
+    if clear_space_volumes:
+        plan["volume_reconciliation"] = {
+            "pre_publish": clear_legacy_space_volumes(api, repo_id)
+        }
     operations: list[Any] = [
         CommitOperationAdd(
             path_in_repo=target,

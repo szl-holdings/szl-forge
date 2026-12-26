@@ -2,10 +2,10 @@ name: Evidence Lab offline source contracts
 
 on:
   pull_request:
-    paths: ['operational/evidence_lab/**', '.github/workflows/evidence-lab-ci.yml']
+    paths: ['operational/evidence_lab/**', 'operational/evidence_lab_qualification/2026-12-25-transformers-525-candidate-01/**', '.github/scripts/evidence_lab_contracts.py', '.github/workflows/evidence-lab-ci.yml']
   push:
     branches: [main]
-    paths: ['operational/evidence_lab/**', '.github/workflows/evidence-lab-ci.yml']
+    paths: ['operational/evidence_lab/**', 'operational/evidence_lab_qualification/2026-12-25-transformers-525-candidate-01/**', '.github/scripts/evidence_lab_contracts.py', '.github/workflows/evidence-lab-ci.yml']
   merge_group:
     types: [checks_requested]
 
@@ -96,44 +96,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          .evidence-lab-venv/bin/python -I -B - <<'PY'
-          import subprocess
-          import sys
-          from pathlib import Path
-          root = Path('operational/evidence_lab').resolve()
-          reports = Path('reports/evidence-lab').resolve()
-          runner = r'''
-          import json
-          from pathlib import Path
-          import sys
-          import unittest
-          folder, destination, minimum = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3])
-          suite = unittest.TestLoader().discover(str(folder), pattern='test_*.py')
-          result = unittest.TextTestRunner(verbosity=2).run(suite)
-          counts = {'tests_run': result.testsRun, 'failures': len(result.failures),
-                    'errors': len(result.errors), 'skipped': len(result.skipped),
-                    'expected_failures': len(result.expectedFailures),
-                    'unexpected_successes': len(result.unexpectedSuccesses),
-                    'minimum_required': minimum, 'model_inference_performed': False}
-          passed = (result.wasSuccessful() and result.testsRun >= minimum
-                    and not result.skipped and not result.expectedFailures and not result.unexpectedSuccesses)
-          counts['status'] = 'OFFLINE_CONTRACT_PASSED' if passed else 'OFFLINE_CONTRACT_FAILED'
-          destination.write_text(json.dumps(counts, indent=2) + '\n', encoding='utf-8')
-          print(json.dumps(counts))
-          raise SystemExit(0 if passed else 1)
-          '''
-          outcomes = []
-          for name, folder, minimum in (
-              ('baseline', 'tests', 103),
-              ('preview', 'operational/tests', 47),
-              ('risk', 'risk_kernel/tests', 30),
-          ):
-              result = subprocess.run([sys.executable, '-I', '-B', '-c', runner,
-                                       str(root / folder), str(reports / f'{name}.json'), str(minimum)], cwd=root)
-              outcomes.append(result.returncode)
-          if any(outcomes):
-              raise SystemExit('One or more complete offline suites failed or skipped a check')
-          PY
+          .evidence-lab-venv/bin/python -I -B .github/scripts/evidence_lab_contracts.py reports/evidence-lab
 
       - name: Preserve source and offline test evidence
         if: always()
@@ -142,4 +105,51 @@ jobs:
           name: evidence-lab-offline-${{ matrix.python }}-${{ github.run_id }}
           path: reports/evidence-lab/
           if-no-files-found: error
+          retention-days: 30
+
+  candidate-imports:
+    name: Candidate 01 CPU imports (Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12']
+    env:
+      CANDIDATE: operational/evidence_lab_qualification/2026-12-25-transformers-525-candidate-01
+      HF_HUB_OFFLINE: '1'
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      CUDA_VISIBLE_DEVICES: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.8.0'
+      - name: Check both declared import environments
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv .candidate-venv
+          py=.candidate-venv/bin/python
+          mkdir -p reports/candidate-01
+          "$py" -m pip install --require-hashes --only-binary=:all: -r "$CANDIDATE/requirements-candidate.lock.txt"
+          "$py" -m pip check
+          "$py" -I -B "$CANDIDATE/api_compat_check.py" --torch-mode absent > reports/candidate-01/absent.json
+          "$py" -m pip install --only-binary=:all: 'torch==2.11.0+cpu' --index-url https://download.pytorch.org/whl/cpu
+          "$py" -m pip check
+          "$py" -I -B "$CANDIDATE/api_compat_check.py" --torch-mode cpu > reports/candidate-01/cpu.json
+          "$py" -I -B .github/scripts/evidence_lab_contracts.py reports/candidate-01
+      - name: Preserve candidate import results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: candidate-01-imports-${{ matrix.python }}-${{ github.run_id }}
+          path: reports/candidate-01/
+          if-no-files-found: warn
           retention-days: 30

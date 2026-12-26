@@ -1,0 +1,1506 @@
+{
+ "source": "pypi.org/pypi/<name>/<version>/json (official PyPI metadata)",
+ "fetched_at_utc": "2026-12-25T18:31:15.422910+00:00",
+ "pins": {
+  "transformers": {
+   "version": "5.25.0",
+   "requires_python": ">=3.11.0",
+   "files": [
+    {
+     "filename": "transformers-5.25.0-py3-none-any.whl",
+     "sha256": "8ca7a96cc329e5a053c9e770711e73d7bd9d77240ff62049fca6d253965cda52",
+     "upload_time_utc": "2026-12-01T18:03:52.131197Z",
+     "size": 13761841
+    },
+    {
+     "filename": "transformers-5.25.0.tar.gz",
+     "sha256": "9120226c6bf170d69abc3029036799bb5d48e552f7127646a529a5c9309812e2",
+     "upload_time_utc": "2026-12-01T18:03:55.151778Z",
+     "size": 10913968
+    }
+   ]
+  },
+  "huggingface-hub": {
+   "version": "2.4.0",
+   "requires_python": ">=3.10.0",
+   "files": [
+    {
+     "filename": "huggingface_hub-2.4.0-py3-none-any.whl",
+     "sha256": "42ecfd93ede47bdd333daebbf66a32d7bfe2e18752754fe4d2d4f98a0179d801",
+     "upload_time_utc": "2026-10-29T15:30:10.421769Z",
+     "size": 857021
+    },
+    {
+     "filename": "huggingface_hub-2.4.0.tar.gz",
+     "sha256": "13a6158b9e3393d9d3f248ce99074d50c2a0a1449fb9d8e2f710751e2084c188",
+     "upload_time_utc": "2026-10-29T15:30:12.321608Z",
+     "size": 1066194
+    }
+   ]
+  },
+  "tokenizers": {
+   "version": "0.23.3",
+   "requires_python": ">=3.10",
+   "files": [
+    {
+     "filename": "tokenizers-0.23.3-cp310-abi3-macosx_10_12_x86_64.whl",
+     "sha256": "9d2b5c97daf61688c2ad1803ca851800feaba50fb68d5821779e9ea5880d968c",
+     "upload_time_utc": "2026-10-09T10:00:51.457208Z",
+     "size": 3148800
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp310-abi3-macosx_11_0_arm64.whl",
+     "sha256": "68649e97d5b43c44c031d8d848874a6eecae8f8fe40ea989aa777a5a83aca716",
+     "upload_time_utc": "2026-10-09T10:00:54.063507Z",
+     "size": 3101381
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp310-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
+     "sha256": "ec82e80e65a862275b97c3d90b7a523df8d9519ee48aeb4e9625b2cc909274e0",
+     "upload_time_utc": "2026-10-09T10:00:55.885757Z",
+     "size": 3519944
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp310-abi3-manylinux_2_17_armv7l.manylinux2014_armv7l.whl",
+     "sha256": "c64a0713180ff16829d4e7f39a658b77ea11443af4e1aa46523692943c9b1414",
+     "upload_time_utc": "2026-10-09T10:00:57.444519Z",
+     "size": 3397695
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp310-abi3-manylinux_2_17_i686.manylinux2014_i686.whl",
+     "sha256": "ddedfd4b3b4be6be24ff6ca645c4a37fddfd305f6f3e354c54cf10b715c48215",
+     "upload_time_utc": "2026-10-09T10:01:00.165017Z",
+     "size": 3753125
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp310-abi3-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl",
+     "sha256": "2a89614730d7b80940a5d2ed9320e1ec8add5a745c6151d8d05071b7215505b6",
+     "upload_time_utc": "2026-10-09T10:01:02.050374Z",
+     "size": 4018598
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp310-abi3-manylinux_2_17_s390x.manylinux2014_s390x.whl",
+     "sha256": "e88646b8580c5ad7f4361477f1298e9cc01771a1ee9aecfe32c47b8ff614cc38",
+     "upload_time_utc": "2026-10-09T10:01:03.770911Z",
+     "size": 3602442
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+     "sha256": "376851d22bcf9d650a5c3090bb83e6cf9e895fbf0595369fa4cd43c1f69b5f87",
+     "upload_time_utc": "2026-10-09T10:01:05.480462Z",
+     "size": 3396193
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp310-abi3-manylinux_2_31_riscv64.whl",
+     "sha256": "bf501c40b72d2d5c8623620210430e9cac1ce47a46e45b34107b70a1557d46b0",
+     "upload_time_utc": "2026-10-09T10:01:07.387557Z",
+     "size": 3553483
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp310-abi3-musllinux_1_2_aarch64.whl",
+     "sha256": "114e2b55ed177179d59f4ab98200a4471e11e78f9e4b5a922d146740f96fcf52",
+     "upload_time_utc": "2026-10-09T10:01:09.437676Z",
+     "size": 9972248
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp310-abi3-musllinux_1_2_armv7l.whl",
+     "sha256": "d3407fb7b9c4d75dd68850ffd7180bc0a5d2dbaf0762d888e612f31fec3f9c6b",
+     "upload_time_utc": "2026-10-09T10:01:11.869277Z",
+     "size": 9802957
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp310-abi3-musllinux_1_2_i686.whl",
+     "sha256": "84513ef0aeb8bf8f4ea11a2e8a7ac163ec5288aa115e649a59b470ac5c3107df",
+     "upload_time_utc": "2026-10-09T10:01:14.268587Z",
+     "size": 10145487
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp310-abi3-musllinux_1_2_x86_64.whl",
+     "sha256": "e05ab7baf7f47b406a95fea6f3b0a484b2ddcd9e1d14b68844c457eb755085a3",
+     "upload_time_utc": "2026-10-09T10:16:33.054401Z",
+     "size": 10266026
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp310-abi3-win32.whl",
+     "sha256": "1ebf28794e7e4954e20a7f70fbea410b2d1f0418f7dbbca97ca384fcfef38c25",
+     "upload_time_utc": "2026-10-09T10:16:35.686299Z",
+     "size": 2588086
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp310-abi3-win_amd64.whl",
+     "sha256": "1f0823bb00c5fdc98e487354d54dd55a03848d61a1a0bf29a68c77f24f3b26c3",
+     "upload_time_utc": "2026-10-09T10:16:37.533341Z",
+     "size": 2872101
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp310-abi3-win_arm64.whl",
+     "sha256": "7e48734d2de9260d86f03ab056d2cfeeff3869f61dbd49aaa15a2793b5f3458b",
+     "upload_time_utc": "2026-10-09T10:16:39.244531Z",
+     "size": 2742580
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp314-cp314t-macosx_10_12_x86_64.whl",
+     "sha256": "efa3d7318406b4d115dce61ad5061953f1f44b128e79c020ce4615d763e23b6e",
+     "upload_time_utc": "2026-10-09T10:16:40.876055Z",
+     "size": 3154274
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp314-cp314t-macosx_11_0_arm64.whl",
+     "sha256": "a4fbb3662f9f59d199d61338e54b4bcc11d07ebbb1aeb3540dacb2be9c521cb7",
+     "upload_time_utc": "2026-10-09T10:16:42.856285Z",
+     "size": 3077805
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp314-cp314t-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
+     "sha256": "de536665495cb4b409d25bade41963f801aff4225c19a6b804b048f7d14e34c7",
+     "upload_time_utc": "2026-10-09T10:16:45.093201Z",
+     "size": 3491678
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp314-cp314t-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+     "sha256": "5cc24bb457dd4a8af89c8fcb40074d570129ec473df2a866c276ee55db4749d7",
+     "upload_time_utc": "2026-10-09T10:16:47.112519Z",
+     "size": 3367420
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp314-cp314t-musllinux_1_2_aarch64.whl",
+     "sha256": "acd5c57b4bd3e56e246e2731a3a3a6825a7a7d89b7e3b761ba80bc521710f04b",
+     "upload_time_utc": "2026-10-09T10:16:49.326841Z",
+     "size": 9945973
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp314-cp314t-musllinux_1_2_x86_64.whl",
+     "sha256": "82eb480f6f1c21cea3349dec32cf1a6384c6c1e775f00f83b0d51197bc013687",
+     "upload_time_utc": "2026-10-09T10:16:51.943323Z",
+     "size": 10237491
+    },
+    {
+     "filename": "tokenizers-0.23.3-cp314-cp314t-win_amd64.whl",
+     "sha256": "1554a6eed34d9d6a78d23360f4e06df8dffab1ae08c7e8488e0b3e3b36cc266f",
+     "upload_time_utc": "2026-10-09T10:16:54.166088Z",
+     "size": 2847654
+    },
+    {
+     "filename": "tokenizers-0.23.3.tar.gz",
+     "sha256": "cded33237c77caeef62944d32aa9a7ef42bdce2b3497e18d137e072a8c4be438",
+     "upload_time_utc": "2026-10-09T10:16:55.759046Z",
+     "size": 385286
+    }
+   ]
+  },
+  "kernels": {
+   "version": "0.19.3",
+   "requires_python": ">=3.10",
+   "files": [
+    {
+     "filename": "kernels-0.19.3-cp310-abi3-macosx_10_12_x86_64.whl",
+     "sha256": "043113ff6252835919539dcdcf4e95e9c7bf93af3ed4bf0f4c3ec926fa2262fc",
+     "upload_time_utc": "2026-12-16T09:27:18.825531Z",
+     "size": 2503353
+    },
+    {
+     "filename": "kernels-0.19.3-cp310-abi3-macosx_11_0_arm64.whl",
+     "sha256": "8f2bcbc0bae608f8b768fbccf95c5ecdb083c13fc5146a83d3df6f2a08048b38",
+     "upload_time_utc": "2026-12-16T09:27:20.583561Z",
+     "size": 2283067
+    },
+    {
+     "filename": "kernels-0.19.3-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+     "sha256": "72a9a2356860d5b18aebbce2a883361b3298655451b628043dbc1206a4e0fc17",
+     "upload_time_utc": "2026-12-16T09:27:21.983482Z",
+     "size": 2233083
+    },
+    {
+     "filename": "kernels-0.19.3-cp310-abi3-manylinux2014_armv7l.manylinux_2_17_armv7l.whl",
+     "sha256": "4fbfdb9e5bcb63358e65175bfbbc61f667d2d1cca1da5cdaac55ea6bc3359539",
+     "upload_time_utc": "2026-12-16T09:27:23.298754Z",
+     "size": 2191912
+    },
+    {
+     "filename": "kernels-0.19.3-cp310-abi3-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl",
+     "sha256": "8ef488318fbf91e77e48615327d079a7ee4f0be4575330fc1d001ea6df93339d",
+     "upload_time_utc": "2026-12-16T09:27:25.047087Z",
+     "size": 9203671
+    },
+    {
+     "filename": "kernels-0.19.3-cp310-abi3-manylinux2014_s390x.manylinux_2_17_s390x.whl",
+     "sha256": "0c84214a1f0fd9ba5cb270c3a8a0afb6f22cd67089d273459efeb6d7a38deeb9",
+     "upload_time_utc": "2026-12-16T09:27:28.010936Z",
+     "size": 2375443
+    },
+    {
+     "filename": "kernels-0.19.3-cp310-abi3-musllinux_1_2_aarch64.whl",
+     "sha256": "487f8cd383ad3f17a21cb3f30872f02d84a37a27fc8eef7cbfabe5cbca65f17a",
+     "upload_time_utc": "2026-12-16T09:27:29.368166Z",
+     "size": 2409715
+    },
+    {
+     "filename": "kernels-0.19.3-cp310-abi3-musllinux_1_2_armv7l.whl",
+     "sha256": "7155e136029a8819263ad29d4cd28388cba77f20b6be85048c1a04effc557a32",
+     "upload_time_utc": "2026-12-16T09:27:30.733051Z",
+     "size": 2464709
+    },
+    {
+     "filename": "kernels-0.19.3-cp310-abi3-musllinux_1_2_i686.whl",
+     "sha256": "148112c02914593c36a82287c4fe508b680dcae91f0c4c88915814018656386d",
+     "upload_time_utc": "2026-12-16T09:27:32.602130Z",
+     "size": 2524861
+    },
+    {
+     "filename": "kernels-0.19.3-cp310-abi3-musllinux_1_2_x86_64.whl",
+     "sha256": "b924c95d7b6b5ddabe20f59ecd3a9bd68fc736efdfe532d98a780bbed4e218a7",
+     "upload_time_utc": "2026-12-16T09:27:34.162278Z",
+     "size": 2515502
+    },
+    {
+     "filename": "kernels-0.19.3-cp310-abi3-win32.whl",
+     "sha256": "6ca8947b8aca6fd2b4da0f30c618a5e141d46271ce69a4cfb6831be095c45472",
+     "upload_time_utc": "2026-12-16T09:27:35.625226Z",
+     "size": 2170461
+    },
+    {
+     "filename": "kernels-0.19.3-cp310-abi3-win_amd64.whl",
+     "sha256": "40d7cbfbd4f5a7de3c1f8dabcdabc78696cd5a11852ab8d71453a18524f41b2f",
+     "upload_time_utc": "2026-12-16T09:27:37.249346Z",
+     "size": 2605523
+    },
+    {
+     "filename": "kernels-0.19.3-cp310-abi3-win_arm64.whl",
+     "sha256": "8c58d28eb66ae10a48e86e388199a87747ef3653d70c24c9d032f28bf796560b",
+     "upload_time_utc": "2026-12-16T09:27:38.766198Z",
+     "size": 2553240
+    },
+    {
+     "filename": "kernels-0.19.3-cp310-cp310-manylinux1_i686.manylinux_2_5_i686.whl",
+     "sha256": "ae961b6e4ae456ca7e403fd43a05dda1464b0b6be292acfa777fd499b897cf69",
+     "upload_time_utc": "2026-12-16T09:27:40.731303Z",
+     "size": 2403617
+    },
+    {
+     "filename": "kernels-0.19.3-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+     "sha256": "07e9df1bcd8bc3a3d088197d54c666f105c3e2014136e84dd95eefffdc6aeff9",
+     "upload_time_utc": "2026-12-16T09:27:42.208231Z",
+     "size": 2672286
+    },
+    {
+     "filename": "kernels-0.19.3-cp311-cp311-manylinux1_i686.manylinux_2_5_i686.whl",
+     "sha256": "ebe3b8aa882f8adc85b0121c71f838e29c12dcdc800219884e4e9ce1d22c6ae1",
+     "upload_time_utc": "2026-12-16T09:27:43.578687Z",
+     "size": 2403616
+    },
+    {
+     "filename": "kernels-0.19.3-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+     "sha256": "2f7c8ea597595aa531b93216e399b69fcb811e312a3643f25eb7fdd37e1bd5fd",
+     "upload_time_utc": "2026-12-16T09:27:45.051110Z",
+     "size": 2672286
+    },
+    {
+     "filename": "kernels-0.19.3-cp312-cp312-manylinux1_i686.manylinux_2_5_i686.whl",
+     "sha256": "f77a4ec1a4d7218492faeb9271e2be1c79c0e803cd8a1428cadfe1827e150b21",
+     "upload_time_utc": "2026-12-16T09:27:46.517107Z",
+     "size": 2403618
+    },
+    {
+     "filename": "kernels-0.19.3-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+     "sha256": "93e947f89d41afb366e51578def8bc992ee8acb053e47ca4dd7199656037b40e",
+     "upload_time_utc": "2026-12-16T09:27:48.010552Z",
+     "size": 2672287
+    },
+    {
+     "filename": "kernels-0.19.3-cp313-cp313-manylinux1_i686.manylinux_2_5_i686.whl",
+     "sha256": "83915ae8927fa6025c0e01c7d043110da95ce48e30245dada0e2b4a04e7fae94",
+     "upload_time_utc": "2026-12-16T09:27:49.500982Z",
+     "size": 2403619
+    },
+    {
+     "filename": "kernels-0.19.3-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+     "sha256": "032a4ccde094dc1e53d585ab8bc3eb28f26aab1e9f4c975451c1ce0d8a502d94",
+     "upload_time_utc": "2026-12-16T09:27:50.998740Z",
+     "size": 2672287
+    },
+    {
+     "filename": "kernels-0.19.3-cp314-cp314-manylinux1_i686.manylinux_2_5_i686.whl",
+     "sha256": "b2db847d3c5f7166ad51f1b15baa30b5f88647317b5b69b73c122b3ca68e97dc",
+     "upload_time_utc": "2026-12-16T09:27:52.612194Z",
+     "size": 2403616
+    },
+    {
+     "filename": "kernels-0.19.3-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+     "sha256": "fbb43c7fb8a0592b744111844b8396f923ceb2883b498e336efcad0d6b6e4ad1",
+     "upload_time_utc": "2026-12-16T09:27:54.046482Z",
+     "size": 2672286
+    },
+    {
+     "filename": "kernels-0.19.3-cp314-cp314t-macosx_10_12_x86_64.whl",
+     "sha256": "5c766637b2fa23fed4c4133e9fc90d1242c7e6f04f64794fac7a353756b86bd4",
+     "upload_time_utc": "2026-12-16T09:27:55.716159Z",
+     "size": 2508151
+    },
+    {
+     "filename": "kernels-0.19.3-cp314-cp314t-macosx_11_0_arm64.whl",
+     "sha256": "4a24a95f02db6aced878e0267334e16c2fd49d33c80496c401c68b7d3af72635",
+     "upload_time_utc": "2026-12-16T09:27:57.653316Z",
+     "size": 2280948
+    },
+    {
+     "filename": "kernels-0.19.3-cp314-cp314t-manylinux1_i686.manylinux_2_5_i686.whl",
+     "sha256": "99e22177af9cc498b4bb4245857f98132fa1315a5c5c3bc551ad153ecdf0f3b1",
+     "upload_time_utc": "2026-12-16T09:27:59.086854Z",
+     "size": 2389859
+    },
+    {
+     "filename": "kernels-0.19.3-cp314-cp314t-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+     "sha256": "36c4db3258ed4b9bc8efd35c916d953cc7ca82f3ca803567d83afb1293da9a77",
+     "upload_time_utc": "2026-12-16T09:28:00.683107Z",
+     "size": 2221675
+    },
+    {
+     "filename": "kernels-0.19.3-cp314-cp314t-manylinux2014_armv7l.manylinux_2_17_armv7l.whl",
+     "sha256": "719413e3f635c18cf471508fd0b320e91494e04b77c992dd5c9432b10459e31e",
+     "upload_time_utc": "2026-12-16T09:28:02.133426Z",
+     "size": 2182825
+    },
+    {
+     "filename": "kernels-0.19.3-cp314-cp314t-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl",
+     "sha256": "a757d8e68f47f6a88723ddef9ecd0d7c574794406d30a301df4c7ba421b9cf70",
+     "upload_time_utc": "2026-12-16T09:28:03.631099Z",
+     "size": 9193688
+    },
+    {
+     "filename": "kernels-0.19.3-cp314-cp314t-manylinux2014_s390x.manylinux_2_17_s390x.whl",
+     "sha256": "2c5e9b292163e837a58d89c503e44915dc3a49fc13fe45704befd477040e9baa",
+     "upload_time_utc": "2026-12-16T09:28:05.669188Z",
+     "size": 2362046
+    },
+    {
+     "filename": "kernels-0.19.3-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+     "sha256": "14e04a395d52cd1e9d993ae433c3c0f12c3854331341dbfae8a025443e1525d0",
+     "upload_time_utc": "2026-12-16T09:28:07.469663Z",
+     "size": 2665067
+    },
+    {
+     "filename": "kernels-0.19.3-cp314-cp314t-musllinux_1_2_aarch64.whl",
+     "sha256": "505bbdc874e20318c86a68c34bf20a7835f90896ca813678d6ff25c1c48ac7c8",
+     "upload_time_utc": "2026-12-16T09:28:09.179497Z",
+     "size": 2397729
+    },
+    {
+     "filename": "kernels-0.19.3-cp314-cp314t-musllinux_1_2_armv7l.whl",
+     "sha256": "2c97ab6a1ddcd69db5e569cedc82c94d6ca6e00e350d4568854567f88f389454",
+     "upload_time_utc": "2026-12-16T09:28:10.733778Z",
+     "size": 2454466
+    },
+    {
+     "filename": "kernels-0.19.3-cp314-cp314t-musllinux_1_2_i686.whl",
+     "sha256": "fc062fab4eeba95e726cbc0955d5f1c8e1a34a89a3cef20d020785e578782cba",
+     "upload_time_utc": "2026-12-16T09:28:12.242869Z",
+     "size": 2510678
+    },
+    {
+     "filename": "kernels-0.19.3-cp314-cp314t-musllinux_1_2_x86_64.whl",
+     "sha256": "2f6c9c6c70edfa605381e1fab4cc8eb2c7941a8ee67ad2679f690e426f6065da",
+     "upload_time_utc": "2026-12-16T09:28:14.026178Z",
+     "size": 2506220
+    },
+    {
+     "filename": "kernels-0.19.3-cp314-cp314t-win32.whl",
+     "sha256": "36644dae944dd60ff0bf9340186ff860182f554dc91d23b3f7ebc54bad105d08",
+     "upload_time_utc": "2026-12-16T09:28:15.392654Z",
+     "size": 2168272
+    },
+    {
+     "filename": "kernels-0.19.3-cp314-cp314t-win_amd64.whl",
+     "sha256": "412c6277f8e2f9a896895b63f67330f9b21e2398fa72c2233ab33ce2019e4185",
+     "upload_time_utc": "2026-12-16T09:28:16.907908Z",
+     "size": 2586154
+    },
+    {
+     "filename": "kernels-0.19.3-cp315-abi3.abi3t-macosx_10_12_x86_64.whl",
+     "sha256": "c7daefea704462c7632bdfb5d2134bcf5f161616b9ab610c5196ae5b5f7bc5a1",
+     "upload_time_utc": "2026-12-16T09:28:18.380687Z",
+     "size": 2570219
+    },
+    {
+     "filename": "kernels-0.19.3-cp315-abi3.abi3t-macosx_11_0_arm64.whl",
+     "sha256": "18b605f15db19bc7611f5eee49717adcc6c1d7f409afcfbc67c28c600d09bbcf",
+     "upload_time_utc": "2026-12-16T09:28:19.980475Z",
+     "size": 2338338
+    },
+    {
+     "filename": "kernels-0.19.3-cp315-abi3.abi3t-manylinux1_i686.manylinux_2_5_i686.whl",
+     "sha256": "fec821847b454272c5c6537e9788127fde402f8fb920c6470403d59b62019d9a",
+     "upload_time_utc": "2026-12-16T09:28:21.587414Z",
+     "size": 2447969
+    },
+    {
+     "filename": "kernels-0.19.3-cp315-abi3.abi3t-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+     "sha256": "5d445a456c4fd5805c71913ba067b06e10f2f720b9a89a6cb7c7a5dc3c139240",
+     "upload_time_utc": "2026-12-16T09:28:23.028141Z",
+     "size": 2270835
+    },
+    {
+     "filename": "kernels-0.19.3-cp315-abi3.abi3t-manylinux2014_armv7l.manylinux_2_17_armv7l.whl",
+     "sha256": "a47049800d261b5cfefce88a3be2dee819ab378575a85b3bd680f1e92358cb6f",
+     "upload_time_utc": "2026-12-16T09:28:24.434728Z",
+     "size": 2253351
+    },
+    {
+     "filename": "kernels-0.19.3-cp315-abi3.abi3t-manylinux2014_ppc64le.manylinux_2_17_ppc64le.whl",
+     "sha256": "b35bf5f88f0c689a2eb842b3b5cab0c6b69823364b5448679faffc52728a2123",
+     "upload_time_utc": "2026-12-16T09:28:26.344291Z",
+     "size": 9233121
+    },
+    {
+     "filename": "kernels-0.19.3-cp315-abi3.abi3t-manylinux2014_s390x.manylinux_2_17_s390x.whl",
+     "sha256": "72989ba37d59a9d5d38a977c361bffeaa59a5e63a230eac822a8bedd264ebe68",
+     "upload_time_utc": "2026-12-16T09:28:28.419985Z",
+     "size": 2418204
+    },
+    {
+     "filename": "kernels-0.19.3-cp315-abi3.abi3t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+     "sha256": "8011e67b80f32adcf5ddcec7be2e95cbc27b86ba941def05ed88748961caa6ea",
+     "upload_time_utc": "2026-12-16T09:28:30.096923Z",
+     "size": 2717357
+    },
+    {
+     "filename": "kernels-0.19.3-cp315-abi3.abi3t-musllinux_1_2_aarch64.whl",
+     "sha256": "63c49aee95e399f0d2469323d1088bba49653a2e03314728436073d2cec57159",
+     "upload_time_utc": "2026-12-16T09:28:32.007508Z",
+     "size": 2448434
+    },
+    {
+     "filename": "kernels-0.19.3-cp315-abi3.abi3t-musllinux_1_2_armv7l.whl",
+     "sha256": "98b61914e7647ba04bfc122aacb0f863d25f0b3ae799b78940aa436c864d6e29",
+     "upload_time_utc": "2026-12-16T09:28:33.705882Z",
+     "size": 2521381
+    },
+    {
+     "filename": "kernels-0.19.3-cp315-abi3.abi3t-musllinux_1_2_i686.whl",
+     "sha256": "5e827e12f136cf2212bd7f48f642701668aea13e6120a49224e3b1b8577fc908",
+     "upload_time_utc": "2026-12-16T09:28:35.060740Z",
+     "size": 2565965
+    },
+    {
+     "filename": "kernels-0.19.3-cp315-abi3.abi3t-musllinux_1_2_x86_64.whl",
+     "sha256": "5f6f8e8ad7e9a58ec4c0b226e531099e7115eab86f00dc0f0e448f47ccdef990",
+     "upload_time_utc": "2026-12-16T09:28:36.497071Z",
+     "size": 2562756
+    },
+    {
+     "filename": "kernels-0.19.3-cp315-abi3.abi3t-win32.whl",
+     "sha256": "3bbce174bc5995735bcba2bda42288c826909f7cfed49a1d583db70844b88b4d",
+     "upload_time_utc": "2026-12-16T09:28:38.097375Z",
+     "size": 2229123
+    },
+    {
+     "filename": "kernels-0.19.3-cp315-abi3.abi3t-win_amd64.whl",
+     "sha256": "b1e98475f207e24147840681d58efc5d619cb969d4679ee16384dbbde805648e",
+     "upload_time_utc": "2026-12-16T09:28:39.562688Z",
+     "size": 2677772
+    },
+    {
+     "filename": "kernels-0.19.3-cp315-abi3.abi3t-win_arm64.whl",
+     "sha256": "ac6b3435e8cbc9299f479224ce03d98c216adc5ac90a6f454d26025fe82a991b",
+     "upload_time_utc": "2026-12-16T09:28:41.298824Z",
+     "size": 2614495
+    },
+    {
+     "filename": "kernels-0.19.3.tar.gz",
+     "sha256": "44afa1845a95e9ecd4d85dc755a8b22a5d50fe14f329467686e76d6f64a6c3b5",
+     "upload_time_utc": "2026-12-16T09:28:42.672009Z",
+     "size": 469113
+    }
+   ]
+  },
+  "safetensors": {
+   "version": "0.8.0",
+   "requires_python": ">=3.10",
+   "files": [
+    {
+     "filename": "safetensors-0.8.0-cp310-abi3-macosx_10_12_x86_64.whl",
+     "sha256": "c554f85858e05226d3c2828e32395e677434685d6d94594a41643361c5e837f0",
+     "upload_time_utc": "2026-06-09T07:52:18.829558Z",
+     "size": 473568
+    },
+    {
+     "filename": "safetensors-0.8.0-cp310-abi3-macosx_11_0_arm64.whl",
+     "sha256": "c80201d22cbf405b80647a60ada77bba06c8fba2da2743ba1e89cdcc39a81f25",
+     "upload_time_utc": "2026-06-09T07:52:17.518936Z",
+     "size": 484562
+    },
+    {
+     "filename": "safetensors-0.8.0-cp310-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
+     "sha256": "7a46e5ff292c356d6991e60942ba7f79817682d3a2cef0702136448cb9c4d235",
+     "upload_time_utc": "2026-06-09T07:52:07.624876Z",
+     "size": 502844
+    },
+    {
+     "filename": "safetensors-0.8.0-cp310-abi3-manylinux_2_17_armv7l.manylinux2014_armv7l.whl",
+     "sha256": "4124502b78f03534117c848f87a39b8f31e577b15eff423bf8bfb95f2a8c30d0",
+     "upload_time_utc": "2026-06-09T07:52:09.565409Z",
+     "size": 511823
+    },
+    {
+     "filename": "safetensors-0.8.0-cp310-abi3-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl",
+     "sha256": "7bc0a787ba8a35be368ee3574edfa2b1ad389eebd0a72e482ae275490e3f6c98",
+     "upload_time_utc": "2026-06-09T07:52:11.128459Z",
+     "size": 633461
+    },
+    {
+     "filename": "safetensors-0.8.0-cp310-abi3-manylinux_2_17_s390x.manylinux2014_s390x.whl",
+     "sha256": "040070828e36dc8e122178bbbd5830ff9e97920affb84cbe0f46442497bed358",
+     "upload_time_utc": "2026-06-09T07:52:13.603359Z",
+     "size": 545148
+    },
+    {
+     "filename": "safetensors-0.8.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+     "sha256": "fd6f3f93c9a0a7cc2788ee63fb763353d4bd2e89b0751bc78fcf7dda00bea774",
+     "upload_time_utc": "2026-06-09T07:52:16.290212Z",
+     "size": 516040
+    },
+    {
+     "filename": "safetensors-0.8.0-cp310-abi3-manylinux_2_31_riscv64.whl",
+     "sha256": "fcdd41ec4628fee5799f807c73c353629130fbd942aa23d83c623dd6c9d52d78",
+     "upload_time_utc": "2026-06-09T07:52:12.370252Z",
+     "size": 513832
+    },
+    {
+     "filename": "safetensors-0.8.0-cp310-abi3-manylinux_2_5_i686.manylinux1_i686.whl",
+     "sha256": "8e9f537aa183a38ace122d27303dcd986b26bd2a7591f9181d7f0c396f4677ca",
+     "upload_time_utc": "2026-06-09T07:52:14.743705Z",
+     "size": 559930
+    },
+    {
+     "filename": "safetensors-0.8.0-cp310-abi3-musllinux_1_2_aarch64.whl",
+     "sha256": "87eec7ffed2b809f05a398a8becb7d013f19f7837cd15d9748580d6cf30dbaf4",
+     "upload_time_utc": "2026-06-09T07:52:20.032423Z",
+     "size": 678670
+    },
+    {
+     "filename": "safetensors-0.8.0-cp310-abi3-musllinux_1_2_armv7l.whl",
+     "sha256": "4a95ae2b05d7726d751da4ebf626a2ca782b706e101bd894c95bc2450b1cffcc",
+     "upload_time_utc": "2026-06-09T07:52:21.322054Z",
+     "size": 786679
+    },
+    {
+     "filename": "safetensors-0.8.0-cp310-abi3-musllinux_1_2_i686.whl",
+     "sha256": "3ae091f16662658bdc019a4ff6cb4c085bb7d725eb5978b183ffd265863b6d2d",
+     "upload_time_utc": "2026-06-09T07:52:22.594582Z",
+     "size": 765683
+    },
+    {
+     "filename": "safetensors-0.8.0-cp310-abi3-musllinux_1_2_x86_64.whl",
+     "sha256": "8e080062fcde23be189565e1c3305d16751a218ecf9412c8601e64204eb6f846",
+     "upload_time_utc": "2026-06-09T07:52:23.924954Z",
+     "size": 722361
+    },
+    {
+     "filename": "safetensors-0.8.0-cp310-abi3-win32.whl",
+     "sha256": "2ddf52eac562eda224f99acfa7889d02968c1fd59a5b011ae7d8137c37e9c02d",
+     "upload_time_utc": "2026-06-09T07:52:28.895289Z",
+     "size": 342401
+    },
+    {
+     "filename": "safetensors-0.8.0-cp310-abi3-win_amd64.whl",
+     "sha256": "096ec1a98435df7beb08853bb5aa9081a84f23d0adc67ed1a0a10550f608373f",
+     "upload_time_utc": "2026-06-09T07:52:27.832806Z",
+     "size": 355540
+    },
+    {
+     "filename": "safetensors-0.8.0-cp310-abi3-win_arm64.whl",
+     "sha256": "f7838e5135a406ad3e02efdcb8cf2e5397d368b0154537c4fec682dbc544d452",
+     "upload_time_utc": "2026-06-09T07:52:26.745386Z",
+     "size": 340500
+    },
+    {
+     "filename": "safetensors-0.8.0.tar.gz",
+     "sha256": "fabaf3e0f18a6618d9b36560682562157f77c2b71fcffc7b432be2baed9d753d",
+     "upload_time_utc": "2026-06-09T07:52:25.563398Z",
+     "size": 325846
+    }
+   ]
+  },
+  "hf-xet": {
+   "version": "1.8.2",
+   "requires_python": ">=3.8",
+   "files": [
+    {
+     "filename": "hf_xet-1.8.2-cp314-cp314t-macosx_10_12_x86_64.whl",
+     "sha256": "6c21cb1d65d8c00460641139ed2ede11f2730ff4f58a79d597d04284eb71e239",
+     "upload_time_utc": "2026-12-08T15:25:33.345209Z",
+     "size": 3986351
+    },
+    {
+     "filename": "hf_xet-1.8.2-cp314-cp314t-macosx_11_0_arm64.whl",
+     "sha256": "a4dd2959e8a33dc5a32222ce6977aa85b57a7b667ca1e627d2f35ffd37c1b892",
+     "upload_time_utc": "2026-12-08T15:25:35.195898Z",
+     "size": 3710423
+    },
+    {
+     "filename": "hf_xet-1.8.2-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+     "sha256": "abd38afc10dc1f1c2ca2a6d4fe025e28d4fad56c852f1ff7bb85f5fc1a800b68",
+     "upload_time_utc": "2026-12-08T15:25:36.737542Z",
+     "size": 4409622
+    },
+    {
+     "filename": "hf_xet-1.8.2-cp314-cp314t-manylinux_2_28_aarch64.whl",
+     "sha256": "d347f9da90621f0f70f7d71a83e88398cd0bca6485007fe29e528b1066820985",
+     "upload_time_utc": "2026-12-08T15:25:38.057252Z",
+     "size": 4195176
+    },
+    {
+     "filename": "hf_xet-1.8.2-cp314-cp314t-musllinux_1_2_aarch64.whl",
+     "sha256": "b35d5d2d9669508f5c5a665ac4ccfdc1fa8125bdbd6bd5f6145633866f73eafc",
+     "upload_time_utc": "2026-12-08T15:25:39.336476Z",
+     "size": 4394046
+    },
+    {
+     "filename": "hf_xet-1.8.2-cp314-cp314t-musllinux_1_2_x86_64.whl",
+     "sha256": "c2a505590e91c81bc190b6ce51c40b5eb31ac59c76fedce99fac8aba12590ec5",
+     "upload_time_utc": "2026-12-08T15:25:40.823554Z",
+     "size": 4621509
+    },
+    {
+     "filename": "hf_xet-1.8.2-cp314-cp314t-win_amd64.whl",
+     "sha256": "d3c81183190c2c09e25aae0571f4af456aa6a57f1938f9649c473d71d4d9dab4",
+     "upload_time_utc": "2026-12-08T15:25:42.161908Z",
+     "size": 4138013
+    },
+    {
+     "filename": "hf_xet-1.8.2-cp314-cp314t-win_arm64.whl",
+     "sha256": "de1e99bcb0bc925132bb535c6277e64b9e806cc81d66b209d03ecbdc883b0eab",
+     "upload_time_utc": "2026-12-08T15:25:44.022170Z",
+     "size": 3972030
+    },
+    {
+     "filename": "hf_xet-1.8.2-cp38-abi3-macosx_10_12_x86_64.whl",
+     "sha256": "76fc28c461ccefc2cdb6903d708699fd04ab77476820acf4100f7f9665a73501",
+     "upload_time_utc": "2026-12-08T15:25:45.870868Z",
+     "size": 3978545
+    },
+    {
+     "filename": "hf_xet-1.8.2-cp38-abi3-macosx_11_0_arm64.whl",
+     "sha256": "64917f32e5e92494afec745d5cdaddf0cd9a3dbb7939eeb1b223c5a5e108457e",
+     "upload_time_utc": "2026-12-08T15:25:47.156274Z",
+     "size": 3721200
+    },
+    {
+     "filename": "hf_xet-1.8.2-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+     "sha256": "37ca99065226ae1795d51108603d3b7822e2f95b6e643aa10a10ab59d0704802",
+     "upload_time_utc": "2026-12-08T15:25:48.658364Z",
+     "size": 4416444
+    },
+    {
+     "filename": "hf_xet-1.8.2-cp38-abi3-manylinux_2_28_aarch64.whl",
+     "sha256": "c2fa65c06d2f9c39083c2eb13b128d9c40f8ae4a40eb526eb7ae36dc18f8400e",
+     "upload_time_utc": "2026-12-08T15:25:50.215598Z",
+     "size": 4198959
+    },
+    {
+     "filename": "hf_xet-1.8.2-cp38-abi3-musllinux_1_2_aarch64.whl",
+     "sha256": "69fac4179a9ca9ce5c9a8d5d3aa1c73ec339779bce13d5b9145f0a18f61c54c2",
+     "upload_time_utc": "2026-12-08T15:25:51.845545Z",
+     "size": 4402447
+    },
+    {
+     "filename": "hf_xet-1.8.2-cp38-abi3-musllinux_1_2_x86_64.whl",
+     "sha256": "30366e18f5d4e44ebaf229371014cb49e40dc96797671ee409ec8f2d9ce58dc3",
+     "upload_time_utc": "2026-12-08T15:25:53.342978Z",
+     "size": 4629888
+    },
+    {
+     "filename": "hf_xet-1.8.2-cp38-abi3-win_amd64.whl",
+     "sha256": "314b8ad7f03acfa754cbe42f4e3776da9b5f5e53ee833a5de529ed098cceaaa2",
+     "upload_time_utc": "2026-12-08T15:25:54.716143Z",
+     "size": 4147924
+    },
+    {
+     "filename": "hf_xet-1.8.2-cp38-abi3-win_arm64.whl",
+     "sha256": "f0fda47ce4f11d968dfa6a89656fd46ca49309177578964136b32df517673219",
+     "upload_time_utc": "2026-12-08T15:25:56.171079Z",
+     "size": 3981098
+    },
+    {
+     "filename": "hf_xet-1.8.2.tar.gz",
+     "sha256": "bc5440eace7757dd6353bc93e55f8b22e3c3903f26373440fb70032758f0887f",
+     "upload_time_utc": "2026-12-08T15:25:57.890432Z",
+     "size": 1024680
+    }
+   ]
+  },
+  "httpx2": {
+   "version": "2.18.2",
+   "requires_python": ">=3.11",
+   "files": [
+    {
+     "filename": "httpx2-2.18.2-py3-none-any.whl",
+     "sha256": "fd5a5442460e9ee9ca8c20cb8a804353a6405b53ede0deb63eecc530e357acc9",
+     "upload_time_utc": "2026-12-23T19:01:50.627901Z",
+     "size": 100319
+    },
+    {
+     "filename": "httpx2-2.18.2.tar.gz",
+     "sha256": "2efbda213d2f2d3dc92516b7269b18f038fde2abdaaec9a57f14fa169fee22db",
+     "upload_time_utc": "2026-12-23T19:01:53.317160Z",
+     "size": 107336
+    }
+   ]
+  },
+  "httpx": {
+   "version": "0.28.1",
+   "requires_python": ">=3.8",
+   "files": [
+    {
+     "filename": "httpx-0.28.1-py3-none-any.whl",
+     "sha256": "d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad",
+     "upload_time_utc": "2024-12-06T15:37:21.509172Z",
+     "size": 73517
+    },
+    {
+     "filename": "httpx-0.28.1.tar.gz",
+     "sha256": "75e98c5f16b0f35b567856f597f06ff2270a374470a5c2392242528e3e3e42fc",
+     "upload_time_utc": "2024-12-06T15:37:23.222462Z",
+     "size": 141406
+    }
+   ]
+  },
+  "numpy": {
+   "version": "2.4.6",
+   "requires_python": ">=3.11",
+   "files": [
+    {
+     "filename": "numpy-2.4.6-cp311-cp311-macosx_10_9_x86_64.whl",
+     "sha256": "0280e0356c0829a18d9de1cb7eee50ec22ca639878d7240307ca0943d73cd2c4",
+     "upload_time_utc": "2026-05-18T23:33:13.503322Z",
+     "size": 16969194
+    },
+    {
+     "filename": "numpy-2.4.6-cp311-cp311-macosx_11_0_arm64.whl",
+     "sha256": "110f8b71aacb688ec69062bb7f6938a0f8acb01b7c1c4beb453c65b6d234584d",
+     "upload_time_utc": "2026-05-18T23:33:17.795046Z",
+     "size": 14964111
+    },
+    {
+     "filename": "numpy-2.4.6-cp311-cp311-macosx_14_0_arm64.whl",
+     "sha256": "4cfe66903cc32a9921a6733d96b19bb6abf310397581bbad89c228f5abaf0ee8",
+     "upload_time_utc": "2026-05-18T23:33:20.654003Z",
+     "size": 5469159
+    },
+    {
+     "filename": "numpy-2.4.6-cp311-cp311-macosx_14_0_x86_64.whl",
+     "sha256": "8155154c7c691289fe18f510b5d4657c68c67989f293f0535a91360392ff6538",
+     "upload_time_utc": "2026-05-18T23:33:22.987746Z",
+     "size": 6798936
+    },
+    {
+     "filename": "numpy-2.4.6-cp311-cp311-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+     "sha256": "0ab0a9c4ffb1a6d95ef519fe4247dba8eb6b18ad93999f76b7f657039acabd47",
+     "upload_time_utc": "2026-05-18T23:33:26.620531Z",
+     "size": 15966692
+    },
+    {
+     "filename": "numpy-2.4.6-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+     "sha256": "89cd468399cfd2504718f0ba50e410dca55a170b61a02ad92bb18c8a65186e93",
+     "upload_time_utc": "2026-05-18T23:33:29.955928Z",
+     "size": 16918164
+    },
+    {
+     "filename": "numpy-2.4.6-cp311-cp311-musllinux_1_2_aarch64.whl",
+     "sha256": "c2d37ab77531417474168eb79d6d80b14f821a966818505d03013d0833edb7a8",
+     "upload_time_utc": "2026-05-18T23:33:34.724547Z",
+     "size": 17322877
+    },
+    {
+     "filename": "numpy-2.4.6-cp311-cp311-musllinux_1_2_x86_64.whl",
+     "sha256": "f407cb6b8e9d6d8c626bc73c945db1706035af8fd632295547bf1c9e46d092d6",
+     "upload_time_utc": "2026-05-18T23:33:38.217285Z",
+     "size": 18651487
+    },
+    {
+     "filename": "numpy-2.4.6-cp311-cp311-win32.whl",
+     "sha256": "ddea102b48f9e339f3948bf22040944184627a30fdf7f858667673b9c5f033c8",
+     "upload_time_utc": "2026-05-18T23:33:41.331922Z",
+     "size": 6233945
+    },
+    {
+     "filename": "numpy-2.4.6-cp311-cp311-win_amd64.whl",
+     "sha256": "1e254a00cdf42b1e4d5b3d68d33af63268d41340d8885df2ab6470f2e1500147",
+     "upload_time_utc": "2026-05-18T23:33:44.131802Z",
+     "size": 12608406
+    },
+    {
+     "filename": "numpy-2.4.6-cp311-cp311-win_arm64.whl",
+     "sha256": "ed9749eef4cbd126da3dc1d6bcb3a57f5eb7ac6a6484146bdbf743f552dfc577",
+     "upload_time_utc": "2026-05-18T23:33:50.725281Z",
+     "size": 10479528
+    },
+    {
+     "filename": "numpy-2.4.6-cp312-cp312-macosx_10_13_x86_64.whl",
+     "sha256": "001fbb8e08d942dd57599e781f2472269ee7f2755fae407b4f67b2f0b17da3f1",
+     "upload_time_utc": "2026-05-18T23:33:54.065074Z",
+     "size": 16689119
+    },
+    {
+     "filename": "numpy-2.4.6-cp312-cp312-macosx_11_0_arm64.whl",
+     "sha256": "ebfb099f8dcf083deef3ac1ca4c1503f387cf76296fcb3816b66f5ecb5f54fdb",
+     "upload_time_utc": "2026-05-18T23:33:57.621567Z",
+     "size": 14699246
+    },
+    {
+     "filename": "numpy-2.4.6-cp312-cp312-macosx_14_0_arm64.whl",
+     "sha256": "3213d622a0283a39a93d188f3cf72b26862df52fbb4ca3697f51705016523d41",
+     "upload_time_utc": "2026-05-18T23:34:00.302502Z",
+     "size": 5204410
+    },
+    {
+     "filename": "numpy-2.4.6-cp312-cp312-macosx_14_0_x86_64.whl",
+     "sha256": "357cc07a6d7b0b182ff02249616a03742827ebb1277546b5c7cd7f7620a45698",
+     "upload_time_utc": "2026-05-18T23:34:02.852919Z",
+     "size": 6551240
+    },
+    {
+     "filename": "numpy-2.4.6-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+     "sha256": "5f9fb9157b4ce2971008323afe46053787b526ef624fea915b261468a8421a0f",
+     "upload_time_utc": "2026-05-18T23:34:05.485939Z",
+     "size": 15671012
+    },
+    {
+     "filename": "numpy-2.4.6-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+     "sha256": "90f9849678c75fe7afa2d348ac842c168b0a4d3d61919687216dfc547976d853",
+     "upload_time_utc": "2026-05-18T23:34:09.265355Z",
+     "size": 16645538
+    },
+    {
+     "filename": "numpy-2.4.6-cp312-cp312-musllinux_1_2_aarch64.whl",
+     "sha256": "c1a2af6c6ef86344a6b0db6b97834208bf598db514f2b155042439b62605601a",
+     "upload_time_utc": "2026-05-18T23:34:13.053777Z",
+     "size": 17020706
+    },
+    {
+     "filename": "numpy-2.4.6-cp312-cp312-musllinux_1_2_x86_64.whl",
+     "sha256": "e5805d5a22fd19c8ccff10a9561f9df94436b0545619ea579db2d3c35294bce2",
+     "upload_time_utc": "2026-05-18T23:34:17.024190Z",
+     "size": 18368541
+    },
+    {
+     "filename": "numpy-2.4.6-cp312-cp312-win32.whl",
+     "sha256": "e3eeb0aabd6bd5ce64faae67e9935203a6991b4bc2a485a767fbafb2c5125f45",
+     "upload_time_utc": "2026-05-18T23:34:20.300957Z",
+     "size": 5962825
+    },
+    {
+     "filename": "numpy-2.4.6-cp312-cp312-win_amd64.whl",
+     "sha256": "d8e8286dd7cea7895157318d1b91cdacac64c479f3cbc8dce548331728484751",
+     "upload_time_utc": "2026-05-18T23:34:23.095920Z",
+     "size": 12321687
+    },
+    {
+     "filename": "numpy-2.4.6-cp312-cp312-win_arm64.whl",
+     "sha256": "4081eb135ac24158bd51cdfbef16f1c64df7063b1143f24731387137c092bec8",
+     "upload_time_utc": "2026-05-18T23:34:25.876665Z",
+     "size": 10221482
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313-macosx_10_13_x86_64.whl",
+     "sha256": "511dbaf848decaaaf4b4ca48032619fb3138710c4bf7da7617765edad1ef96b0",
+     "upload_time_utc": "2026-05-18T23:34:29.410217Z",
+     "size": 16684648
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313-macosx_11_0_arm64.whl",
+     "sha256": "bf162abab1c1a736333192707cef898e735a5ca00f38f27eeedf44b39d9e85eb",
+     "upload_time_utc": "2026-05-18T23:34:33.013467Z",
+     "size": 14693902
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313-macosx_14_0_arm64.whl",
+     "sha256": "043191bfa8eab18c776647b62723ac9dddece59743b13f49b2016094129c2b3f",
+     "upload_time_utc": "2026-05-18T23:34:36.132599Z",
+     "size": 5198992
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313-macosx_14_0_x86_64.whl",
+     "sha256": "6180d8b35af935aed8ece3a85e0a43f87393ae0ac87c8d2c8bd2c993f7270ef3",
+     "upload_time_utc": "2026-05-18T23:34:38.484555Z",
+     "size": 6546944
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+     "sha256": "72fbe16c6fac95aedf5937fa873445cec2110be35d8a4e9433d7501fd98dae6b",
+     "upload_time_utc": "2026-05-18T23:34:41.257853Z",
+     "size": 15669392
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+     "sha256": "a7830bab239b79cda9c08c2da014761cafb48da6150e1da17ac06283f43b6089",
+     "upload_time_utc": "2026-05-18T23:34:45.075155Z",
+     "size": 16633220
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313-musllinux_1_2_aarch64.whl",
+     "sha256": "ef4aea96ce4d3b074422cb4f2f64e216bf9e213004bb58ecfdf50ea02ea8eb9a",
+     "upload_time_utc": "2026-05-18T23:34:49.065012Z",
+     "size": 17020800
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313-musllinux_1_2_x86_64.whl",
+     "sha256": "dfa20cc6ca228e6b155b11da03825975ce66aea520985dbbddf0f2a5a495c605",
+     "upload_time_utc": "2026-05-18T23:34:52.709051Z",
+     "size": 18357600
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313t-macosx_11_0_arm64.whl",
+     "sha256": "112b06a867b235ef466ed3508ddf0238050df9c727cafb5301ac385b899189a1",
+     "upload_time_utc": "2026-05-18T23:35:05.468210Z",
+     "size": 14821197
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313t-macosx_14_0_arm64.whl",
+     "sha256": "eaf7fa2de5c0be8ae6ff8e9bea2ccd725e980541244521d8d4b5f3354a27babe",
+     "upload_time_utc": "2026-05-18T23:35:08.693038Z",
+     "size": 5326287
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313t-macosx_14_0_x86_64.whl",
+     "sha256": "7265a2f3d436e54ef9f2b52b5c937e6be778781bd97a590319d7348f1c1ca997",
+     "upload_time_utc": "2026-05-18T23:35:11.459033Z",
+     "size": 6646763
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313t-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+     "sha256": "f74a575920ab21fe304421a3fc28793d82e299cae9eccb37084e9fc7f3617c20",
+     "upload_time_utc": "2026-05-18T23:35:14.790426Z",
+     "size": 15728070
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+     "sha256": "ede83e07a75dd06bc501566c1eca2afc0d61677c1472ac9ad93fdee6e638a48d",
+     "upload_time_utc": "2026-05-18T23:35:18.836475Z",
+     "size": 16681752
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313t-musllinux_1_2_aarch64.whl",
+     "sha256": "68bb27509ac1b9a3443094260f6326150663b06abe40b73a2f81160623da5b67",
+     "upload_time_utc": "2026-05-18T23:35:22.520032Z",
+     "size": 17086024
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313t-musllinux_1_2_x86_64.whl",
+     "sha256": "a0df0043bdb289bde1f62da130d20df23d58b45429f752bc7a8fc5325a225ecd",
+     "upload_time_utc": "2026-05-18T23:35:26.398686Z",
+     "size": 18403398
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313t-win32.whl",
+     "sha256": "29a287e0cf63ff528da061de6b9f64a4618da591ca1046aafc54062e40ca7eab",
+     "upload_time_utc": "2026-05-18T23:35:29.387434Z",
+     "size": 6084971
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313t-win_amd64.whl",
+     "sha256": "25c692919ac5a01f170a3bfcd62d745b24fd095c353d50812637d6fcab442e75",
+     "upload_time_utc": "2026-05-18T23:35:32.175108Z",
+     "size": 12458532
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313t-win_arm64.whl",
+     "sha256": "1e978ec1e8bd0e0e4de6bb75de9d30cbb74db6b6a2bb727618613703ca0167dd",
+     "upload_time_utc": "2026-05-18T23:35:35.465365Z",
+     "size": 10291881
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313-win32.whl",
+     "sha256": "56b39e5e0622a09a25bf5baf62f4bcf0cb8a41ae6e2819cf49bbc5a74c083f91",
+     "upload_time_utc": "2026-05-18T23:34:55.618070Z",
+     "size": 5961134
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313-win_amd64.whl",
+     "sha256": "c4fc99836233ea196540b17ab0983aff60ed07941751930f5f4d05bc3b3b7359",
+     "upload_time_utc": "2026-05-18T23:34:58.928358Z",
+     "size": 12318598
+    },
+    {
+     "filename": "numpy-2.4.6-cp313-cp313-win_arm64.whl",
+     "sha256": "a7c711e21628b52034bb5ab8d1bce291f752fcc5e92accc615778acee1ff4778",
+     "upload_time_utc": "2026-05-18T23:35:02.167977Z",
+     "size": 10222272
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314-macosx_10_15_x86_64.whl",
+     "sha256": "06ca2f61ec4385a07a6977c55ba998a4466c123642b4a32694d3128fce18c079",
+     "upload_time_utc": "2026-05-18T23:35:38.353351Z",
+     "size": 16683458
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314-macosx_11_0_arm64.whl",
+     "sha256": "38efbc8de75c7a0fc1ac190162d892787f3f47b57cc291231aafee36b80982b7",
+     "upload_time_utc": "2026-05-18T23:35:42.140257Z",
+     "size": 14704559
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314-macosx_14_0_arm64.whl",
+     "sha256": "d581b735e177fdcdce6fed8e7e8880a3fb6ee4e3653a3ac6af01c6f4c03effc5",
+     "upload_time_utc": "2026-05-18T23:35:45.377634Z",
+     "size": 5209716
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314-macosx_14_0_x86_64.whl",
+     "sha256": "0a041d3d761dc3c35cc56ce0351506a02bcbc25f7b169f652435141a17db9096",
+     "upload_time_utc": "2026-05-18T23:35:47.926365Z",
+     "size": 6543947
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+     "sha256": "40fdc1ae7125e518ea98e53e69a4ebc27e1fd50510c47b7ea130cf21e5e1d42b",
+     "upload_time_utc": "2026-05-18T23:35:50.863074Z",
+     "size": 15685197
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+     "sha256": "a2c306dea656c12c68f51f4cea133cbe78ca7435eb28c735eac1d3ebe73be6e8",
+     "upload_time_utc": "2026-05-18T23:35:54.752683Z",
+     "size": 16638245
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314-musllinux_1_2_aarch64.whl",
+     "sha256": "33111801a01c12a8a1e3721f0a9232f8cfc8ae2c6b7098167e6f623c6073f402",
+     "upload_time_utc": "2026-05-18T23:35:58.355706Z",
+     "size": 17036587
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314-musllinux_1_2_x86_64.whl",
+     "sha256": "ae506e6902902557576a26ff33eda8695e7ecb3cb36c3b573a0765dee114ebdb",
+     "upload_time_utc": "2026-05-18T23:36:02.845963Z",
+     "size": 18363226
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314t-macosx_11_0_arm64.whl",
+     "sha256": "ece3d2cfe132e7d51f44a832b303895e6f2d499c5e74dfbdb06ee246147a304a",
+     "upload_time_utc": "2026-05-18T23:36:16.473678Z",
+     "size": 14823672
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314t-macosx_14_0_arm64.whl",
+     "sha256": "e3e5193ef5a3dc73bceee50f7fdc2c90dbb76c42df8d8fae3d1067a583df579e",
+     "upload_time_utc": "2026-05-18T23:36:19.767450Z",
+     "size": 5328731
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314t-macosx_14_0_x86_64.whl",
+     "sha256": "17f9ade344e7d9b464a084d69bcf18fc691cb1db67c62ed80820bf4926d78f0e",
+     "upload_time_utc": "2026-05-18T23:36:22.266227Z",
+     "size": 6649805
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314t-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+     "sha256": "9cd5ffd25db4e7ba6a375693b3fc0fc1791ec636c17db3720da19bde7180ec43",
+     "upload_time_utc": "2026-05-18T23:36:25.713356Z",
+     "size": 15730496
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+     "sha256": "7d92c3819208a60205a12a245c91ad70cb0a85336659b19b834205573ac8456e",
+     "upload_time_utc": "2026-05-18T23:36:29.652739Z",
+     "size": 16679616
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314t-musllinux_1_2_aarch64.whl",
+     "sha256": "e85b752a1e912b70eaad4fafbd4d1238007ab221de2009b9a2f5ae7461239895",
+     "upload_time_utc": "2026-05-18T23:36:33.449330Z",
+     "size": 17085145
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314t-musllinux_1_2_x86_64.whl",
+     "sha256": "29cb7f67d10b479ff07c17d33e39f78c07f71c40ef30d63c153d340e96cd3fb4",
+     "upload_time_utc": "2026-05-18T23:36:37.369975Z",
+     "size": 18403813
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314t-win32.whl",
+     "sha256": "260a5d70215b61ab4fadf5c7baacd64821842975eea312125ed3c39a6391b063",
+     "upload_time_utc": "2026-05-18T23:36:40.817567Z",
+     "size": 6156982
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314t-win_amd64.whl",
+     "sha256": "81a1cca95ed5bb92aa8b10dd2cdc9a0d3853a50fad926c28b5d7e8ea54389627",
+     "upload_time_utc": "2026-05-18T23:36:43.996246Z",
+     "size": 12638908
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314t-win_arm64.whl",
+     "sha256": "0c9136e14ed34a9e343a31c533d78a9813a69a3148332bce5e9821cb2f996e66",
+     "upload_time_utc": "2026-05-18T23:36:47.114476Z",
+     "size": 10565867
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314-win32.whl",
+     "sha256": "aaf159caa35993cb1f56fb9b8e4610d35758e7ca005412eb1daa856a78c9c4b1",
+     "upload_time_utc": "2026-05-18T23:36:05.920955Z",
+     "size": 6010196
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314-win_amd64.whl",
+     "sha256": "b507f5c4c1d508876d1819b6bf9a49d365b96320b5d4993426b33a23ca4b8261",
+     "upload_time_utc": "2026-05-18T23:36:09.107376Z",
+     "size": 12450334
+    },
+    {
+     "filename": "numpy-2.4.6-cp314-cp314-win_arm64.whl",
+     "sha256": "6f41ae150c4e32db4f3310cdaf64b1593a03dbabe29eec77fc9b50fe64061df6",
+     "upload_time_utc": "2026-05-18T23:36:12.766289Z",
+     "size": 10495678
+    },
+    {
+     "filename": "numpy-2.4.6-pp311-pypy311_pp73-macosx_10_15_x86_64.whl",
+     "sha256": "55cced7c52e981362f708ad635198e97a752dfba412cc03c23bbf3bd8d5cd662",
+     "upload_time_utc": "2026-05-18T23:36:50.673446Z",
+     "size": 16847511
+    },
+    {
+     "filename": "numpy-2.4.6-pp311-pypy311_pp73-macosx_11_0_arm64.whl",
+     "sha256": "d6da64deb6b8ed903e7560180a92f2d804ee1ba5eeb849ac2748b8c1aba1f6d7",
+     "upload_time_utc": "2026-05-18T23:36:53.879889Z",
+     "size": 14889064
+    },
+    {
+     "filename": "numpy-2.4.6-pp311-pypy311_pp73-macosx_14_0_arm64.whl",
+     "sha256": "68a5124b13fa6cc2086764a20005d30bc0548146f7f5322f02fce212ca14317f",
+     "upload_time_utc": "2026-05-18T23:36:57.194282Z",
+     "size": 5394157
+    },
+    {
+     "filename": "numpy-2.4.6-pp311-pypy311_pp73-macosx_14_0_x86_64.whl",
+     "sha256": "948424b06129ce883307e8cff868c31396d8dc7630a59c61d70d98dbe70f222c",
+     "upload_time_utc": "2026-05-18T23:36:59.575982Z",
+     "size": 6708728
+    },
+    {
+     "filename": "numpy-2.4.6-pp311-pypy311_pp73-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+     "sha256": "5dbbdb29840ca3d91ee0fece42fc29278886d908280bfec0a5846c6f901a3eb0",
+     "upload_time_utc": "2026-05-18T23:37:02.674994Z",
+     "size": 15798374
+    },
+    {
+     "filename": "numpy-2.4.6-pp311-pypy311_pp73-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+     "sha256": "8ad03c0965fb3c692200e74d458ca28c1dbb4ce96f9a479a8aa041ad5fabca02",
+     "upload_time_utc": "2026-05-18T23:37:06.327613Z",
+     "size": 16747286
+    },
+    {
+     "filename": "numpy-2.4.6-pp311-pypy311_pp73-win_amd64.whl",
+     "sha256": "2803abfebfc990042cd494d8ce2d5f82e9d847af6d35ec486923aa19dbad5e73",
+     "upload_time_utc": "2026-05-18T23:37:09.715812Z",
+     "size": 12504263
+    },
+    {
+     "filename": "numpy-2.4.6.tar.gz",
+     "sha256": "f3a3570c4a2a16746ac2c31a7c7c7b0c186b95ce902e33db6f28094ed7387dda",
+     "upload_time_utc": "2026-05-18T23:37:14.070174Z",
+     "size": 20735807
+    }
+   ]
+  },
+  "pyarrow": {
+   "version": "25.0.0",
+   "requires_python": ">=3.10",
+   "files": [
+    {
+     "filename": "pyarrow-25.0.0-cp310-cp310-macosx_12_0_arm64.whl",
+     "sha256": "ce0ca222802087b9a8cb031a6468442cb6b67c290a45a601cac64753d34954d3",
+     "upload_time_utc": "2026-07-10T08:25:23.153928Z",
+     "size": 35945551
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp310-cp310-macosx_12_0_x86_64.whl",
+     "sha256": "7d6da02ffc7a3a9bda3b7ded4cc2a27ff73969ab37153f3afd46bbbc1ba4f0f7",
+     "upload_time_utc": "2026-07-10T08:25:28.031777Z",
+     "size": 37636698
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp310-cp310-manylinux_2_28_aarch64.whl",
+     "sha256": "dbf9fa5d4bde73b1cc16377dcaaa010f971e6fa7f5083f5d44f34b50bc1d74af",
+     "upload_time_utc": "2026-07-10T08:25:34.527726Z",
+     "size": 46858364
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp310-cp310-manylinux_2_28_x86_64.whl",
+     "sha256": "b72d943ff4e10fec8d48aedb23322d8f6ea8bc2d698b81db37e73730f69e4862",
+     "upload_time_utc": "2026-07-10T08:25:40.785822Z",
+     "size": 50056398
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp310-cp310-musllinux_1_2_aarch64.whl",
+     "sha256": "5fb2d837960f1df7f679ff9f1a55065e306347d379e0768cebf14781254d6194",
+     "upload_time_utc": "2026-07-10T08:25:46.980911Z",
+     "size": 49958146
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp310-cp310-musllinux_1_2_x86_64.whl",
+     "sha256": "add690feafa0953c443cdba9e9e87f5eaa198f1ea2e43a3b146ea83f202262d0",
+     "upload_time_utc": "2026-07-10T08:25:53.925983Z",
+     "size": 53096264
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp310-cp310-win_amd64.whl",
+     "sha256": "d293e9959b29a24c82d936d04ab2b7fd8b8d334030de2e56a99aba94f008ad7a",
+     "upload_time_utc": "2026-07-10T08:25:58.966733Z",
+     "size": 27840572
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp311-cp311-macosx_12_0_arm64.whl",
+     "sha256": "2e3b6544e26e393fe2cd530f523e36c1c8d3c345bbbb60cca3fd866be8322517",
+     "upload_time_utc": "2026-07-10T08:26:04.530541Z",
+     "size": 35939080
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp311-cp311-macosx_12_0_x86_64.whl",
+     "sha256": "b724d127783b4c19f088fcdfc844cbc318809246a30307bcabd5ed02045e890e",
+     "upload_time_utc": "2026-07-10T08:26:10.354213Z",
+     "size": 37633420
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp311-cp311-manylinux_2_28_aarch64.whl",
+     "sha256": "244f98a595f70fa4fd35faa7508c4ae67e14a173397a4b3b49d2b3c360fb0062",
+     "upload_time_utc": "2026-07-10T08:26:16.397727Z",
+     "size": 46861050
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp311-cp311-manylinux_2_28_x86_64.whl",
+     "sha256": "0222f0071d13313962a88d21bf28b80d355ac39d81bfa6ff3fe00eeaf748e4be",
+     "upload_time_utc": "2026-07-10T08:26:23.271487Z",
+     "size": 50056458
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp311-cp311-musllinux_1_2_aarch64.whl",
+     "sha256": "b58726f118c079f9d4ed7e904975d4f15fd69d0741ba511a4e2dcaa4ef16354f",
+     "upload_time_utc": "2026-07-10T08:26:30.232067Z",
+     "size": 49957793
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp311-cp311-musllinux_1_2_x86_64.whl",
+     "sha256": "38a2c887cb3883e241b70201688db34133b6dfadd04f03c8f9213df53770c18e",
+     "upload_time_utc": "2026-07-10T08:26:36.414829Z",
+     "size": 53100544
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp311-cp311-win_amd64.whl",
+     "sha256": "161649d60a7a46c613a19fd795763ea8a88c36ba997dd99d9bc66e6794ee36e8",
+     "upload_time_utc": "2026-07-10T08:26:41.429526Z",
+     "size": 27848311
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp312-cp312-macosx_12_0_arm64.whl",
+     "sha256": "149730a3d1f0fb59d663a0b8aa210adfd9c17c27cd94a0d143e60daea8320d4e",
+     "upload_time_utc": "2026-07-10T08:26:47.357072Z",
+     "size": 35850884
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp312-cp312-macosx_12_0_x86_64.whl",
+     "sha256": "0721332c30fdd453fdd1fc203b2ac1f4c9db5aea28fa38d41f2574c4b068b9ec",
+     "upload_time_utc": "2026-07-10T08:26:53.564928Z",
+     "size": 37616197
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp312-cp312-manylinux_2_28_aarch64.whl",
+     "sha256": "fa1482b3da10cac2d4db6e26b81da543e237616af2ef6d466018b31ca586496f",
+     "upload_time_utc": "2026-07-10T08:27:07.685959Z",
+     "size": 46841966
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp312-cp312-manylinux_2_28_x86_64.whl",
+     "sha256": "5d1dbf24e151042f2fa3c129563f65d66674128868496fb008c4272b16bdf778",
+     "upload_time_utc": "2026-07-10T08:27:14.268566Z",
+     "size": 50088993
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp312-cp312-musllinux_1_2_aarch64.whl",
+     "sha256": "20887a762dd61dcc530f93a140840ab1f6aa7836b33270e42d627ab3cf11e537",
+     "upload_time_utc": "2026-07-10T08:27:21.274346Z",
+     "size": 49941005
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp312-cp312-musllinux_1_2_x86_64.whl",
+     "sha256": "58d1ab556b0cea1c93fdb799b24ad58adb2f2a2788dbce782a94f64ae1a5cc9b",
+     "upload_time_utc": "2026-07-10T08:27:27.911058Z",
+     "size": 53112355
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp312-cp312-win_amd64.whl",
+     "sha256": "3f356afe61186395c861d5cd63dc21ff7d5fa335012a4668d979257df7fea0f5",
+     "upload_time_utc": "2026-07-10T08:27:32.903128Z",
+     "size": 27945954
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp313-cp313-macosx_12_0_arm64.whl",
+     "sha256": "8831a3ba52fa7cdb78d368d968b1dcd06171e6dff5461e16d90de91d371e47bc",
+     "upload_time_utc": "2026-07-10T08:27:37.956033Z",
+     "size": 35844549
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp313-cp313-macosx_12_0_x86_64.whl",
+     "sha256": "5f4bacb60f91dd2fca6c52f1b9a0012cd090e0294f1f781dc1881a247a352f8e",
+     "upload_time_utc": "2026-07-10T08:27:43.803003Z",
+     "size": 37610397
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp313-cp313-manylinux_2_28_aarch64.whl",
+     "sha256": "59516c822d5fd8e544aaa0dfe72f36fed5d4c24ea8390aab1bcd31d7e959c6be",
+     "upload_time_utc": "2026-07-10T08:27:49.741088Z",
+     "size": 46841701
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp313-cp313-manylinux_2_28_x86_64.whl",
+     "sha256": "6f9dbd83e91c239a1f5ee7ce13f108b5f6c0efbe40a4375260d8f08b43ad05e9",
+     "upload_time_utc": "2026-07-10T08:27:56.051014Z",
+     "size": 50090118
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp313-cp313-musllinux_1_2_aarch64.whl",
+     "sha256": "18dcc8cc50b5e72eae6fcbfc6c8776c21a007176b27a3cdec5c2f5bcf126708d",
+     "upload_time_utc": "2026-07-10T08:28:01.927040Z",
+     "size": 49945559
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp313-cp313-musllinux_1_2_x86_64.whl",
+     "sha256": "4ec1895a87aa834c3b99b7a1e758747eb8bb57f922b32c0e0fa04afb8d6998b1",
+     "upload_time_utc": "2026-07-10T08:28:08.594900Z",
+     "size": 53114238
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp313-cp313-win_amd64.whl",
+     "sha256": "77c8d1ae46a44b4006e8db1cc977bbcc6ce4873c92f74137d68e45503b97fb18",
+     "upload_time_utc": "2026-07-10T08:28:12.975084Z",
+     "size": 27861162
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp314-cp314-macosx_12_0_arm64.whl",
+     "sha256": "72132b9a8a0a1840197794d4dea26080069b6b0981c116bc078762dc9691b21b",
+     "upload_time_utc": "2026-07-10T08:28:18.222616Z",
+     "size": 35878945
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp314-cp314-macosx_12_0_x86_64.whl",
+     "sha256": "e009ef945e498dca2f050ea10d2e9764cb44017254826fc4574fdb8d2530173b",
+     "upload_time_utc": "2026-07-10T08:28:23.452017Z",
+     "size": 37630854
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp314-cp314-manylinux_2_28_aarch64.whl",
+     "sha256": "f57a39dbcb416345401c2e77a4373669b45fd111a1768e6cf267a7a0607ff0ec",
+     "upload_time_utc": "2026-07-10T08:28:29.376939Z",
+     "size": 46905617
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp314-cp314-manylinux_2_28_x86_64.whl",
+     "sha256": "447df764beb07c544f0178a5f6b70ef44b9ecf382b3cdfad4c2d7867353c3887",
+     "upload_time_utc": "2026-07-10T08:28:35.826912Z",
+     "size": 50119765
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp314-cp314-musllinux_1_2_aarch64.whl",
+     "sha256": "ac5dfeee59f9ceb4d45ba76e83b026c38c24334135bb329d8274baa49cec3c62",
+     "upload_time_utc": "2026-07-10T08:28:43.848777Z",
+     "size": 50027563
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp314-cp314-musllinux_1_2_x86_64.whl",
+     "sha256": "f0f100dacf2c0f400601664a79d1a907ced4740514bb2b00917341038e2ce76f",
+     "upload_time_utc": "2026-07-10T08:28:52.819382Z",
+     "size": 53162437
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp314-cp314t-macosx_12_0_arm64.whl",
+     "sha256": "26be35b80780d2d21f4bae3d568b1666337c3a89722cc1794c956a77017cb24e",
+     "upload_time_utc": "2026-07-10T08:28:59.577152Z",
+     "size": 36120702
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp314-cp314t-macosx_12_0_x86_64.whl",
+     "sha256": "6f4812bfbf11ca7d8faf59eb8fff8bf4dd25ce3a38b62baa010cc17a0926d1b2",
+     "upload_time_utc": "2026-07-10T08:29:06.916479Z",
+     "size": 37750674
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp314-cp314t-manylinux_2_28_aarch64.whl",
+     "sha256": "b8af8ceedf0c9c160fd2b63440f2d205b9404db85866c1217bfea601de7cfb50",
+     "upload_time_utc": "2026-07-10T08:29:14.656672Z",
+     "size": 46912304
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp314-cp314t-manylinux_2_28_x86_64.whl",
+     "sha256": "c70a5fd9a82bd1a702fd482bdc62d38dcb672fb2b449b1d7c0d7d1f4be7b7bfe",
+     "upload_time_utc": "2026-07-10T08:29:22.467843Z",
+     "size": 50073652
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp314-cp314t-musllinux_1_2_aarch64.whl",
+     "sha256": "0490a7f8b38ffe11cc26526b50c65d111cb54ddac3717cec781806793f1244dc",
+     "upload_time_utc": "2026-07-10T08:29:29.689313Z",
+     "size": 50058654
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp314-cp314t-musllinux_1_2_x86_64.whl",
+     "sha256": "e83916bbcf380866b4e14255850b33323ff678dc9758411d0409cdd2523880b0",
+     "upload_time_utc": "2026-07-10T08:29:36.041158Z",
+     "size": 53140153
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp314-cp314t-win_amd64.whl",
+     "sha256": "13240f0d3dc5932ccd0bfa90cd76d835680b9d94a7661c635df4b703d40ce849",
+     "upload_time_utc": "2026-07-10T08:29:42.742057Z",
+     "size": 28743657
+    },
+    {
+     "filename": "pyarrow-25.0.0-cp314-cp314-win_amd64.whl",
+     "sha256": "2e093efbecb5317372f819228fa4b4e6157eee48d3f0a7b0303705ebf81a7104",
+     "upload_time_utc": "2026-07-10T08:29:47.544002Z",
+     "size": 28613262
+    },
+    {
+     "filename": "pyarrow-25.0.0.tar.gz",
+     "sha256": "d2d697008b5ec06d75952ef260c2e9a8a0f6ccfce24266c04c9c8ade927cb3b4",
+     "upload_time_utc": "2026-07-10T08:29:50.116005Z",
+     "size": 1199181
+    }
+   ]
+  },
+  "fastapi": {
+   "version": "0.140.13",
+   "requires_python": ">=3.10",
+   "files": [
+    {
+     "filename": "fastapi-0.140.13-py3-none-any.whl",
+     "sha256": "8b017110e1e9f30a95e8bdb8f71fbe2f0fe3af5717109e5b14f9e069df54f6d4",
+     "upload_time_utc": "2026-07-28T15:37:02.124035Z",
+     "size": 131222
+    },
+    {
+     "filename": "fastapi-0.140.13.tar.gz",
+     "sha256": "500172a08cf1459901f90b05c37d93060dada3b573fec8f0862445db52ba6b4b",
+     "upload_time_utc": "2026-07-28T15:37:00.805636Z",
+     "size": 424843
+    }
+   ]
+  },
+  "uvicorn": {
+   "version": "0.51.0",
+   "requires_python": ">=3.10",
+   "files": [
+    {
+     "filename": "uvicorn-0.51.0-py3-none-any.whl",
+     "sha256": "5d38af6cd620f2ae3849fb44fd4879e0890aa1febe8d47eb355fb45d93fe6a5b",
+     "upload_time_utc": "2026-07-08T10:59:04.440650Z",
+     "size": 73219
+    },
+    {
+     "filename": "uvicorn-0.51.0.tar.gz",
+     "sha256": "f6f4b69b657c312f516dd2d268ab9ae6f254b11e4bac504f37b2ab58b24dd0b0",
+     "upload_time_utc": "2026-07-08T10:59:05.962421Z",
+     "size": 94412
+    }
+   ]
+  }
+ }
+}

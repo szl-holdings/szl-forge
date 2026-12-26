@@ -151,3 +151,10 @@ Estate dataset showcase stamp 2026-11-25 (measured; no fabrication).
 - Estate receipts ledger: [wave-logs](https://huggingface.co/datasets/SZLHOLDINGS/wave-logs)
 - Source: [szl-holdings](https://github.com/szl-holdings)
 <!-- SZL-DATASET-RECEIPTS-SHOWCASE-20261125 -->
+
+---
+Governance: SZLHOLDINGS estate asset, provenance-governed (measured truth doctrine).
+
+## Personal data statement
+- This card does not certify the absence of personal data in the files; treat contents as unvetted for PII.
+- Personal contact details are redacted from this card. If you find personal data in this dataset, report it to the owner (GitHub @stephenlutar2-hash) and it will be removed.

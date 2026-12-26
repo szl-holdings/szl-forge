@@ -51,14 +51,22 @@ class ReleaseContractTests(unittest.TestCase):
             release, "_git", side_effect=AssertionError("startup invoked Git")
         ):
             evidence = release.verify_local_artifacts(self.root)
-        self.assertEqual(evidence["scope"], "LOCAL_HASHES_ONLY")
+        self.assertEqual(evidence["scope"], "LOCAL_HASHES_AND_RECEIPT_PROVENANCE")
         self.assertEqual(len(evidence["artifacts"]), 3)
         self.assertTrue(evidence["complete"])
         self.assertNotIn("source_parity_count", evidence)
 
     def test_release_matches_literal_immutable_git_objects(self):
-        with patch.object(release, "_git", side_effect=self.fake_git) as git:
+        with (
+            patch.object(
+                release,
+                "_verify_dataset_provenance",
+                return_value={"dataset_receipt": {}, "schema": {}, "generator": {}},
+            ) as provenance,
+            patch.object(release, "_git", side_effect=self.fake_git) as git,
+        ):
             evidence = release.verify_release(self.root, Path("unused-test-repository"))
+        provenance.assert_called_once()
         self.assertEqual(evidence["source_parity_count"], 3)
         self.assertTrue(evidence["complete"])
         self.assertFalse(evidence["provider_parity_claimed"])
@@ -72,7 +80,7 @@ class ReleaseContractTests(unittest.TestCase):
         self.assertEqual(git.call_count, 8)
 
     def test_manifest_closed_at_every_level(self):
-        for field in (None, "artifact_source", "hub_model", "hub_dataset", "artifacts"):
+        for field in (None, "artifact_source", "hub_model", "hub_dataset", "dataset_provenance", "artifacts"):
             with self.subTest(field=field):
                 candidate = copy.deepcopy(self.manifest)
                 target = candidate if field is None else candidate[field]
@@ -143,6 +151,22 @@ class ReleaseContractTests(unittest.TestCase):
                 with self.assertRaises(release.ReleaseVerificationError):
                     release.strict_json(raw)
 
+    def test_dataset_provenance_hashes_are_exact(self):
+        for field in sorted(release.DATASET_PROVENANCE_FIELDS):
+            with self.subTest(field=field):
+                candidate = copy.deepcopy(self.manifest)
+                candidate["dataset_provenance"][field] = "a" * 63
+                with self.assertRaises(release.ReleaseVerificationError):
+                    release.validate_manifest(candidate)
+
+    def test_local_receipt_provenance_must_match_manifest(self):
+        candidate = copy.deepcopy(self.manifest)
+        candidate["dataset_provenance"]["generator_sha256"] = "a" * 64
+        with self.assertRaisesRegex(
+            release.ReleaseVerificationError, "model receipt provenance binding mismatch"
+        ):
+            release.verify_local_artifacts(self.root, candidate)
+
     def test_local_tamper_fails_even_when_filename_is_correct(self):
         (self.root / "artifacts" / "model.json").write_bytes(b"{}")
         with self.assertRaisesRegex(
@@ -155,7 +179,9 @@ class ReleaseContractTests(unittest.TestCase):
             value = self.fake_git(root, *arguments)
             return b"x" * len(value) if arguments[0] == "show" else value
 
-        with patch.object(release, "_git", side_effect=altered_git):
+        with patch.object(
+            release, "_verify_dataset_provenance", return_value={}
+        ), patch.object(release, "_git", side_effect=altered_git):
             with self.assertRaisesRegex(
                 release.ReleaseVerificationError, "immutable Git artifact mismatch"
             ):
@@ -182,6 +208,8 @@ class ReleaseContractTests(unittest.TestCase):
 
     def test_oversized_git_artifact_rejected_before_show(self):
         with patch.object(
+            release, "_verify_dataset_provenance", return_value={}
+        ), patch.object(
             release,
             "_git",
             side_effect=[

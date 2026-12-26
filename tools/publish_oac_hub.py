@@ -37,9 +37,11 @@ CARD_PATHS = frozenset({"README.md"})
 MAX_FILE_BYTES = 2 * 1024 * 1024
 REVIEWED_HUB_CLIENT = "1.23.0"
 REPORT_SCHEMA = "szl.oac-hub-publication/v1"
-REVIEWED_CARD_APPROVAL_SHA256 = "4a789a2b86e00fa4c5cfe9f70f525df1d0ab91cbd83677d7cee910c84c951095"
-REVIEWED_DATASET_ADOPTION_SHA256 = "e47c2eb4d11a1b91411e82af40a5f757992e962d9b568cbf1029a5a5e62be2f6"
+REVIEWED_V1_CARD_APPROVAL_SHA256 = "1e8f31d0d9186c94b94288889ec78e9878d4ae032d1baaa22d03847995d67fd6"
+REVIEWED_CARD_APPROVAL_SHA256 = "f53da17cd7a75888418ff1557ea0824ce1b6891e5e0e2684c527e580eb892dff"
+REVIEWED_DATASET_ADOPTION_SHA256 = "1d2543ec414f4a909c856d5101ffd382203629fc5de2f16947f8ab8f2c0cde59"
 REVIEWED_APPROVAL_DOCS = {
+    "docs/oac-v1-card-parent-2026-12-20.json": REVIEWED_V1_CARD_APPROVAL_SHA256,
     "docs/oac-v2-card-parent-2026-10-13.json": REVIEWED_CARD_APPROVAL_SHA256,
     "docs/oac-v1-dataset-holo-adoption-2026-11-30.json": REVIEWED_DATASET_ADOPTION_SHA256,
 }
@@ -124,21 +126,22 @@ PROFILES: Mapping[str, HubProfile] = {
                 "data/train.jsonl",
                 "data/validation.jsonl",
                 "dataset_receipt.json",
-                "schema.json",
-                "training_source_snapshot.py",
-                # Estate holo/card decorations adopted into the closed
-                # package 2026-11-30: the writer refuses to delete them and
-                # the live holo card program links them; adopting keeps the
-                # Hub target byte-identical and the contract verifiable.
-                "assets/holo_stats_3d.svg",
-                "assets/szl-card/mesh-receipts.svg",
-                "assets/szl-card/org-context.svg",
-                "holo/banner.svg",
-                "holo/chain.svg",
-                "holo/holo-manifest-v1-1.json",
-                "holo/holo-manifest-v1-1.json.sig",
-                "holo/metrics.svg",
-                "holo/receipt-chain-3d-v1-1.svg",
+                "schema.json",
+                "training_source_snapshot.py",
+                "croissant.json",
+                # Estate holo/card decorations adopted into the closed
+                # package 2026-11-30: the writer refuses to delete them and
+                # the live holo card program links them; adopting keeps the
+                # Hub target byte-identical and the contract verifiable.
+                "assets/holo_stats_3d.svg",
+                "assets/szl-card/mesh-receipts.svg",
+                "assets/szl-card/org-context.svg",
+                "holo/banner.svg",
+                "holo/chain.svg",
+                "holo/holo-manifest-v1-1.json",
+                "holo/holo-manifest-v1-1.json.sig",
+                "holo/metrics.svg",
+                "holo/receipt-chain-3d-v1-1.svg",
             }
         ),
         replace_paths=frozenset({"dataset_receipt.json", "training_source_snapshot.py"}),
@@ -248,14 +251,23 @@ def _read_tree(
     return files
 
 
-def validate_card(raw: bytes) -> None:
-    """A card must be UTF-8, LF-only, and open with a YAML mapping."""
+def validate_card(raw: bytes, *, allow_crlf: bool = False) -> None:
+    """A card must be UTF-8 and open with a YAML mapping.
+
+    The dataset adoption receipt pins the live Hub card byte-for-byte. That
+    accepted asset uses CRLF in part of its existing content, so the dataset
+    profile may parse CRLF while all other profiles retain the LF-only guard.
+    """
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as error:
         raise PublicationRefused("card must be UTF-8") from error
     if "\r" in text:
-        raise PublicationRefused("card must use LF line endings")
+        if not allow_crlf:
+            raise PublicationRefused("card must use LF line endings")
+        if "\r" in text.replace("\r\n", ""):
+            raise PublicationRefused("card must use CRLF or LF line endings")
+        text = text.replace("\r\n", "\n")
     if not text.startswith("---\n"):
         raise PublicationRefused("card front matter is missing")
     end = text.find("\n---\n", 3)
@@ -283,7 +295,7 @@ def staged_package(
     if set(files) != set(profile.files):
         raise PublicationRefused("staged package file set drifted from the closed profile")
     for path in sorted(CARD_PATHS & set(files)):
-        validate_card(files[path])
+        validate_card(files[path], allow_crlf=profile.key == "oac-v1-dataset")
     return files
 
 
@@ -354,7 +366,7 @@ def assert_expected_delta(
     }
     if drift:
         if reviewed_parent is not None:
-            if profile == PROFILES["oac-v2-model"]:
+            if profile in (PROFILES["oac-v1-model"], PROFILES["oac-v2-model"]):
                 assert_reviewed_card_reconciliation(profile, base, expected, report, reviewed_parent)
                 return
             if profile == PROFILES["oac-v1-dataset"]:
@@ -375,15 +387,19 @@ def assert_reviewed_card_reconciliation(
     profile: HubProfile, base: dict[str, Any], expected: list[str],
     report: dict[str, Any], approval: dict[str, Any],
 ) -> None:
-    """Prove the exact already-accepted v2 card pending publication.
+    """Prove the exact already-accepted v1 or v2 card pending publication.
 
     This dry-run exception cannot admit a candidate package change. It binds
     all six base/staged and immutable-parent files, while honestly retaining
     hub_equals_base=False. Publication still uses the ordinary fixed-parent CAS.
     """
-    if (profile != PROFILES["oac-v2-model"] or expected
+    schemas = {
+        "oac-v1-model": "szl.oac-v1-reviewed-card-parent/v1",
+        "oac-v2-model": "szl.oac-v2-reviewed-card-parent/v1",
+    }
+    if (profile.key not in schemas or expected
             or report.get("mode") != "dry_run"
-            or approval.get("schema") != "szl.oac-v2-reviewed-card-parent/v1"
+            or approval.get("schema") != schemas[profile.key]
             or approval.get("profile") != profile.key
             or approval.get("target") != profile.repo_id
             or approval.get("permitted_delta") != ["README.md"]
@@ -448,13 +464,14 @@ def assert_reviewed_holo_adoption(
             or approval.get("schema") != "szl.oac-v1-dataset-reviewed-holo-adoption/v1"
             or approval.get("profile") != profile.key
             or approval.get("target") != profile.repo_id
-            or approval.get("permitted_delta") != permitted
-            or report.get("delta") != permitted):
+            or approval.get("permitted_delta") != permitted):
         raise PublicationRefused("reviewed holo adoption is outside its closed scope")
     adopted = approval.get("adopted_paths")
     drift = report["expected_delta_since"]["hub_drift"]
+    actual_delta = report.get("delta")
     if (not isinstance(adopted, list) or sorted(adopted) != drift
-            or sorted(expected) != sorted(adopted + permitted)):
+            or actual_delta not in ([], permitted)
+            or sorted(expected) != sorted(adopted + actual_delta)):
         raise PublicationRefused("reviewed adoption does not cover the observed drift and staged change")
     parent = approval.get("reviewed_parent", "")
     require_sha(parent, "reviewed parent revision")
@@ -492,17 +509,30 @@ def assert_reviewed_holo_adoption(
         "source_base_revision": approval["source_base_revision"],
         "parent_revision": parent,
         "adopted_paths": sorted(adopted),
-        "delta": permitted,
+        "delta": actual_delta,
     }
 
 
 def parse_reviewed_card_approval(raw: bytes) -> dict[str, Any]:
-    """Pin the independently inspected receipt, not merely its candidate path."""
-    if len(raw) > 16384 or sha256_bytes(raw) != REVIEWED_CARD_APPROVAL_SHA256:
+    """Pin one of the fixed reviewed card receipts, then validate its schema."""
+    if len(raw) > 16384:
         raise PublicationRefused("reviewed-parent approval differs from its reviewed digest")
-    approval = json.loads(raw)
+    actual = sha256_bytes(raw)
+    if actual not in {REVIEWED_CARD_APPROVAL_SHA256, REVIEWED_V1_CARD_APPROVAL_SHA256}:
+        raise PublicationRefused("reviewed-parent approval differs from its reviewed digest")
+    try:
+        approval = json.loads(raw)
+    except (TypeError, ValueError) as error:
+        raise PublicationRefused("reviewed-parent approval must be valid JSON") from error
     if not isinstance(approval, dict):
         raise PublicationRefused("reviewed-parent approval must be an object")
+    expected = (
+        REVIEWED_V1_CARD_APPROVAL_SHA256
+        if approval.get("schema") == "szl.oac-v1-reviewed-card-parent/v1"
+        else REVIEWED_CARD_APPROVAL_SHA256
+    )
+    if actual != expected:
+        raise PublicationRefused("reviewed-parent approval differs from its reviewed digest")
     return approval
 
 
@@ -1031,7 +1061,7 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
     )
     parser.add_argument(
         "--reviewed-parent-approval",
-        help="dry-run only: committed immutable evidence for an already accepted v2 card",
+        help="dry-run only: committed immutable evidence for an already accepted v1 or v2 card",
     )
     args = parser.parse_args(argv)
     environ = os.environ if environ is None else environ
@@ -1056,7 +1086,10 @@ def main(argv: list[str] | None = None, *, environ: Mapping[str, str] | None = N
                     or args.reviewed_parent_approval not in REVIEWED_APPROVAL_DOCS):
                 raise PublicationRefused("reviewed-parent approval is restricted to the named dry-run evidence")
             raw = _git(["show", f"{source_revision}:{args.reviewed_parent_approval}"])
-            if args.reviewed_parent_approval == "docs/oac-v2-card-parent-2026-10-13.json":
+            if args.reviewed_parent_approval in {
+                    "docs/oac-v1-card-parent-2026-12-20.json",
+                    "docs/oac-v2-card-parent-2026-10-13.json",
+            }:
                 approval = parse_reviewed_card_approval(raw)
             else:
                 approval = parse_reviewed_adoption_approval(raw)

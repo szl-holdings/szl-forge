@@ -1,0 +1,20 @@
+# SZL evidence-lab dependency qualification candidate-01 (2026-12-25)
+# Metadata-compatible candidate per the 2026-12-25 owner dev payload, section 2
+# (Forge evidence lab lane). NOT a qualified lock: qualification evidence is
+# recorded alongside this file; production adoption requires a reviewed lab
+# release plus approved-compute model/QA evaluation.
+#
+# Advisory basis: GHSA-p9cj-vqc4-6qf6 (transformers) patched at 5.25.0.
+transformers==5.25.0
+huggingface-hub==2.4.0
+tokenizers==0.23.3
+kernels==0.19.3
+safetensors==0.8.0
+# Evidence-lab runtime deps carried from requirements-runtime.txt (unchanged).
+numpy==2.4.6
+pyarrow==25.0.0
+fastapi==0.140.13
+uvicorn==0.51.0
+httpx==0.28.1
+# hf-xet and httpx2 are resolved by the resolver separately from httpx 0.28.1;
+# httpx2 is a distinct distribution, not httpx 2.0.0.

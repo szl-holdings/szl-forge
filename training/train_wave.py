@@ -251,15 +251,10 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
     recheck = _contract().evaluate_path(config_path, expected_kind="sft")
     if not recheck["ok"]:
         fail_closed("LAUNCH_CONTRACT_REJECTED: " + ",".join(recheck["codes"]))
-    if (
-        recheck["corpus_sha256"] != decision["corpus_sha256"]
-        or recheck["student_revision"] != decision["student_revision"]
-        or recheck["dataset_revision"] != decision["dataset_revision"]
-        or recheck["accepted_examples"] < _contract().MIN_ACCEPTED_EXAMPLES
-    ):
-        fail_closed(
-            "LAUNCH_ADMISSION_MISMATCH: pinned corpus changed after the contract"
-        )
+    # Two valid decisions can describe different recipes or held-out data.
+    # Compare the full deterministic decision before using the first snapshot.
+    if recheck != decision or recheck["accepted_examples"] < _contract().MIN_ACCEPTED_EXAMPLES:
+        fail_closed("LAUNCH_ADMISSION_MISMATCH: launch inputs changed after the contract")
 
     args = _hyperparameters(decision["config"])
     if args["repo_id"]:
@@ -267,12 +262,13 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
             "DIRECT_HUB_PUBLISH_DISABLED: set local_only=true in the config for local training; "
             "export artifacts and use .github/workflows/model-publish-gate.yml"
         )
+    compat = _compat()
+    compat.require_unused_receipt(Path(args["out"]) / "train-receipt.json")
     if not os.environ.get("HF_TOKEN"):
         fail_closed(
             "HF_TOKEN is not set; authenticated model and dataset access require it."
         )
 
-    compat = _compat()
     try:
         nemotron = compat.nemotron_base(
             decision["student_id"], decision["student_revision"]
@@ -440,7 +436,7 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
         print(f"resuming from {resume_checkpoint}")
 
     print("training start")
-    trainer.train(
+    train_output = trainer.train(
         resume_from_checkpoint=None
         if resume_checkpoint is None
         else str(resume_checkpoint)
@@ -453,7 +449,9 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
         "student_revision": decision["student_revision"],
         "dataset": decision["dataset_id"],
         "dataset_revision": decision["dataset_revision"],
+        "stage": "SFT",
         "corpus_sha256": decision["corpus_sha256"],
+        "holdout_sha256": decision["holdout_sha256"],
         "accepted_examples": decision["accepted_examples"],
         "train_jsonl": decision["train_jsonl"],
         "method": args["method"],
@@ -471,17 +469,11 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
         if resume_checkpoint is None
         else resume_checkpoint.name,
         "steps": int(trainer.state.global_step),
-        "final_loss": float(
-            trainer.state.log_history[-1].get("train_loss", float("nan"))
-        )
-        if trainer.state.log_history
-        else None,
         "launch_contract": _contract().SCHEMA,
-        "training_authorization": "THIS_RECEIPT_IS_A_RUN_RECORD_NOT_A_PROMOTION",
     }
     receipt_path = Path(args["out"]) / "train-receipt.json"
-    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
-    print(f"receipt written: {receipt_path}")
+    digest = compat.finalize_training_receipt(receipt_path, receipt, train_output)
+    print(f"receipt written: {receipt_path} sha256={digest}")
 
     if args["log_repo_id"]:
         from huggingface_hub import HfApi

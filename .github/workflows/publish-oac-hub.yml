@@ -22,6 +22,7 @@ on:
       - "publishing/oac-ops-health-v2/**"
       - "tools/publish_oac_hub.py"
       - "tests/test_publish_oac_hub.py"
+      - "docs/oac-v1-card-parent-2026-12-20.json"
       - "docs/oac-v2-card-parent-2026-10-13.json"
       - "docs/oac-v1-dataset-holo-adoption-2026-11-30.json"
       - "tools/acquire_hf_publisher_token.py"
@@ -105,6 +106,11 @@ jobs:
           fi
           for profile in oac-v1-model oac-v1-dataset oac-v2-model; do
             reconciliation=()
+            if [ "${EVENT_NAME}" = "pull_request" ] && [ "${profile}" = 'oac-v1-model' ]; then
+              # Prove the reviewed live v1 card parent while the README-only
+              # reconciliation awaits the explicit main publish dispatch.
+              reconciliation=(--reviewed-parent-approval docs/oac-v1-card-parent-2026-12-20.json)
+            fi
             if [ "${EVENT_NAME}" = "pull_request" ] && [ "${profile}" = 'oac-v2-model' ]; then
               # Prove all accepted source/parent bytes while the card awaits dispatch.
               # Candidate package changes still require normal base parity.
@@ -481,13 +487,9 @@ jobs:
             --report reports/oac-v2-model-credential.json
 
       - name: Correct only the card at the reviewed parent and verify every Hub byte
-        # Reviewed parent advanced 832b27f6 -> 9a625e20 (the reviewed PR589 card
-        # publish) -> 90df75bf (the 2026-11-04 estate banner insert)
-        # -> b70d921e (the 2026-11-14 estate audit card pass: identity mark,
-        # training-receipt binding, measured Evaluation/Limitations sections)
-        # -> cba6e249 (the 2026-11-30 Hub contract restoration pre-stage: the
-        # recreated oac-ops-health-v2 carries the exact szl-forge main bytes,
-        # all six staged files sha256-verified equal at this parent).
+        # Reviewed parent is the exact live Hub head recorded in
+        # docs/oac-v2-card-parent-2026-10-13.json. The only delta the publisher
+        # writes from this parent remains the source-owned README.
         # The only delta the publisher writes from this parent remains the
         # source-owned README.
         run: |
@@ -496,7 +498,7 @@ jobs:
             --profile oac-v2-model \
             --source-revision "${GITHUB_SHA}" \
             --publish \
-            --expect-parent cba6e249e1a9eaef3e2e9e2a9569c02c334f244a \
+            --expect-parent 01928dbd94c8d79ea603b4c403425e692a66aaa9 \
             --report reports/oac-v2-model-publication.json
 
       - name: Export the verified Hub revision

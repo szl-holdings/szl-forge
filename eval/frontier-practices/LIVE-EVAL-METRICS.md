@@ -52,6 +52,8 @@ Against an optional baseline JSONL (typically the previous stable window for the
 | PSI | Confidence, 10 equal-width bins on `[0,1]` (empty-bin floor 1e-4) | ≥ 0.10 | ≥ 0.25 |
 | KS two-sample | Confidence scores vs baseline | — | asymptotic p < 0.01 |
 
+Compute the KS statistic from both empirical CDFs at the same confidence values, including all tied observations. The reported p-value uses a continuous-null asymptotic approximation. Rounded scores can contain many ties, so interpret the p-value as a monitoring signal. Identical empirical distributions have distance zero and p-value one.
+
 These are monitoring alarms. They do not rewrite RBCG or LTT, and a live PSI/KS alarm is not by itself a suite fail. Saywa's `szl-live-eval` scaffold also plans CUSUM and embedding PSI; those stay in the sampler/drift package. This tool alarms on **confidence** PSI/KS so it can run on graded JSONL alone.
 
 ## 5. Alert thresholds (reference only; never loosened)
