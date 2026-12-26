@@ -19,6 +19,8 @@ on:
       - 'scripts/check_estate_visibility.py'
       - 'publishing/estate-manifest-baseline.json'
       - 'publishing/estate-visibility-policy.json'
+      - 'publishing/hf-visibility-private-bulk-20261220.json'
+      - 'publishing/hf-visibility-private-rollback-20261220.json'
       - 'tests/test_estate_drift.py'
       - 'tests/test_estate_manifest.py'
       - 'tests/test_estate_visibility_policy.py'
@@ -163,7 +165,7 @@ jobs:
         if: ${{ !cancelled() && steps.collect.outcome != 'skipped' }}
         run: |
           set -euo pipefail
-          python scripts/check_estate_visibility.py --counts-only \
+          python scripts/check_estate_visibility.py --counts-only --verify-private-batch \
             --manifest "${RUNNER_TEMP}/estate-visibility.json" \
             --policy publishing/estate-visibility-policy.json \
             --output "${RUNNER_TEMP}/estate-visibility-receipt.json"

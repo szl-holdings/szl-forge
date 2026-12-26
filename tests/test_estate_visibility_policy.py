@@ -373,11 +373,12 @@ def test_cli_refuses_an_anonymous_collection(tmp_path, capsys):
     assert "not TOKEN_VISIBLE" in capsys.readouterr().out
 
 
-def run_aggregate(tmp_path, data, rules=None):
+def run_aggregate(tmp_path, data, rules=None, *, batch=False):
     output = tmp_path / "receipt.json"
     code = visibility.main(
         [
             "--counts-only",
+            *(["--verify-private-batch"] if batch else []),
             "--manifest",
             str(_write(tmp_path / "inventory.json", data)),
             "--policy",
@@ -471,8 +472,57 @@ def test_visibility_workflow_keeps_inventory_off_artifact_and_token_off_pr():
     assert "tests/test_estate_visibility_policy.py" in contracts.split("\n  drift:")[0]
     assert "HF_ORG_TOKEN" not in contracts
     assert "github.ref == 'refs/heads/main' && github.ref_protected" in protected
-    assert "check_estate_visibility.py --counts-only" in protected
+    assert "check_estate_visibility.py --counts-only --verify-private-batch" in protected
     assert "|| echo" not in protected
     upload = protected.split("uses: actions/upload-artifact@")[1]
     assert "estate-visibility-receipt.json" in upload
     assert "estate-visibility.json" not in upload
+
+
+def batch_documents():
+    directory = ROOT / "publishing"
+
+    def read(name):
+        return json.loads((directory / name).read_text(encoding="utf-8"))
+
+    return (
+        read("hf-visibility-private-bulk-20261220.json"),
+        read("hf-visibility-private-rollback-20261220.json"),
+        read("estate-visibility-policy.json"),
+    )
+
+
+@pytest.mark.parametrize("case", ["private", "public", "unobserved"])
+def test_batch_requires_every_explicit_private_observation(tmp_path, case):
+    action, _, rules = batch_documents()
+    rows = []
+    for index, target in enumerate(action["assets"]):
+        kind, _, name = target.split("/")
+        if index == 0 and case == "unobserved":
+            continue
+        rows.append(row(name, not (index == 0 and case == "public"), kind))
+    code, receipt = run_aggregate(tmp_path, manifest(*rows), rules, batch=True)
+    assert receipt["counts"]["batch_targets"] == 386
+    assert receipt["counts"]["batch_private"] == (386 if case == "private" else 385)
+    assert receipt["counts"]["batch_public"] == int(case == "public")
+    assert receipt["counts"]["batch_unobserved"] == int(case == "unobserved")
+    assert receipt["state"] == ("PASS" if case == "private" else "HOLD")
+    assert code == (0 if case == "private" else 2)
+    assert "SZLHOLDINGS/" not in json.dumps(receipt)
+
+
+@pytest.mark.parametrize("case", ["rollback", "duplicate", "policy", "target"])
+def test_batch_rejects_changes_to_the_reviewed_scope(case):
+    action, rollback, rules = batch_documents()
+    _, pending = visibility.load_policy(rules)
+    if case == "rollback":
+        rollback["assets"].pop()
+    elif case == "duplicate":
+        action["assets"][0] = action["assets"][1]
+        rollback["assets"] = action["assets"]
+    elif case == "policy":
+        action["policy_commit"] = "0" * 40
+    else:
+        pending.pop(action["assets"][0])
+    with pytest.raises(SystemExit, match="^batch:"):
+        visibility.private_batch_counts(action, rollback, pending, {})

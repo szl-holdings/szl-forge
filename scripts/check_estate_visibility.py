@@ -196,6 +196,39 @@ def check(observed, allow, deadlines, now):
     }
 
 
+def private_batch_counts(action, rollback, pending, observed):
+    """Check the Dec 20 remediation separately from public contract deadlines."""
+    expected = "b1baf976f40f0fda7232a782b0bf5f926e787ae8"
+    if (
+        not isinstance(action, dict)
+        or not isinstance(rollback, dict)
+        or action.get("schema") != "szl.forge.hf-visibility-bulk/v1"
+        or rollback.get("schema") != "szl.forge.hf-visibility-rollback/v1"
+        or action.get("action") != "PRIVATE_UNDECLARED_PUBLIC"
+        or rollback.get("restore_visibility") != "public"
+        or action.get("policy_commit") != expected
+        or rollback.get("policy_commit") != expected
+        or action.get("policy_path") != "publishing/estate-visibility-policy.json"
+        or rollback.get("policy_path") != action["policy_path"]
+    ):
+        raise SystemExit("batch: WRONG_DOCUMENT_OR_POLICY")
+    targets = action.get("assets")
+    if (
+        not isinstance(targets, list)
+        or len(targets) != 386
+        or targets != rollback.get("assets")
+        or not all(isinstance(key, str) and key in pending for key in targets)
+        or targets != sorted(set(targets))
+    ):
+        raise SystemExit("batch: REVIEWED_TARGETS_MISMATCH")
+    return {
+        "batch_targets": len(targets),
+        "batch_private": sum(observed.get(key) is True for key in targets),
+        "batch_public": sum(observed.get(key) is False for key in targets),
+        "batch_unobserved": sum(key not in observed for key in targets),
+    }
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -207,6 +240,11 @@ def main(argv=None):
     )
     ap.add_argument(
         "--counts-only", action="store_true", help="omit asset identities from CI receipts"
+    )
+    ap.add_argument(
+        "--verify-private-batch",
+        action="store_true",
+        help="also require explicit private observations for the reviewed December batch",
     )
     args = ap.parse_args(argv)
 
@@ -259,6 +297,22 @@ def main(argv=None):
             "authority": "GitHub source and protected CI remain authoritative; visibility is not promotion",
         },
     }
+    batch_hold = False
+    if args.verify_private_batch:
+        root = Path(__file__).resolve().parents[1] / "publishing"
+        action, action_digest = load_json(
+            root / "hf-visibility-private-bulk-20261220.json", "action"
+        )
+        rollback, rollback_digest = load_json(
+            root / "hf-visibility-private-rollback-20261220.json", "rollback"
+        )
+        counts = private_batch_counts(action, rollback, deadlines, observed)
+        document["counts"].update(counts)
+        document["action_sha256"] = action_digest
+        document["rollback_sha256"] = rollback_digest
+        batch_hold = counts["batch_private"] != counts["batch_targets"]
+        if batch_hold:
+            document["state"] = "HOLD"
     if args.counts_only:
         for field in (
             "undeclared_public",
@@ -286,8 +340,9 @@ def main(argv=None):
         return 2
     if violations:
         print(f"::error::{violations} public assets have no declared public contract")
-        return 2
-    return 0
+    if batch_hold:
+        print("::error::reviewed privacy targets are public or unobserved")
+    return 2 if violations or batch_hold else 0
 
 
 if __name__ == "__main__":
