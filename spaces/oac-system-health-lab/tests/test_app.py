@@ -321,6 +321,31 @@ class HTTPTests(Fixture):
                     self.assertEqual(result["build"]["revision"], SOURCE)
                     self.assertFalse(result["receipt_minted"])
 
+    def test_health_matches_v1_readiness_and_fails_closed(self):
+        for source, expected in ((SOURCE, 200), ("", 503)):
+            with self.subTest(source=source):
+                server = self.server(self.application(source))
+                status, headers, body = self.request(server, path="/health", method="GET")
+                self.assertEqual(status, expected)
+                self.assertEqual(headers["Cache-Control"], "no-store")
+                self.assertIs(json.loads(body)["receipt_minted"], False)
+                self.assertEqual(
+                    (status, body),
+                    self.request(server, path="/readyz", method="GET")[::2],
+                )
+        (self.root / "artifacts" / "model.json").write_bytes(b"{}")
+        server = self.server(self.application())
+        self.assertEqual(self.request(server, path="/healthz", method="GET")[0], 200)
+        status, _, body = self.request(server, path="/health", method="GET")
+        self.assertEqual(status, 503)
+        self.assertEqual(json.loads(body)["state"], "UNAVAILABLE")
+
+    def test_health_is_an_exact_get_route(self):
+        server = self.server()
+        self.assertEqual(self.request(server, path="/health")[0], 404)
+        for path in ("/health/", "/health?ready=1"):
+            self.assertEqual(self.request(server, path=path, method="GET")[0], 404)
+
     def test_binding_absence_liveness_but_no_ready_or_score(self):
         server = self.server(self.application(""))
         self.assertEqual(self.request(server, path="/healthz", method="GET")[0], 200)
