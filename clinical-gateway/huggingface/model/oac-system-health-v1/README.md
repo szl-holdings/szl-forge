@@ -143,6 +143,26 @@ can miss changes in the relationship between inputs and labels. Detecting
 such changes requires independently verified outcomes. Site performance
 remains **UNKNOWN**.
 
+### Stress tests on 10,000 additional synthetic rows
+
+The [evaluation script](https://github.com/szl-holdings/szl-forge/blob/64e13549ab38c943a79c3e5121755922a3e0151e/clinical-gateway/tools/evaluate_operational_health_model.py)
+generated 2,000 rows per scenario with `--fresh-seed-lanes`. The model
+weights and threshold of 0.16 stayed fixed. The counts below use each
+scenario's generated labels.
+
+| Scenario | Missed positives / positives | False alerts / negatives | Rows flagged |
+| --- | ---: | ---: | ---: |
+| Fresh sample from the original distribution | 84 / 378 | 442 / 1,622 | 736 |
+| More frequent faults | 48 / 622 | 532 / 1,378 | 1,106 |
+| Longer outages | 134 / 482 | 444 / 1,518 | 792 |
+| Queue saturation | 0 / 990 | 1,010 / 1,010 | 2,000 |
+| Tripled TLS fault weight in the label generator | 82 / 422 | 405 / 1,578 | 745 |
+
+Under queue saturation the model flagged every row. It could not
+distinguish which cases needed attention at this threshold. With longer
+outages it missed 27.8% of positives. These results describe the simulator
+only. Evaluation on independently labeled operational data remains open.
+
 ## Out-of-scope uses (critical boundary)
 
 This is not a medical, diagnostic, prognostic, triage, treatment, or clinical
