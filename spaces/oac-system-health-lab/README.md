@@ -125,6 +125,9 @@ documents, repair requests, receipts, or credentials.
   unavailable. The JSON `state` must be inspected; this is not readiness.
 - `GET /readyz`: HTTP 200 only with verified artifacts and a valid exact
   application source revision; otherwise HTTP 503.
+- `GET /health` returns the same status and body as `GET /readyz`. The live
+  verifier requires both before scoring. This covers the v1 preview only.
+  Check v2 separately at `GET /api/v2/readyz`.
 - `GET /api/build-info`: observed application source binding or explicit
   `UNKNOWN`, runtime state, and `receipt_minted: false`.
 - `GET /api/v1/identity`: application source, immutable artifact source,

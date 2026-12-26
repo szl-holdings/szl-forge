@@ -692,7 +692,7 @@ class Handler(BaseHTTPRequestHandler):
                     "receipt_minted": False,
                 },
             )
-        elif self.path == "/readyz":
+        elif self.path in ("/readyz", "/health"):
             self._json(
                 200 if app.ready else 503,
                 {
