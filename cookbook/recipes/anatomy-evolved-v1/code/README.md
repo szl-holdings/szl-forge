@@ -33,22 +33,18 @@ The following tokens are **permanently banned** — carlota-jo scans all output:
 
 ## Quick start
 
-\`\`\`bash
-# 1. Fork to Replit — Run button installs deps automatically
-npm install
+Run these commands from this directory with Node 20 or newer.
 
-# 2. Doctrine check (must pass before any further step)
+```bash
+npm ci
 npm run doctrine-check
-
-# 3. Run all organ unit tests
+npm run test:smoke
 npm test
+```
 
-# 4. Build
-npm run build
+The doctrine check scans the recipe TypeScript sources except the guard that declares the terms. It also checks every term against the guard as a negative control. The smoke command type-checks the source and compiles the test fixtures before executing them. The full test command also runs the KS-18 structure and rotation-unitarity checks.
 
-# 5. Verify lutar-lean theorems
-cd lutar-lean && lake build
-\`\`\`
+On Node 24 or newer, run `node --test tests/receipt-fixtures.test.mjs` to check the calendar, density-matrix probabilities and observation updates directly from source. This directory contains Lean source examples only. A full Lean project and its build are separate from these recipe tests.
 
 ## Sources
 

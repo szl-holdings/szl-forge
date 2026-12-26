@@ -12,7 +12,7 @@ FAIL=0
 run_step() {
   local label="$1"; shift
   hdr "$label"
-  if "$@"; then
+  if bash "$@"; then
     ok "$label PASSED"; echo "- ✅ $label" >> "$SUMMARY"
   else
     err "$label FAILED"; echo "- ❌ $label" >> "$SUMMARY"; FAIL=$((FAIL+1))
@@ -28,12 +28,17 @@ run_step() {
 } >> "$SUMMARY"
 
 run_step "Refresh PR state"                              "$SCRIPT_DIR/pull_pr_state.sh"
+if (( FAIL > 0 )); then
+  err "PR refresh failed. Refusing to verify a stale snapshot."
+  echo "- Remaining checks skipped because fresh PR data is unavailable." >> "$SUMMARY"
+  exit 1
+fi
 run_step "CI status across org"                          "$SCRIPT_DIR/check_ci_status.sh"
 run_step "Doctrine V6 forbidden-pattern sweep"           "$SCRIPT_DIR/check_doctrine.sh"
 run_step "Anatomy figures present on every branch"       "$SCRIPT_DIR/verify_anatomy_pushes.sh"
 run_step "DOI gate fix lives in PR branches"             "$SCRIPT_DIR/verify_doi_gate_fix.sh"
 run_step "Zenodo DOI reachability (12 DOIs)"             "$SCRIPT_DIR/check_zenodo_dois.sh"
-run_step "PhD audit defect ratchet (D1-D18)"             "$SCRIPT_DIR/check_phd_defects.sh"
+run_step "Historical audit evidence (D1-D18)"             "$SCRIPT_DIR/check_phd_defects.sh"
 
 echo
 echo "================================================================="

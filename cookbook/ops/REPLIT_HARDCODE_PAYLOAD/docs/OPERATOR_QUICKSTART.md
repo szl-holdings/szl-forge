@@ -5,33 +5,31 @@ For Stephen P. Lutar Jr., once this payload is running on Replit.
 ## 30-second sanity check
 
 ```bash
-./bootstrap.sh         # dashboard + prereq check
-./scripts/verify_all.sh
+bash ./bootstrap.sh         # dashboard + prereq check
+bash ./scripts/verify_all.sh
 ```
 
-If both exit 0, the org is in the state described in `data/cto_prs_opened_recent.json` and the doctrine sweep is clean.
+The historical D1–D18 report includes required manual evidence. It and the full sweep exit nonzero while that evidence is unavailable. Check the timestamp and result of each report. A failed inventory refresh leaves the previous snapshot in place and prevents the remaining checks from using it.
 
 ## Daily ops
 
 ```bash
-./scripts/pull_pr_state.sh        # refresh PR snapshot (cheap)
-./scripts/check_ci_status.sh      # which PRs are red?
-./scripts/check_doctrine.sh       # any V6 violations introduced?
+bash ./scripts/pull_pr_state.sh        # refresh PR snapshot (cheap)
+bash ./scripts/check_ci_status.sh      # which PRs are red?
+bash ./scripts/check_doctrine.sh       # any V6 violations introduced?
 ```
 
 ## When you're ready to merge
 
-The 5-wave plan is canonical: read `UNIFIED_OPERATOR_HANDOFF.md` first.
+The old wave lists are historical. Check each current PR and its required reviews before taking action. Wave 1 supports preview only.
 
 ```bash
 # Always dry-run first
-./scripts/merge_wave.sh --wave 1 --i-am-the-operator
+bash ./scripts/merge_wave.sh --wave 1 --i-am-the-operator
 
-# Then execute when satisfied
-./scripts/merge_wave.sh --wave 1 --i-am-the-operator --execute
 ```
 
-Wave order:
+Historical wave order:
 1. **Hygiene** (41 PRs) — CODEOWNERS, dependabot, CITATION fixes, license headers
 2. **Scorecard / security** (11 PRs) — harden-runner bumps, SHA pins, TokenPermissions
 3. **CI wire** (3 PRs) — `.github/workflows/ci.yml` baseline on new repos
@@ -41,12 +39,12 @@ Wave order:
 ## Before you call any wave done
 
 ```bash
-./scripts/verify_all.sh
+bash ./scripts/verify_all.sh
 ```
 
-It re-pulls live state. If it's red, do not advance.
+Read each report independently. The historical audit cannot authorize a release.
 
-## Operator-only items still blocked (need your manual action)
+## Operator tasks recorded in May 2026 (historical only)
 
 1. Mark all draft PRs ready-for-review (CTO cannot)
 2. Branch-protection upgrades on `lutar-lean`, `vsp-otel`, `agi-forecast`
@@ -62,7 +60,7 @@ It re-pulls live state. If it's red, do not advance.
 
 - **gh auth expired:** `gh auth login --git-protocol https --web`
 - **Rate-limited:** `gh api rate_limit` to confirm; wait, then re-run
-- **Stale PR data:** `./scripts/pull_pr_state.sh` always re-fetches
+- **Stale PR data:** `bash ./scripts/pull_pr_state.sh` always re-fetches
 - **Need to inspect a specific PR:** `gh pr view <N> --repo szl-holdings/<repo> --web`
 
 ## Where reports go

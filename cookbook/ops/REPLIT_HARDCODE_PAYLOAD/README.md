@@ -1,15 +1,12 @@
 # SZL Holdings — Replit Hardcode Payload (Consolidated)
 
-**One single payload.** Combines the prior `REPLIT_OPERATOR_PAYLOAD` (5-wave merge plan + verifiers) with the full Doctrine V6 Close-Out: 4 PhD pod reports, 17 named defects (D1–D18 with D17 corrected), defect ratchet, the **full 16-figure anatomy bundle (brain / heart / wires / full body + 4 more, PDF + PNG)**, the **DOI manifest (12/12 verified)**, and the **OpenSSF Scorecard → 10/10 plan with the operator script ready to run**.
+This directory preserves the May 2026 Replit operator kit. The reports, repository names, PR numbers, alert counts, DOI checks and permission notes describe that original review. They do not establish current service health, authorize a release, or grant access.
 
-### Confirmed clean (no operator action required)
+The seven-step verifier collects live evidence for a subset of the historical claims. The D1–D18 report explicitly marks missing or manual evidence as `UNKNOWN`. Eleven entries still require manual review and the script has no mechanism for recording that review. The audit and full sweep therefore exit nonzero even if every available automated probe succeeds. Review the individual reports separately.
 
-- ✅ **12/12 Zenodo DOIs resolve HTTP 200** — see `DOI_MANIFEST.md` + `scripts/check_zenodo_dois.sh`
-- ✅ **All 14 repos: 0 Dependabot high/critical, 0 secret-scan alerts**
-- ✅ **Scanner identity verified:** every code-scanning alert is from **OpenSSF Scorecard** (your own configured workflow). No external scanners. No attacks.
-- ✅ **D1 abstract honesty patch committed** to ouroboros-thesis PR #44 (sorry-count = 0 → sorry-count = 4 with file:line citations)
-- ✅ **3 new draft PRs** for D15/D16 fixes: agi-forecast#9, ouroboros#33, ouroboros-thesis#47
-- ✅ **16 anatomy figures** bundled under `anatomy/` — brain, heart, wires, full body, nervous, skeleton, blood/immune, body graph (PDF + PNG each)
+### Historical results recorded on 2026-05-16
+
+See [the original dated record](DOCTRINE_TEST_PASS.md) and [the DOI manifest](DOI_MANIFEST.md). Recheck all results before relying on them today.
 
 ### What's in this payload
 
@@ -18,13 +15,13 @@
 **Doctrine:** V6 (public-only, 9-axis Λ ≥ 0.90 conjunctive MIN, license allowlist Apache-2.0 / MIT / BSD-3 / CC-BY)
 **License:** Apache-2.0 (this payload). See SPDX headers on every script.
 
-This payload boots on [Replit](https://replit.com) (or any bash + nix shell) and lets the operator verify every push, audit every doctrine claim, refresh live PR state, and execute the documented 5-wave merge plan — all using **the right places** (GitHub CLI + REST API + Zenodo public records API), not screen scraping.
+Start the dashboard in the payload directory with `bash bootstrap.sh`. It requires GitHub CLI access to the configured repositories. Wave 1 provides a read-only preview. The other historical lists require individual review against live PRs.
 
 ---
 
 ## Quick Start
 
-1. **Import this repo into a fresh Replit.** Replit auto-detects `.replit` and `replit.nix`.
+1. **Open this payload directory in Replit.** The directory includes `.replit` and `replit.nix`.
 2. Click **Run**. Bootstrap will:
    - Verify `gh`, `jq`, `curl`, `git` are present
    - Confirm GitHub auth (prompts to `gh auth login` if not)
@@ -33,10 +30,10 @@ This payload boots on [Replit](https://replit.com) (or any bash + nix shell) and
 
 3. From the shell:
    ```bash
-   ./scripts/verify_all.sh          # full sweep (6 checks)
+   bash ./scripts/verify_all.sh    # seven checks, including incomplete historical evidence
    ```
 
-Every report lands in `out/` as Markdown + JSON.
+Reports are written to `out/`. The PR snapshot is written to `data/` only after a complete refresh.
 
 ---
 
@@ -47,10 +44,10 @@ Every report lands in `out/` as Markdown + JSON.
 | 1 | Open PRs across all 16 repos | `pull_pr_state.sh` | `gh pr list --state open --json …` |
 | 2 | CI rollup per PR | `check_ci_status.sh` | `statusCheckRollup` from GitHub GraphQL |
 | 3 | Doctrine V6 sweep (forbidden patterns, canonical author, Λ ≥ 0.90, SHA-pinned actions) | `check_doctrine.sh` | `gh pr view --json title,body,commits` + `gh pr diff` |
-| 4 | 16-figure anatomy bundle present on every relevant branch | `verify_anatomy_pushes.sh` | `gh api /repos/{org}/{repo}/contents/docs/anatomy?ref={branch}` |
+| 4 | Four required PDF names in nested anatomy directories | `verify_anatomy_pushes.sh` | `gh api /repos/{org}/{repo}/git/trees/{head}?recursive=1` |
 | 5 | DOI-title CI gate fix present in 3 PRs + live concept-DOI follow works | `verify_doi_gate_fix.sh` | `gh pr view --json commits` + `curl -sSL` against Zenodo records API |
 | 6 | All 12 Zenodo DOIs return HTTP 200 | `check_zenodo_dois.sh` | `curl -sIL https://doi.org/10.5281/zenodo.{id}` |
-| 7 | **PhD defect ratchet (D1–D18)** — fails if any of the 18 known defects regress | `check_phd_defects.sh` | `gh api` against live repo trees, lakefile, Lean sources, workflow files |
+| 7 | Historical D1–D18 evidence, including manual and unavailable items | `check_phd_defects.sh` | `gh api` against available source files and trees, plus manual evidence gaps |
 
 ---
 
@@ -71,14 +68,14 @@ REPLIT_OPERATOR_PAYLOAD/
 │   ├── verify_anatomy_pushes.sh      # Anatomy figures present
 │   ├── verify_doi_gate_fix.sh        # DOI gate fix landed + live test
 │   ├── check_zenodo_dois.sh          # 12 Zenodo DOIs reachable
-│   ├── check_phd_defects.sh          # D1–D18 ratchet (NEW)
-│   └── merge_wave.sh                 # Operator-only: execute Wave 1–5
+│   ├── check_phd_defects.sh          # Partial D1–D18 evidence
+│   └── merge_wave.sh                 # Preview wave 1, review historical waves 2–5
 ├── data/
 │   ├── all_open_prs.json             # Live PR snapshot (refreshed by bootstrap)
 │   ├── cto_pushes.json               # Every push CTO made in audit sweeps
 │   └── cto_prs_opened_recent.json    # Categorized PRs by wave
 ├── docs/
-│   ├── UNIFIED_OPERATOR_HANDOFF.md   # 5-wave merge plan (canonical)
+│   ├── UNIFIED_OPERATOR_HANDOFF.md   # historical 5-wave merge plan
 │   ├── OPERATOR_QUICKSTART.md        # Fast path for the operator
 │   ├── CTO_AUTHORITY.md              # What CTO can / cannot do
 │   ├── ANATOMY_SWEEP_REPORT.md       # 16-figure verification report
@@ -96,11 +93,11 @@ REPLIT_OPERATOR_PAYLOAD/
 
 ---
 
-## The 18 Defects (D1–D18) — short form
+## Historical findings (D1–D18)
 
-Full detail in `truth_audit/TRUTH_AUDIT_RECORD.md`. Mapped to ratchet checks in `scripts/check_phd_defects.sh`.
+Full detail in `truth_audit/TRUTH_AUDIT_RECORD.md`. Partial coverage is reported by `scripts/check_phd_defects.sh`.
 
-**Critical (block ready-for-review):**
+**Critical in the original audit:**
 - **D1** — 4 real sorries in `Lutar/Bound.lean` (L25, L30) and `Lutar/Uniqueness.lean` (L36, L42); PR #44 abstract claims fewer
 - **D2** — `TH8/` directory is not in `lakefile.lean`; PRs frame it as a closed theorem
 - **D3** — `sha256_inj` is taken as an axiom but is mathematically false (SHA-256 is not injective)
@@ -173,7 +170,7 @@ The bootstrap checks `gh api /user` (more reliable than `gh auth status` which i
 
 ---
 
-## CTO Authority Boundary
+## Historical operator permissions recorded in May 2026
 
 This payload **can**: open draft PRs, commit, push branches, comment, close superseded PRs, add labels, request CI re-runs.
 
@@ -185,7 +182,7 @@ See `docs/CTO_AUTHORITY.md` for the full table.
 
 ---
 
-## Live State Snapshot (at time of payload build)
+## Historical snapshot from May 2026
 
 - **58 open PRs** across 16 repos
 - **16/16 repos green** on `main`

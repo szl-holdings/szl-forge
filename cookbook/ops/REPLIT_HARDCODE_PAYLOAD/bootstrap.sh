@@ -55,31 +55,31 @@ fi
 
 hdr "Step 3 — Live PR state"
 log "Refreshing data/all_open_prs.json from GitHub ..."
-"$ROOT/scripts/pull_pr_state.sh" || warn "pull_pr_state.sh returned non-zero"
+bash "$ROOT/scripts/pull_pr_state.sh" || { err "PR refresh failed. Previous snapshot is stale."; exit 1; }
 
-total=$(jq 'length' "$DATA_DIR/all_open_prs.json" 2>/dev/null || echo 0)
+total=$(jq -e 'length' "$DATA_DIR/all_open_prs.json") || exit 1
 ok "Live open PRs across $SZL_ORG: $total"
 
 hdr "Step 4 — Verifier menu"
 cat <<MENU
   Available actions:
 
-  1) Full verification suite     ./scripts/verify_all.sh
-  2) CI status only              ./scripts/check_ci_status.sh
-  3) Doctrine V6 sweep           ./scripts/check_doctrine.sh
-  4) Anatomy push verify         ./scripts/verify_anatomy_pushes.sh
-  5) DOI gate fix verify         ./scripts/verify_doi_gate_fix.sh
-  6) Zenodo DOI reachability     ./scripts/check_zenodo_dois.sh
-  7) PhD defect ratchet (D1-D18) ./scripts/check_phd_defects.sh
-  7) Refresh PR state            ./scripts/pull_pr_state.sh
-  9) Operator merge wave         ./scripts/merge_wave.sh --wave N --i-am-the-operator [--execute]
+  1) Full verification suite     bash ./scripts/verify_all.sh
+  2) CI status only              bash ./scripts/check_ci_status.sh
+  3) Doctrine V6 sweep           bash ./scripts/check_doctrine.sh
+  4) Anatomy push verify         bash ./scripts/verify_anatomy_pushes.sh
+  5) DOI gate fix verify         bash ./scripts/verify_doi_gate_fix.sh
+  6) Zenodo DOI reachability     bash ./scripts/check_zenodo_dois.sh
+  7) Historical audit (D1-D18) bash ./scripts/check_phd_defects.sh
+  8) Refresh PR state            bash ./scripts/pull_pr_state.sh
+  9) Operator merge wave         bash ./scripts/merge_wave.sh --wave N --i-am-the-operator [--execute]
 
   Reports drop into: $OUT_DIR
 
   Read first:
-    docs/UNIFIED_OPERATOR_HANDOFF.md     — 5-wave merge plan
+    docs/UNIFIED_OPERATOR_HANDOFF.md     — historical merge plan
     docs/OPERATOR_QUICKSTART.md          — fast path
     docs/CTO_AUTHORITY.md                — what CTO can / cannot do
 MENU
 
-ok "Bootstrap complete. Run option 1 to verify everything."
+ok "Bootstrap complete. Option 1 reports partial and missing evidence."
