@@ -36,25 +36,35 @@ OUT="$OUT_DIR/doctrine_report.md"
 } > "$OUT"
 
 FAILS=0
-
-jq -c '.[]' "$PRS" | while IFS= read -r pr; do
+tmp=$(mktemp -d "$OUT_DIR/.doctrine.XXXXXXXX") || exit 1
+trap 'rm -rf -- "$tmp"' EXIT
+jq -cs 'if length == 1 and (.[0]|type) == "array" then .[0][] else error("invalid PR snapshot") end' "$PRS" > "$tmp/rows" || exit 1
+while IFS= read -r pr; do
   repo=$(echo "$pr" | jq -r '.repo')
   num=$(echo "$pr"  | jq -r '.number')
 
-  body=$(gh pr view "$num" --repo "$SZL_ORG/$repo" --json title,body,commits 2>/dev/null || echo '{}')
-  title=$(echo "$body" | jq -r '.title // ""')
-  pbody=$(echo "$body" | jq -r '.body // ""')
+  # A partial read cannot establish an absence of forbidden terms.
+  if ! body=$(gh pr view "$num" --repo "$SZL_ORG/$repo" --json title,body,commits,headRefOid) ||
+     ! jq -e '(.title|type)=="string" and (.commits|type)=="array" and (.commits|length)>0 and (.headRefOid|test("^[0-9a-f]{40}$"))' <<< "$body" >/dev/null ||
+     ! gh pr diff "$num" --repo "$SZL_ORG/$repo" > "$tmp/diff" ||
+     ! current=$(gh pr view "$num" --repo "$SZL_ORG/$repo" --json headRefOid --jq .headRefOid) ||
+     [[ "$current" != "$(jq -r .headRefOid <<< "$body")" ]]; then
+    printf '| %s | #%s | UNKNOWN | UNKNOWN | UNKNOWN | UNKNOWN |\n' "$repo" "$num" >> "$OUT"
+    FAILS=$((FAILS+1))
+    continue
+  fi
+  pbody=$(jq -r '.body // ""' <<< "$body")
+  jq -r '.title, .body, (.commits[] | .messageHeadline, .messageBody)' <<< "$body" > "$tmp/metadata" || exit 1
 
-  # Concatenate title+body+commit messages for pattern check
-  haystack="$title"$'\n'"$pbody"
-  while IFS= read -r m; do haystack="$haystack"$'\n'"$m"; done < <(echo "$body" | jq -r '.commits[]?.messageHeadline // empty')
-
-  # 1) forbidden
+  # 1) Scan the metadata and the same patch used by the action pin check.
   forbidden_hit="OK"
   for p in "${SZL_FORBIDDEN_PATTERNS[@]}"; do
-    if echo "$haystack" | grep -iq -- "$p"; then
+    if grep -iF -- "$p" "$tmp/metadata" "$tmp/diff" >/dev/null; then
       forbidden_hit="FAIL:$p"
       break
+    elif [[ $? != 1 ]]; then
+      err "Cannot scan PR metadata and patch"
+      exit 1
     fi
   done
 
@@ -86,11 +96,11 @@ jq -c '.[]' "$PRS" | while IFS= read -r pr; do
 
   # 4) SHA-pinned actions check (cheap: look in diff for unpinned uses:)
   sha_pin="OK"
-  diff=$(gh pr diff "$num" --repo "$SZL_ORG/$repo" 2>/dev/null | grep -E '^\+\s*uses:' || true)
+  diff=$(grep -E '^\+[[:space:]]*(-[[:space:]]*)?uses:' "$tmp/diff") || [[ $? == 1 ]] || exit 1
   if [ -n "$diff" ]; then
     # Each `uses:` should have @<40-hex-chars>
     while IFS= read -r line; do
-      val=$(echo "$line" | sed -E 's/^\+\s*uses:\s*//')
+      val=$(echo "$line" | sed -E 's/^\+[[:space:]]*(-[[:space:]]*)?uses:[[:space:]]*//')
       if echo "$val" | grep -qE '@[0-9a-f]{40}'; then
         continue
       fi
@@ -101,17 +111,13 @@ jq -c '.[]' "$PRS" | while IFS= read -r pr; do
     done <<< "$diff"
   fi
 
-  [[ "$forbidden_hit" == FAIL* || "$author_ok" == FAIL* || "$lambda_ok" == LOW:* || "$sha_pin" == FAIL* ]] && FAILS=$((FAILS+1))
+  [[ "$forbidden_hit" == FAIL* || "$author_ok" == FAIL* || "$lambda_ok" != OK:* || "$sha_pin" == FAIL* ]] && FAILS=$((FAILS+1))
 
   printf '| %s | #%s | %s | %s | %s | %s |\n' "$repo" "$num" "$forbidden_hit" "$author_ok" "$lambda_ok" "$sha_pin" >> "$OUT"
-done
+done < "$tmp/rows"
 
-ok "Doctrine sweep complete: $OUT"
-
-# Count failures in summary (re-scan since while-loop runs in subshell on some shells)
-fails_re=$(grep -cE 'FAIL:|LOW:' "$OUT" || true)
-if [ "${fails_re:-0}" -gt 0 ]; then
-  warn "$fails_re doctrine flag(s) found. Inspect $OUT"
+if (( FAILS > 0 )); then
+  warn "$FAILS flagged or unverifiable PRs. Inspect $OUT"
   exit 1
 fi
-ok "0 doctrine flags."
+ok "0 doctrine flags. Report: $OUT"

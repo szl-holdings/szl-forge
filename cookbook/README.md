@@ -14,10 +14,10 @@
 
 > **SZL Holdings** · Doctrine v11 · Λ = Conjecture 1 (advisory, never "green"/theorem) · canonical [a-11-oy.com](https://a-11-oy.com)
 
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](../LICENSE)
 [![Doctrine v11 LOCKED](https://img.shields.io/badge/Doctrine-v11_LOCKED-d4a444.svg)](https://github.com/szl-holdings/lutar-lean)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.19944926.svg)](https://doi.org/10.5281/zenodo.19944926)
-[![Security Policy](https://img.shields.io/badge/Security-Policy-red.svg)](SECURITY.md)
+[![Security Policy](https://img.shields.io/badge/Security-Policy-red.svg)](../SECURITY.md)
 
 <div align="center">
 
@@ -32,7 +32,7 @@ Worked recipes with explicit evidence states and runnable code where the reposit
 [![Doctrine v11 LOCKED](https://img.shields.io/badge/Doctrine-v11_LOCKED_749%2F14%2F163-0B1F3A?style=flat-square)](https://github.com/szl-holdings/lutar-lean/commit/c7c0ba17)
 [![Λ = Conjecture 1](https://img.shields.io/badge/%CE%9B-Conjecture_1-d4a444?style=flat-square)](https://github.com/szl-holdings/lambda-bounty)
 [![SLSA L1](https://img.shields.io/badge/SLSA-L1_honest-2C5F2D?style=flat-square)](https://slsa.dev/spec/v1.0/levels)
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square)](../LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.20434308.svg)](https://doi.org/10.5281/zenodo.20434308)
 
 [Hugging Face](https://huggingface.co/SZLHOLDINGS) · [GitHub Org](https://github.com/szl-holdings) · [Canonical Cookbook](https://szl-holdings.github.io/docs-site/cookbook/)
