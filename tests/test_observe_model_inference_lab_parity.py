@@ -114,13 +114,15 @@ class ModelLabObservationTests(unittest.TestCase):
         self.assertIn("schedule:", workflow)
         self.assertIn("contents: read", workflow)
         self.assertIn("persist-credentials: false", workflow)
-        # The watch observes the canonical promoted source, pinned to an exact commit,
-        # never the vendored spaces/ copy and never a moving branch.
-        self.assertIn("--source-dir canonical/szl-model-inference-lab", workflow)
-        self.assertNotIn("--source-dir spaces/szl-model-inference-lab", workflow)
-        self.assertIn("repository: szl-holdings/szl-model-inference-lab", workflow)
-        self.assertIn("path: canonical/szl-model-inference-lab", workflow)
-        self.assertRegex(workflow, r"repository: szl-holdings/szl-model-inference-lab\n\s+ref: [0-9a-f]{40}\n")
+        # Use the publisher's directory from the protected workflow commit.
+        publisher = (SOURCE.parents[1] / ".github/workflows/publish-model-inference-lab.yml").read_text()
+        source = "--source-dir spaces/szl-model-inference-lab"
+        self.assertIn(source, publisher)
+        self.assertIn(source, workflow)
+        live = workflow.split("  observe-live-public-parity:", 1)[1]
+        self.assertEqual(live.count("uses: actions/checkout@"), 1)
+        self.assertNotIn("repository:", live)
+        self.assertNotIn("ref:", live)
         self.assertNotIn("--publish", workflow)
         self.assertNotIn("secrets.", workflow)
         self.assertNotIn("id-token: write", workflow)

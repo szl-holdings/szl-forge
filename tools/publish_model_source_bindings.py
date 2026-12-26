@@ -15,6 +15,7 @@ import subprocess
 import time
 import urllib.request
 import urllib.error
+from datetime import timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Iterable
@@ -641,6 +642,14 @@ def _runtime_retry_delay(error: urllib.error.HTTPError, fallback: float) -> floa
         return max(fallback, float(value))
     try:
         retry_at = parsedate_to_datetime(value)
+        # The obsolete HTTP asctime form omits a zone but still means UTC.
+        if retry_at.tzinfo is None and re.fullmatch(
+            r"(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) "
+            r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) "
+            r"(?: [0-9]|[0-9]{2}) [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4}",
+            value,
+        ):
+            retry_at = retry_at.replace(tzinfo=timezone.utc)
         if retry_at.tzinfo is not None:
             return max(fallback, retry_at.timestamp() - time.time())
     except (TypeError, ValueError, OverflowError, OSError):
