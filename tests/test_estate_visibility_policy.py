@@ -19,51 +19,37 @@ SPEC.loader.exec_module(visibility)
 NOW = datetime(2026, 12, 14, tzinfo=timezone.utc)
 
 
-
-def complete_manifest(*rows, state="COMPLETE_OBSERVED_SCOPE", scope="TOKEN_VISIBLE"):
-    built = []
-    for name, private, kind in rows:
-        built.append({
-            "type": kind,
-            "asset": f"SZLHOLDINGS/{name}",
-            "private": private,
-            "metadata_state": "AVAILABLE",
-            "unavailable_fields": [],
-            "revision_state": "PINNED",
-            "hub_revision": "a" * 40,
-        })
-    by_type = {kind: sum(item["type"] == kind for item in built) for kind in ("model", "dataset", "space", "kernel")}
-    return {
-        "schema": "szl.estate-alignment-manifest/v2",
-        "artifact_estate": "huggingface.co/SZLHOLDINGS",
-        "inventory_state": state,
-        "collection_scope": scope,
-        "rows": built,
-        "counts": {
-            "total": len(built),
-            "by_type": by_type,
-            "metadata_unavailable": 0,
-            "revision_unavailable": 0,
-        },
-        "collection": {
-            kind: {"state": "COMPLETE", "pages": 1, "observed_rows": by_type[kind], "detail_failures": 0}
-            for kind in by_type
-        },
-    }
-
 def key(name, kind="model"):
     return f"{kind}/SZLHOLDINGS/{name}"
 
 
+GENERATOR = importlib.util.spec_from_file_location(
+    "estate_generator", ROOT / "scripts" / "generate_estate_manifest.py"
+)
+generator = importlib.util.module_from_spec(GENERATOR)
+GENERATOR.loader.exec_module(generator)
+
+
 def manifest(*rows, state="COMPLETE_OBSERVED_SCOPE", scope="TOKEN_VISIBLE"):
-    return {
-        "inventory_state": state,
-        "collection_scope": scope,
-        "rows": [
-            {"type": kind, "asset": f"SZLHOLDINGS/{name}", "private": private}
-            for name, private, kind in rows
-        ],
+    inventory = {kind: [] for kind in generator.KINDS}
+    for name, private, kind in rows:
+        inventory[kind].append(
+            {
+                "id": f"SZLHOLDINGS/{name}",
+                "private": private,
+                "sha": "a" * 40,
+                "siblings": [],
+                "files": [],
+            }
+        )
+    coverage = {
+        kind: {"state": "COMPLETE", "pages": 1, "observed_rows": len(items)}
+        for kind, items in inventory.items()
     }
+    coverage["kernel"]["detail_failures"] = 0
+    result = generator.build_manifest(inventory, coverage, {}, authenticated=True)
+    result.update(inventory_state=state, collection_scope=scope)
+    return result
 
 
 def row(name, private, kind="model"):
@@ -316,7 +302,7 @@ def _write(path, payload):
 def test_cli_passes_a_fully_declared_private_estate(tmp_path, capsys):
     args = [
         "--manifest",
-        str(_write(tmp_path / "m.json", complete_manifest(row("hidden", True)))),
+        str(_write(tmp_path / "m.json", manifest(row("hidden", True)))),
         "--policy",
         str(_write(tmp_path / "p.json", policy())),
         "--output",
@@ -387,29 +373,156 @@ def test_cli_refuses_an_anonymous_collection(tmp_path, capsys):
     assert "not TOKEN_VISIBLE" in capsys.readouterr().out
 
 
-def test_claimed_complete_without_coverage_is_hold(tmp_path, capsys):
-    args = [
-        "--manifest", str(_write(tmp_path / "m.json", manifest(row("hidden", True)))),
-        "--policy", str(_write(tmp_path / "p.json", policy())),
-        "--output", str(tmp_path / "r.json"),
-    ]
-    assert visibility.main(args) == 2
-    assert json.loads((tmp_path / "r.json").read_text())["state"] == "HOLD"
-    capsys.readouterr()
+def run_aggregate(tmp_path, data, rules=None, *, batch=False):
+    output = tmp_path / "receipt.json"
+    code = visibility.main(
+        [
+            "--counts-only",
+            *(["--verify-private-batch"] if batch else []),
+            "--manifest",
+            str(_write(tmp_path / "inventory.json", data)),
+            "--policy",
+            str(_write(tmp_path / "policy.json", rules or policy())),
+            "--output",
+            str(output),
+        ]
+    )
+    return code, json.loads(output.read_text(encoding="utf-8"))
 
 
-def test_empty_collection_is_not_a_pass(tmp_path, capsys):
-    doc = complete_manifest()
-    args = [
-        "--manifest", str(_write(tmp_path / "m.json", doc)),
-        "--policy", str(_write(tmp_path / "p.json", policy())),
-        "--output", str(tmp_path / "r.json"),
-    ]
-    assert visibility.main(args) == 2
-    capsys.readouterr()
+@pytest.mark.parametrize(
+    "path, invalid",
+    [
+        (("schema",), "other"),
+        (("artifact_estate",), "huggingface.co/OTHER"),
+        (("inventory_state",), "INCOMPLETE"),
+        (("counts", "total"), True),
+        (("counts", "by_type", "model"), 0),
+        (("counts", "metadata_unavailable"), 1),
+        (("counts", "revision_unavailable"), 1),
+        (("collection", "model", "pages"), 0),
+        (("collection", "dataset"), None),
+        (("collection", "space", "state"), "PARTIAL"),
+        (("collection", "kernel", "detail_failures"), 1),
+        (("collection", "model", "observed_rows"), 2),
+        (("rows", 0, "metadata_state"), "UNAVAILABLE_REQUIRED_FIELDS"),
+        (("rows", 0, "unavailable_fields"), ["siblings"]),
+        (("rows", 0, "hub_revision"), "main"),
+        (("rows", 0, "revision_state"), "UNAVAILABLE"),
+    ],
+)
+def test_inconsistent_evidence_cannot_pass(tmp_path, path, invalid):
+    data = manifest(row("hidden", True))
+    target = data
+    for field in path[:-1]:
+        target = target[field]
+    target[path[-1]] = invalid
+    code, receipt = run_aggregate(tmp_path, data)
+    assert code == 2 and receipt["state"] == "HOLD"
+    assert receipt["complete_inventory"] is False
 
 
-def test_count_mismatch_is_incomplete(tmp_path):
-    doc = complete_manifest(row("hidden", True))
-    doc["counts"]["total"] = 9
-    assert visibility.complete_inventory(doc) is False
+def test_empty_authenticated_estate_cannot_pass(tmp_path):
+    code, receipt = run_aggregate(tmp_path, manifest())
+    assert code == 2 and receipt["state"] == "HOLD"
+
+
+def test_private_names_never_reach_ci_receipts_or_errors(tmp_path, capsys):
+    data = manifest(row("hidden-one", True), row("hidden-two", True, "kernel"))
+    rules = policy(
+        public_allowlist=[
+            {"asset": key("hidden-one"), "contract": "synthetic test contract"}
+        ],
+        public_pending_review=[
+            {
+                "asset": key("hidden-two", "kernel"),
+                "owner": "fixture",
+                "review_by": "2027-01-01T00:00:00Z",
+            }
+        ],
+    )
+    code, receipt = run_aggregate(tmp_path, data, rules)
+    assert code == 0 and receipt["state"] == "PASS"
+    assert receipt["counts"]["pending_private"] == 1
+    assert receipt["counts"]["allowlisted_but_private"] == 1
+    assert "hidden-" not in json.dumps(receipt) + capsys.readouterr().out
+    data["rows"][0]["private"] = None
+    with pytest.raises(SystemExit, match="^manifest: UNKNOWN_VISIBILITY$"):
+        visibility.observe(data)
+
+
+def test_aggregate_keeps_undeclared_public_hold(tmp_path):
+    code, receipt = run_aggregate(tmp_path, manifest(row("unexpected", False)))
+    assert code == 2 and receipt["counts"]["undeclared_public"] == 1
+    assert "unexpected" not in json.dumps(receipt)
+
+
+def test_foreign_namespace_is_rejected():
+    data = manifest(row("hidden", True))
+    data["rows"][0]["asset"] = "OTHER/hidden"
+    with pytest.raises(SystemExit, match="MALFORMED_ROW_IDENTITY"):
+        visibility.observe(data)
+
+
+def test_visibility_workflow_keeps_inventory_off_artifact_and_token_off_pr():
+    workflow = (ROOT / ".github/workflows/estate-manifest-drift.yml").read_text(
+        encoding="utf-8"
+    )
+    contracts, protected = workflow.split("\n  visibility:\n")
+    assert "tests/test_estate_visibility_policy.py" in contracts.split("\n  drift:")[0]
+    assert "HF_ORG_TOKEN" not in contracts
+    assert "github.ref == 'refs/heads/main' && github.ref_protected" in protected
+    assert "check_estate_visibility.py --counts-only --verify-private-batch" in protected
+    assert "|| echo" not in protected
+    upload = protected.split("uses: actions/upload-artifact@")[1]
+    assert "estate-visibility-receipt.json" in upload
+    assert "estate-visibility.json" not in upload
+
+
+def batch_documents():
+    directory = ROOT / "publishing"
+
+    def read(name):
+        return json.loads((directory / name).read_text(encoding="utf-8"))
+
+    return (
+        read("hf-visibility-private-bulk-20261220.json"),
+        read("hf-visibility-private-rollback-20261220.json"),
+        read("estate-visibility-policy.json"),
+    )
+
+
+@pytest.mark.parametrize("case", ["private", "public", "unobserved"])
+def test_batch_requires_every_explicit_private_observation(tmp_path, case):
+    action, _, rules = batch_documents()
+    rows = []
+    for index, target in enumerate(action["assets"]):
+        kind, _, name = target.split("/")
+        if index == 0 and case == "unobserved":
+            continue
+        rows.append(row(name, not (index == 0 and case == "public"), kind))
+    code, receipt = run_aggregate(tmp_path, manifest(*rows), rules, batch=True)
+    assert receipt["counts"]["batch_targets"] == 386
+    assert receipt["counts"]["batch_private"] == (386 if case == "private" else 385)
+    assert receipt["counts"]["batch_public"] == int(case == "public")
+    assert receipt["counts"]["batch_unobserved"] == int(case == "unobserved")
+    assert receipt["state"] == ("PASS" if case == "private" else "HOLD")
+    assert code == (0 if case == "private" else 2)
+    assert "SZLHOLDINGS/" not in json.dumps(receipt)
+
+
+@pytest.mark.parametrize("case", ["rollback", "duplicate", "policy", "target"])
+def test_batch_rejects_changes_to_the_reviewed_scope(case):
+    action, rollback, rules = batch_documents()
+    _, pending = visibility.load_policy(rules)
+    if case == "rollback":
+        rollback["assets"].pop()
+    elif case == "duplicate":
+        action["assets"][0] = action["assets"][1]
+        rollback["assets"] = action["assets"]
+    elif case == "policy":
+        action["policy_commit"] = "0" * 40
+    else:
+        pending.pop(action["assets"][0])
+    with pytest.raises(SystemExit, match="^batch:"):
+        visibility.private_batch_counts(action, rollback, pending, {})

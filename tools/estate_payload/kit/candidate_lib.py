@@ -226,13 +226,15 @@ def curriculum_files(cand):
         raise SystemExit(3)
     out = {}
     for split, spec in (td.get("files") or {}).items():
+        if not isinstance(spec, dict) or not isinstance(spec.get("sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", spec["sha256"]):
+            raise SystemExit("[curriculum] missing or invalid pinned sha256; refusing unverified bytes")
         p = Path(spec["path"])
         if not p.is_absolute():
             p = HERE / p
         if not p.is_file():
             raise SystemExit(f"[curriculum] bound file missing: {p}")
         digest = sha256_file(p)
-        if spec.get("sha256") and spec["sha256"] != digest:
+        if spec["sha256"] != digest:
             raise SystemExit(f"[curriculum] {p} sha256 {digest} != bound {spec['sha256']}; refusing a drifted corpus")
         out[split] = p
     if not out:

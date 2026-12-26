@@ -213,6 +213,7 @@ class Transport:
         if (method, path) not in {
             ("GET", "/healthz"),
             ("GET", "/readyz"),
+            ("GET", "/health"),
             ("GET", "/api/build-info"),
             ("GET", "/api/v1/identity"),
             ("GET", "/api/v2/readyz"),
@@ -488,14 +489,14 @@ def verify_live(
             else Transport(origin, allow_localhost=allow_localhost)
         )
         checks = report["checks"]
-        for path in ("/healthz", "/readyz", "/api/build-info", "/api/v1/identity"):
+        for path in ("/healthz", "/readyz", "/api/build-info", "/api/v1/identity", "/health"):
             value = _json(client.request("GET", path))
             if path == "/healthz":
                 if canonical(value) != canonical(
                     {"alive": True, "state": "READY", "receipt_minted": False}
                 ):
                     raise LiveVerificationError("LIVENESS_CONTRACT_MISMATCH")
-            elif path == "/readyz":
+            elif path in ("/readyz", "/health"):
                 if canonical(value) != canonical(
                     {"state": "READY", "error": None, "receipt_minted": False}
                 ):

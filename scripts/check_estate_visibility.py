@@ -32,10 +32,11 @@ ASSET_LIMIT = 100
 
 def load_json(path, label):
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
+        data = Path(path).read_bytes()
+        return json.loads(data.decode("utf-8")), hashlib.sha256(data).hexdigest()
     except OSError as error:
         raise SystemExit(f"{label}: UNREADABLE ({type(error).__name__})")
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, UnicodeDecodeError):
         raise SystemExit(f"{label}: NOT_JSON")
 
 
@@ -101,10 +102,15 @@ def observe(manifest):
         if not isinstance(row, dict):
             raise SystemExit("manifest: MALFORMED_ROW")
         kind, asset, private = row.get("type"), row.get("asset"), row.get("private")
-        if kind not in TYPES or not isinstance(asset, str) or "/" not in asset:
+        if (
+            not isinstance(kind, str)
+            or kind not in TYPES
+            or not isinstance(asset, str)
+            or not re.fullmatch(r"SZLHOLDINGS/[A-Za-z0-9_.-]+", asset)
+        ):
             raise SystemExit("manifest: MALFORMED_ROW_IDENTITY")
         if not isinstance(private, bool):
-            raise SystemExit(f"manifest: UNKNOWN_VISIBILITY for {kind}/{asset}")
+            raise SystemExit("manifest: UNKNOWN_VISIBILITY")
         key = f"{kind}/{asset}"
         if key in observed:
             raise SystemExit("manifest: DUPLICATE_ASSET_IDENTITY")
@@ -112,17 +118,15 @@ def observe(manifest):
     return observed, manifest.get("inventory_state"), manifest.get("collection_scope")
 
 
-
 def complete_inventory(manifest):
-    """Cross-check a v2 collection against its typed rows. Zero rows is not a pass."""
-    rows = manifest.get("rows")
+    """Cross-check the producer's v2 coverage against the actual typed rows."""
+    rows = manifest["rows"]  # observe() already checked identities and visibility
     counts = manifest.get("counts")
     coverage = manifest.get("collection")
     if (
         manifest.get("schema") != "szl.estate-alignment-manifest/v2"
         or manifest.get("artifact_estate") != "huggingface.co/SZLHOLDINGS"
         or manifest.get("inventory_state") != "COMPLETE_OBSERVED_SCOPE"
-        or not isinstance(rows, list)
         or not rows
         or not isinstance(counts, dict)
         or not isinstance(coverage, dict)
@@ -144,7 +148,7 @@ def complete_inventory(manifest):
         return False
     for kind in TYPES:
         section = coverage[kind]
-        size = sum(isinstance(row, dict) and row.get("type") == kind for row in rows)
+        size = sum(row["type"] == kind for row in rows)
         if (
             not isinstance(section, dict)
             or section.get("state") != "COMPLETE"
@@ -156,8 +160,7 @@ def complete_inventory(manifest):
         ):
             return False
     return all(
-        isinstance(row, dict)
-        and row.get("metadata_state") == "AVAILABLE"
+        row.get("metadata_state") == "AVAILABLE"
         and row.get("unavailable_fields") == []
         and row.get("revision_state") == "PINNED"
         and isinstance(row.get("hub_revision"), str)
@@ -193,6 +196,39 @@ def check(observed, allow, deadlines, now):
     }
 
 
+def private_batch_counts(action, rollback, pending, observed):
+    """Check the Dec 20 remediation separately from public contract deadlines."""
+    expected = "b1baf976f40f0fda7232a782b0bf5f926e787ae8"
+    if (
+        not isinstance(action, dict)
+        or not isinstance(rollback, dict)
+        or action.get("schema") != "szl.forge.hf-visibility-bulk/v1"
+        or rollback.get("schema") != "szl.forge.hf-visibility-rollback/v1"
+        or action.get("action") != "PRIVATE_UNDECLARED_PUBLIC"
+        or rollback.get("restore_visibility") != "public"
+        or action.get("policy_commit") != expected
+        or rollback.get("policy_commit") != expected
+        or action.get("policy_path") != "publishing/estate-visibility-policy.json"
+        or rollback.get("policy_path") != action["policy_path"]
+    ):
+        raise SystemExit("batch: WRONG_DOCUMENT_OR_POLICY")
+    targets = action.get("assets")
+    if (
+        not isinstance(targets, list)
+        or len(targets) != 386
+        or targets != rollback.get("assets")
+        or not all(isinstance(key, str) and key in pending for key in targets)
+        or targets != sorted(set(targets))
+    ):
+        raise SystemExit("batch: REVIEWED_TARGETS_MISMATCH")
+    return {
+        "batch_targets": len(targets),
+        "batch_private": sum(observed.get(key) is True for key in targets),
+        "batch_public": sum(observed.get(key) is False for key in targets),
+        "batch_unobserved": sum(key not in observed for key in targets),
+    }
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -202,14 +238,23 @@ def main(argv=None):
     ap.add_argument(
         "--output", required=True, help="new visibility receipt; never overwritten"
     )
+    ap.add_argument(
+        "--counts-only", action="store_true", help="omit asset identities from CI receipts"
+    )
+    ap.add_argument(
+        "--verify-private-batch",
+        action="store_true",
+        help="also require explicit private observations for the reviewed December batch",
+    )
     args = ap.parse_args(argv)
 
     receipt = Path(args.output)
     if receipt.exists():
         ap.error("output already exists; choose a new receipt")
 
-    allow, deadlines = load_policy(load_json(args.policy, "policy"))
-    manifest = load_json(args.manifest, "manifest")
+    policy, policy_digest = load_json(args.policy, "policy")
+    allow, deadlines = load_policy(policy)
+    manifest, manifest_digest = load_json(args.manifest, "manifest")
     observed, inventory_state, scope = observe(manifest)
     result = check(observed, allow, deadlines, dt.datetime.now(dt.timezone.utc))
 
@@ -223,13 +268,20 @@ def main(argv=None):
         "state": state,
         "collection_scope": scope,
         "inventory_state": inventory_state,
-        "manifest_sha256": hashlib.sha256(Path(args.manifest).read_bytes()).hexdigest(),
+        "complete_inventory": not incomplete,
+        "counts_only": args.counts_only,
+        "policy_sha256": policy_digest,
+        "manifest_sha256": manifest_digest,
         "counts": {
             "observed": len(observed),
             "public": len(result["public"]),
             "private": len(observed) - len(result["public"]),
             "allowlisted": len(allow),
             "pending_review": len(deadlines),
+            "pending_public": sum(observed.get(key) is False for key in deadlines),
+            "pending_private": sum(observed.get(key) is True for key in deadlines),
+            "pending_unobserved": len(deadlines.keys() - observed.keys()),
+            "allowlisted_unobserved": len(allow - observed.keys()),
             "undeclared_public": len(result["undeclared_public"]),
             "expired_public_review": len(result["expired_public_review"]),
             "allowlisted_but_private": len(result["allowlisted_but_private"]),
@@ -245,9 +297,36 @@ def main(argv=None):
             "authority": "GitHub source and protected CI remain authoritative; visibility is not promotion",
         },
     }
-    receipt.write_text(
-        json.dumps(document, indent=1, sort_keys=True) + "\n", encoding="utf-8"
-    )
+    batch_hold = False
+    if args.verify_private_batch:
+        root = Path(__file__).resolve().parents[1] / "publishing"
+        action, action_digest = load_json(
+            root / "hf-visibility-private-bulk-20261220.json", "action"
+        )
+        rollback, rollback_digest = load_json(
+            root / "hf-visibility-private-rollback-20261220.json", "rollback"
+        )
+        counts = private_batch_counts(action, rollback, deadlines, observed)
+        document["counts"].update(counts)
+        document["action_sha256"] = action_digest
+        document["rollback_sha256"] = rollback_digest
+        batch_hold = counts["batch_private"] != counts["batch_targets"]
+        if batch_hold:
+            document["state"] = "HOLD"
+    if args.counts_only:
+        for field in (
+            "undeclared_public",
+            "expired_public_review",
+            "allowlisted_but_private",
+            "undeclared_public_truncated",
+        ):
+            del document[field]
+        if scope not in ("TOKEN_VISIBLE", "ANONYMOUS_PUBLIC"):
+            document["collection_scope"] = "UNKNOWN"
+        if inventory_state not in ("COMPLETE_OBSERVED_SCOPE", "INCOMPLETE"):
+            document["inventory_state"] = "UNKNOWN"
+    with receipt.open("x", encoding="utf-8") as handle:
+        handle.write(json.dumps(document, indent=1, sort_keys=True) + "\n")
     print(json.dumps(document["counts"], indent=1))
     print(f"visibility receipt -> {receipt}")
 
@@ -261,8 +340,9 @@ def main(argv=None):
         return 2
     if violations:
         print(f"::error::{violations} public assets have no declared public contract")
-        return 2
-    return 0
+    if batch_hold:
+        print("::error::reviewed privacy targets are public or unobserved")
+    return 2 if violations or batch_hold else 0
 
 
 if __name__ == "__main__":
