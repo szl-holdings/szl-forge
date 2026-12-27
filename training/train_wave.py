@@ -13,11 +13,9 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import importlib.util
 import json
 import os
-import re
 import sys
 from pathlib import Path
 from typing import NoReturn
@@ -26,33 +24,6 @@ from typing import NoReturn
 def fail_closed(message: str) -> NoReturn:
     print(f"FAIL-CLOSED: {message}", file=sys.stderr)
     raise SystemExit(1)
-
-
-_CHECKPOINT_NAME = re.compile(r"^checkpoint-(\d+)$")
-_CHECKPOINT_WEIGHTS = (
-    "adapter_model.safetensors",
-    "adapter_model.bin",
-    "model.safetensors",
-    "pytorch_model.bin",
-)
-
-
-def _checkpoint_step(path: Path) -> int | None:
-    match = _CHECKPOINT_NAME.match(path.name)
-    return int(match.group(1)) if match else None
-
-
-def _checkpoint_usable(path: Path) -> bool:
-    if not path.is_dir():
-        return False
-    state = path / "trainer_state.json"
-    if not state.is_file():
-        return False
-    try:
-        json.loads(state.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
-    return any((path / name).is_file() for name in _CHECKPOINT_WEIGHTS)
 
 
 def _checkpoint_manifests():
@@ -66,15 +37,13 @@ def _checkpoint_manifests():
 
 
 def _select_resume_checkpoint(
-    out: Path,
-    resume_from_checkpoint,
-    *,
-    job_id: str | None = None,
-    recipe_sha256: str | None = None,
+    out: Path, resume_from_checkpoint, *, job_id: str, recipe_sha256: str
 ) -> Path | None:
-    """Resume only from the committed, hash-verified checkpoint pointer.
+    """Resume only this job's committed, hash-verified checkpoint.
 
-    The numerically greatest directory name is not a resume identity. A
+    The numerically greatest directory name is not a resume identity. The
+    checkpoint must have been written by the same job and recipe; otherwise the
+    receipt would describe weights that came from another model or dataset. A
     best-effort fresh start is allowed only when no checkpoint directory exists.
     """
     if not resume_from_checkpoint:
@@ -90,67 +59,25 @@ def _select_resume_checkpoint(
     fail_closed(f"RESUME_CHECKPOINT_UNVERIFIED: {reason}")
 
 
-def _configure_checkpointing(trainer, args: dict, config: dict) -> Path | None:
-    """Use one launch identity for both checkpoint saves and resume verification."""
-    from transformers import TrainerCallback
+def _prepare_resume(trainer, decision: dict, args: dict) -> Path | None:
+    """Select the checkpoint to continue and record every later save.
 
+    All SFT lanes call this, so a strict resume flag cannot be ignored by one.
+    """
+    manifests = _checkpoint_manifests()
     out = Path(args["out"])
-    job_id = out.name
-    recipe_sha256 = hashlib.sha256(
-        json.dumps(config, sort_keys=True, default=str).encode()
-    ).hexdigest()
-
-    class _CheckpointManifestCallback(TrainerCallback):
-        def on_save(self, args_, state, control, **kwargs):
-            checkpoint = Path(args_.output_dir) / f"checkpoint-{state.global_step}"
-            if checkpoint.is_dir() and not checkpoint.is_symlink():
-                _checkpoint_manifests().commit_manifest(
-                    checkpoint,
-                    {
-                        "step": int(state.global_step),
-                        "job_id": job_id,
-                        "recipe_sha256": recipe_sha256,
-                    },
-                )
-            return control
-
-    trainer.add_callback(_CheckpointManifestCallback())
-
-    return _select_resume_checkpoint(
-        out,
-        args["resume_from_checkpoint"],
-        job_id=job_id,
-        recipe_sha256=recipe_sha256,
-    )
-
-
-def _select_resume_checkpoint_by_directory_name(out: Path, resume_from_checkpoint) -> Path | None:
-    if not resume_from_checkpoint:
-        return None
-    usable: list[tuple[int, Path]] = []
-    rejected: list[Path] = []
-    for path in sorted(Path(out).glob("checkpoint-*")):
-        step = _checkpoint_step(path)
-        if step is None:
-            continue
-        if _checkpoint_usable(path):
-            usable.append((step, path))
-        else:
-            rejected.append(path)
-    if not usable:
-        if resume_from_checkpoint == "best-effort":
-            print("resume best-effort: no usable checkpoint-*; starting fresh")
-            return None
-        detail = ""
-        if rejected:
-            detail = "; unusable: " + ", ".join(sorted(path.name for path in rejected))
-        fail_closed(
-            f"RESUME_CHECKPOINT_MISSING: resume_from_checkpoint is strict but no usable "
-            f"checkpoint-* exists under {out}{detail}"
-        )
-    for path in rejected:
-        print(f"ignoring unusable checkpoint {path}", file=sys.stderr)
-    return max(usable, key=lambda item: item[0])[1]
+    identity = {
+        "job_id": out.name,
+        "recipe_sha256": manifests.resume_identity(
+            decision,
+            {**args, "bf16": bool(trainer.args.bf16), "fp16": bool(trainer.args.fp16)},
+        ),
+    }
+    selected = _select_resume_checkpoint(out, args["resume_from_checkpoint"], **identity)
+    manifests.track_checkpoints(trainer, out, parent=selected, **identity)
+    if selected is not None:
+        print(f"resuming from {selected}")
+    return selected
 
 
 def _compat():
@@ -236,9 +163,11 @@ def _effective_training_values(config: dict) -> dict:
         )
     values["save_steps"] = save_steps
     save_total_limit = config.get("save_total_limit", 3)
-    if type(save_total_limit) is not int or save_total_limit < 1:
+    # The trainer deletes old checkpoints before the new one has its manifest. With
+    # a limit of 1 a crash in between would leave nothing that can be resumed.
+    if type(save_total_limit) is not int or save_total_limit < 2:
         fail_closed(
-            "LAUNCH_CONFIG_INVALID: save_total_limit must be a positive integer when supplied"
+            "LAUNCH_CONFIG_INVALID: save_total_limit must be an integer of at least 2 when supplied"
         )
     values["save_total_limit"] = save_total_limit
     save_strategy = config.get("save_strategy", "steps")
@@ -347,7 +276,7 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
         fail_closed(f"NEMOTRON_PIN: {exc}")
     if nemotron is not None:
         _nemotron_wave().train_after_gates(
-            decision, args, compat, nemotron, _contract(), fail_closed
+            decision, args, compat, nemotron, _contract(), fail_closed, _prepare_resume
         )
         return
     try:
@@ -358,7 +287,7 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
         fail_closed(f"QWEN35_PIN: {exc}")
     if qwen35 is not None:
         _qwen35_wave().train_after_gates(
-            decision, args, compat, qwen35, _contract(), fail_closed
+            decision, args, compat, qwen35, _contract(), fail_closed, _prepare_resume
         )
         return
 
@@ -499,9 +428,8 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
     if args["log_repo_id"]:
         threading.Thread(target=_forward_logs, daemon=True).start()
 
-    resume_checkpoint = _configure_checkpointing(trainer, args, decision["config"])
-    if resume_checkpoint is not None:
-        print(f"resuming from {resume_checkpoint}")
+    # FORGE-02: verify the checkpoint to continue, then manifest every save.
+    resume_checkpoint = _prepare_resume(trainer, decision, args)
 
     print("training start")
     train_output = trainer.train(
