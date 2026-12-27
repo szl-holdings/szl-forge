@@ -41,3 +41,18 @@ kernels listings under `https://huggingface.co/api/` with `author=SZLHOLDINGS`,
 `limit=1000` and `expand[]=private`. Follow any next page and count only rows
 with an explicit false private flag. This historical observation must never
 drive a writer. Use a fresh authenticated comparison for any decision.
+
+## Investigating a hold
+
+Compare `batch_unobserved_<type>`, `batch_public_<type>` and
+`undeclared_public_<type>` in the aggregate receipt for model, dataset,
+space and kernel. A name observed under another type cannot fill a gap.
+
+Only the designated owner working in restricted storage should run
+`--verify-private-batch` without `--counts-only`. A complete authenticated
+collection then includes the exact `batch_unobserved_assets` and
+`batch_public_assets` in the private receipt. Keep it off public logs,
+tickets and CI artifacts. For missing entries, verify repository identity,
+access scope and any rename with the owner. A missing row, a 404 or a
+different asset type cannot prove privacy. These lists grant no permission
+to write or to shrink the reviewed batch.
