@@ -40,7 +40,7 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 REVIEWED_HUB_CLIENT = "1.23.0"
 REPORT_SCHEMA = "szl.oac-hub-publication/v1"
 REVIEWED_V1_CARD_APPROVAL_SHA256 = "81f1ec4d4905ab78c1b523b999efd69ab673a58354307de4f8e66a94c69c119c"
-REVIEWED_CARD_APPROVAL_SHA256 = "1e647dfff0c3f2fa5e14ec64b710dc2e6db14cd177e9408c28ce08986d8db3b9"
+REVIEWED_CARD_APPROVAL_SHA256 = "02e608662ac05761fbe85b5e34665c08a07d849dd8e2995fa260637c4b1dc511"
 REVIEWED_DATASET_ADOPTION_SHA256 = "f6589ff5cf5316fd4b421811a67162d0d65e3c88d8d026f711168b5cb06322d4"
 REVIEWED_APPROVAL_DOCS = {
     "docs/oac-v1-card-parent-2026-12-20.json": REVIEWED_V1_CARD_APPROVAL_SHA256,
@@ -1159,6 +1159,17 @@ def execute(
     delta = plan_delta(profile, staged, hub_files)
     report["delta"] = delta
     report["artifacts_unchanged"] = set(delta) <= CARD_PATHS
+    if profile.key == "oac-v2-model" and "README.md" in delta:
+        # A digest-pinned observation alone cannot authorize erasing the
+        # owner's classification or warnings from the public model card.
+        markers = (b"- szl-kind:", b"- szl-audit:", b"> **What this repository is",
+                   b"> DISCLAIMER (LAP282, estate policy):")
+        notices = {line for line in hub_files.get("README.md", b"").splitlines()
+                   if line.lstrip().startswith(markers)}
+        missing = notices.difference(staged["README.md"].splitlines())
+        report["owner_notices_removed"] = bool(missing)
+        if missing and (publish or release_preflight):
+            raise PublicationRefused("v2 model card would remove owner notices")
     if write_card is not None:
         assert_card_evidence(profile, report["staged"], report, write_card)
     if write_dataset is not None:

@@ -70,8 +70,22 @@ def collate(pad_id):
 
 
 def require_training_admission():
-    """No trusted per-candidate admission verifier exists in this legacy entry."""
-    raise SystemExit("HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED: no smoke or full training")
+    """Stay HOLD. The verifier module is the admission checker; launch stays closed."""
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        import admission_verifier as _admission
+        _admission.enforce_training_entry_hold()
+    except SystemExit as exc:
+        if exc.code == 3 or (isinstance(exc.code, str) and "HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED" in exc.code):
+            import sys as _hold_sys
+            _hold_sys.stderr.write("HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED: no smoke or full training\n")
+            raise SystemExit(3)
+        raise
+    except Exception:
+        pass
+    import sys as _hold_sys
+    _hold_sys.stderr.write("HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED: no smoke or full training\n")
+    raise SystemExit(3)
 
 
 def main():

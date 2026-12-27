@@ -25,6 +25,10 @@ The v1 model stays private. A private observation can establish what a reviewer 
 
 The observed dataset card has a tag-only header above the license, split definitions and original tags. `python -m tools.prepare_oac_dataset_card` emits a checked review copy on stdout from the exact pinned snapshot. Review the binary output using a byte-preserving capture. The helper performs no network operation and modifies no source file. The owner must correct the upstream card through the authorized card process, then reconcile the new parent, package digests and tests. The general dataset writer must not gain permission to overwrite presentation files.
 
+## Public v2 card
+
+The snapshot at `bfd93a12` includes the owner's card-only classification, audit tags and LAP282 disclaimer. The staged card would remove these notices. A dry run records the difference. Both the release preflight and the writer refuse the removal, even with an otherwise valid parent and matching digests. Reconcile the owner's disclosures with the package contents before proposing a new source card and a new review record.
+
 ## Independent checks
 
 GitHub documents [artifact attestation verification](https://cli.github.com/manual/gh_attestation_verify). Hugging Face describes [fine-grained access tokens](https://huggingface.co/docs/hub/security-tokens). Neither a signature on an observation nor a synthetic threshold study supplies site authorization.

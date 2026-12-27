@@ -965,10 +965,41 @@ def test_public_dataset_review_is_exact_bounded_and_never_a_write_grant():
         publisher.plan_delta(DATASET, before, after)
 
 
+@pytest.mark.parametrize("mode", ["observe", "preflight", "publish"])
+@pytest.mark.parametrize("notice", [
+    b"- szl-kind:card-only", b"- szl-audit:2026-12-21",
+    b"> **What this repository is (audited).** Card only.",
+    b"> DISCLAIMER (LAP282, estate policy): Preserve this warning.",
+])
+def test_reviewed_v2_parent_cannot_authorize_notice_removal(mode, notice):
+    _, _, _, approval = reconciliation_fixture()
+    live = package(V2_MODEL, **{"README.md": CARD + b"\r\n" + notice + b"\r\n"})
+    staged = package(V2_MODEL, **{"README.md": NEW_CARD})
+    for row in approval["files"]:
+        if row["kind"] == "live" and row["path"] == "README.md":
+            row.update(publisher.evidence_for(live)["README.md"])
+    api = FakeApi(V2_MODEL, live)
+    if mode == "observe":
+        report, _ = run(V2_MODEL, api, publish=False, staged=staged)
+        assert report["owner_notices_removed"] and report["state"] == "DELTA"
+    else:
+        refused(V2_MODEL, api, "remove owner notices", publish=mode == "publish",
+                preflight=mode == "preflight", staged=staged, write_card=approval)
+    assert not {"create_commit", "create_repo"} & set(api.names())
+
+
+def test_v2_owner_notice_survives_line_ending_normalization():
+    notice = b"> DISCLAIMER (LAP282, estate policy): Keep this."
+    live = package(V2_MODEL, **{"README.md": CARD + b"\r\n" + notice + b"\r\n"})
+    staged = package(V2_MODEL, **{"README.md": NEW_CARD + b"\n" + notice + b"\n"})
+    report, _ = run(V2_MODEL, FakeApi(V2_MODEL, live), publish=False, staged=staged)
+    assert report["owner_notices_removed"] is False
+
+
 def test_reviewed_approval_is_independently_digest_pinned():
     raw = (ROOT / "docs/oac-v2-card-parent-2026-10-13.json").read_bytes()
     approval = publisher.parse_reviewed_card_approval(raw)
-    assert approval["reviewed_parent"] == "7a5a943a81fbcf88a271379e696d17ded04c0ea6"
+    assert approval["reviewed_parent"] == "bfd93a124bf0772d51a2dd39c217fc05fba0dda9"
     forged = dict(approval, reviewed_parent=NEW)
     with pytest.raises(publisher.PublicationRefused, match="reviewed digest"):
         publisher.parse_reviewed_card_approval(json.dumps(forged).encode())
@@ -989,7 +1020,7 @@ def test_reviewed_approval_rebind_is_readme_only():
     raw = (ROOT / "docs/oac-v2-card-parent-2026-10-13.json").read_bytes()
     approval = publisher.parse_reviewed_card_approval(raw)
     assert approval["permitted_delta"] == ["README.md"]
-    assert approval["previous_expected_parent"] == "8df75670335f0dbc58e5926560f7404af7aff1b9"
+    assert approval["previous_expected_parent"] == "7a5a943a81fbcf88a271379e696d17ded04c0ea6"
     by_kind: dict[tuple[str, str], str] = {}
     for row in approval["files"]:
         by_kind[(row["kind"], row["path"])] = row["sha256"]

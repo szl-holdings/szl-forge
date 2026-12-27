@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Cookbook recipe and operator contracts
+
+on:
+  pull_request:
+    paths:
+      - "cookbook/recipes/anatomy-evolved-v1/code/**"
+      - "cookbook/ops/REPLIT_HARDCODE_PAYLOAD/**"
+      - ".github/workflows/cookbook-contracts.yml"
+  push:
+    branches: [main]
+    paths:
+      - "cookbook/recipes/anatomy-evolved-v1/code/**"
+      - "cookbook/ops/REPLIT_HARDCODE_PAYLOAD/**"
+      - ".github/workflows/cookbook-contracts.yml"
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    name: Locked recipe and simulated operator checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Exercise simulated operator workflows without live mutations
+        working-directory: cookbook/ops/REPLIT_HARDCODE_PAYLOAD
+        run: |
+          set -euo pipefail
+          command -v bash
+          command -v jq
+          for script in bootstrap.sh scripts/*.sh; do bash -n "$script"; done
+          python -B -m unittest discover -s tests -v
+      - name: Compile with the committed lock and exercise recipe invariants
+        working-directory: cookbook/recipes/anatomy-evolved-v1/code
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm ls typescript @types/node
+          npm test
+          node --test tests/receipt-fixtures.test.mjs
+          git diff --exit-code -- package.json package-lock.json

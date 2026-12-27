@@ -77,7 +77,7 @@ def verify_runtime(run):
     """Reject silent dependency drift before expensive model construction."""
     recorded = load_json(run / "result.json")["runtime"]
     expected = {"torch": recorded["torch"], "transformers": recorded["transformers"],
-                "huggingface-hub": "1.29.0", "tokenizers": "0.23.2"}
+                "huggingface-hub": "2.4.0", "tokenizers": "0.23.3"}
     actual = {name: version(name) for name in expected}
     if actual != expected:
         raise ValueError(f"Preview dependency drift; use the documented isolated environment. Expected {expected}; got {actual}")
