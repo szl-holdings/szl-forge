@@ -45,25 +45,43 @@ def lint(text: str, kind: str = "model", name: str = "") -> Dict:
     add = lambda code, sev, msg: f.append({"code": code, "severity": sev, "message": msg})
     if fm != "ok":
         add("CL001", "ERROR", f"front matter {fm}")
-    lic = meta.get("license")
-    if not lic:
+    def strings(key, code):
+        value = meta.get(key)
+        if value is None:
+            return []
+        items = value if isinstance(value, list) else [value]
+        valid = [item.strip().lower() for item in items if isinstance(item, str) and item.strip()]
+        if len(valid) != len(items):
+            add(code, "ERROR", f"{key} expects a string or list of nonempty strings")
+        return valid
+
+    licenses = strings("license", "CL013")
+    if not licenses:
         add("CL002", "ERROR", "no license in metadata")
-    elif str(lic).lower() == "other" and not (meta.get("license_name") or meta.get("license_link")):
+    if "other" in licenses and not any(
+            isinstance(meta.get(key), str) and meta[key].strip()
+            for key in ("license_name", "license_link")):
         add("CL003", "ERROR", "license: other without license_name/license_link")
-    base = meta.get("base_model")
-    bases = [base] if isinstance(base, str) else (base or [])
     if kind == "model":
-        tags = [str(t).lower() for t in (meta.get("tags") or [])]
+        bases = strings("base_model", "CL015")
+        tags = strings("tags", "CL017")
         ft_hint = any(t in tags for t in ("lora", "peft", "sft", "dpo", "adapter", "fine-tuned", "trl")) or str(meta.get("library_name", "")).lower() == "peft" \
             or re.search(r"(?i)sft|dpo|lora|adapter|-r\d\b", name or "")
         if ft_hint and not bases:
             add("CL004", "ERROR", "fine-tune/adapter without base_model")
         for b in bases:
-            hit = RESTRICTED_BASES.get(str(b).lower())
-            if hit and lic and str(lic).lower() in PERMISSIVE:
-                add("CL005", "ERROR", f"license {lic} but base {b} is under {hit[1]}")
-            if str(b).lower().startswith("nvidia/") and not re.search(r"(?i)nvidia open model license|NOTICE", text):
-                add("CL006", "WARN", f"base {b} (NVIDIA) but card has no NVIDIA Open Model License notice")
+            hit = RESTRICTED_BASES.get(b)
+            if hit and PERMISSIVE.intersection(licenses):
+                add("CL005", "ERROR", f"permissive label needs review for base {b} under {hit[1]}")
+            # A generic NOTICE heading is not evidence of a named upstream license.
+            if b.startswith("nvidia/") and not re.search(r"(?i)nvidia (?:open|community) model license", body):
+                add("CL006", "WARN", "NVIDIA base without a named license notice in the card body")
+            if b == "nvidia/nemotron-mini-4b-instruct":
+                if PERMISSIVE.intersection(licenses):
+                    add("CL014", "WARN", "review upstream NVIDIA terms and distinguish modification terms")
+                # The upstream card links a Community PDF while the Hub label says Open.
+                # Keep this review visible even when the body mentions both documents.
+                add("CL016", "WARN", "verify the governing NVIDIA terms for the exact base revision")
         if not meta.get("datasets") and re.search(r"(?i)\btrained on\b|\bfine-?tuned on\b", body):
             add("CL007", "WARN", "says trained on data but metadata has no datasets list")
     if kind == "dataset" and not (meta.get("pretty_name") or re.search(r"(?m)^#\s+\S", body)):
@@ -77,7 +95,7 @@ def lint(text: str, kind: str = "model", name: str = "") -> Dict:
         add("CL012", "WARN", "no commit/revision pin (hex) anywhere in card body")
     for m in CLAIMS.finditer(body):
         add("CL020", "WARN", f"unsupported-claim phrase '{m.group(0)}' (needs evidence link or removal)")
-    if re.search(r"(?i)\b(accuracy|pass@1|score|abstain\w*)\b[^.\n]{0,40}\d", body) and not re.search(r"(?i)\bn\s*=\s*\d+|\b\d+\s*(?:probes|samples|cases|examples|rows)\b", body):
+    if re.search(r"(?i)(?<![/\w-])(accuracy|pass@1|score|abstain\w*)\b(?![-/])[^.\n]{0,40}\d", body) and not re.search(r"(?i)\bn\s*=\s*\d+|\b\d+\s*(?:probes|samples|cases|examples|rows)\b", body):
         add("CL021", "WARN", "metric reported without sample size")
     if PLACEHOLDER.search(body):
         add("CL030", "WARN", "placeholder text left in card")
