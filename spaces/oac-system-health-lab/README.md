@@ -205,6 +205,21 @@ the independent live verifier checks canonical input/output hash equality.
 All prior authority, source-pin, request-bound, no-storage, and refusal
 contracts remain unchanged.
 
+## Deployment safeguards
+
+The public preview publisher requires a named public Space contract at the
+reviewed source revision. An active review deadline alone cannot authorize a
+new public deployment. A missing, private or inaccessible Space stops the
+publisher. It never creates a replacement or changes repository visibility.
+
+After approval, compare the full target inventory and record its immutable
+Hub revision. Supply that exact revision as `reviewed_parent` on the protected
+main dispatch. If it changes, stop and review the new inventory. The Hub
+commit uses the reviewed parent. The publisher checks the committed head
+again before setting the source variable and during runtime verification.
+The variable and commit are separate provider operations. A failed readback
+requires reconciliation before retrying.
+
 ## Local execution and tests
 
 Python 3.11–3.14, no third-party runtime packages. From this directory:
