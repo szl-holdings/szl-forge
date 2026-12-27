@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import copy
 import hashlib
 import io
 import json
@@ -922,6 +923,63 @@ def publication_payload(
     }
 
 
+def _release_identity_payload(publication: dict[str, Any]) -> dict[str, Any]:
+    """Return the stable content projected into a release identity.
+
+    Hub parent revisions, this file's own metadata, and live latency/memory
+    measurements can change on an idempotent retry. They are reported separately
+    and are not release content. All source, receipt, lineage, adapter, and
+    runtime identity evidence remains in the projection.
+    """
+
+    identity = copy.deepcopy(publication)
+    identity.pop("release_id", None)
+    identity.pop("observed_hub_revision_before_binding", None)
+    hub_files = identity.get("hub_files")
+    if isinstance(hub_files, list):
+        identity["hub_files"] = [
+            entry
+            for entry in hub_files
+            if not (
+                isinstance(entry, dict) and entry.get("path") == "publication.json"
+            )
+        ]
+    runtime = identity.get("runtime")
+    if isinstance(runtime, dict):
+        inference = runtime.get("inference")
+        if isinstance(inference, dict):
+            inference.pop("latency_ms", None)
+            inference.pop("p50_latency_ms", None)
+        memory = runtime.get("memory")
+        if isinstance(memory, dict):
+            memory.pop("value", None)
+    return identity
+
+
+def _release_identity_bytes(publication: dict[str, Any]) -> bytes:
+    return canonical_json(_release_identity_payload(publication)).encode("utf-8")
+
+
+def _release_id_for_identity(identity_bytes: bytes) -> str:
+    return hashlib.sha256(
+        b"szl.release-identity/v1\0" + identity_bytes
+    ).hexdigest()
+
+
+def _publication_differences(
+    observed: dict[str, Any], intended: dict[str, Any]
+) -> list[dict[str, Any]]:
+    return [
+        {
+            "field": field,
+            "existing": observed.get(field),
+            "intended": intended.get(field),
+        }
+        for field in sorted(set(observed) | set(intended))
+        if observed.get(field) != intended.get(field)
+    ]
+
+
 def prepare_one(
     api: HfApi,
     contract: dict[str, Any],
@@ -966,10 +1024,17 @@ def prepare_one(
         adapter_config,
         runtime,
     )
+    identity_bytes = _release_identity_bytes(publication)
+    release_id = _release_id_for_identity(identity_bytes)
+    publication["release_id"] = release_id
     body = canonical_json(publication).encode("utf-8")
     generated_sha256 = hashlib.sha256(body).hexdigest()
     result: dict[str, Any] = {
         "repo_id": artifact["repo_id"],
+        "release_id": release_id,
+        "release_identity_basis": (
+            "SHA256_SZL_RELEASE_IDENTITY_V1_OVER_STABLE_PUBLICATION_PROJECTION"
+        ),
         "artifact_class": artifact["artifact_class"],
         "promotion_state": artifact["promotion_state"],
         "status": "VERIFIED_DRY_RUN",
@@ -998,9 +1063,71 @@ def prepare_one(
         "generated_binding_uploaded": False,
         "generated_binding_exact_byte_readback_verified": False,
         "generated_binding_hub_revision": None,
+        "release_identity_readback_verified": False,
+        "publication_differences": [],
         "preserved_publication": None,
     }
     return result, body
+
+
+def _validate_generated_release(
+    result: dict[str, Any], body: bytes
+) -> tuple[str, bytes]:
+    release_id = result.get("release_id")
+    if not isinstance(release_id, str) or re.fullmatch(r"[0-9a-f]{64}", release_id) is None:
+        raise BindingError("generated publication requires a valid release identity")
+    try:
+        payload = json.loads(body)
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise BindingError("generated publication body must be valid JSON") from error
+    if not isinstance(payload, dict) or payload.get("release_id") != release_id:
+        raise BindingError("release identity does not match the publication body")
+    identity_bytes = _release_identity_bytes(payload)
+    if _release_id_for_identity(identity_bytes) != release_id:
+        raise BindingError("release identity does not match the stable publication content")
+    return release_id, identity_bytes
+
+
+def _read_existing_publication(
+    api: HfApi,
+    artifact: dict[str, Any],
+    hub_revision: str,
+    token: str,
+) -> bytes | None:
+    repo_id = artifact["repo_id"]
+    if not isinstance(hub_revision, str) or not FULL_SHA_RE.fullmatch(hub_revision):
+        raise BindingError(f"{repo_id}: invalid publication parent revision")
+    info = _model_info_with_retry(
+        api,
+        repo_id,
+        files_metadata=True,
+        revision=hub_revision,
+    )
+    if getattr(info, "sha", None) != hub_revision or getattr(info, "id", None) != repo_id:
+        raise BindingError(f"{repo_id}: publication parent identity mismatch")
+    # An unavailable inventory is not evidence that publication.json is absent.
+    siblings = getattr(info, "siblings", None)
+    if not isinstance(siblings, (list, tuple)) or not siblings:
+        raise BindingError(f"{repo_id}: publication parent inventory unavailable")
+    filenames = set()
+    for sibling in siblings:
+        name = getattr(sibling, "rfilename", None)
+        if not isinstance(name, str) or not name.strip() or name in filenames:
+            raise BindingError(f"{repo_id}: publication parent inventory ambiguous")
+        filenames.add(name)
+    if not filenames.issuperset(artifact.get("required_hub_files", ())):
+        raise BindingError(f"{repo_id}: publication parent inventory incomplete")
+    if "publication.json" not in filenames:
+        return None
+    return Path(
+        hf_hub_download(
+            artifact["repo_id"],
+            "publication.json",
+            repo_type="model",
+            revision=hub_revision,
+            token=token,
+        )
+    ).read_bytes()
 
 
 def publish_prepared(
@@ -1034,6 +1161,66 @@ def publish_prepared(
             }
         )
         return result
+
+    release_id, intended_identity_bytes = _validate_generated_release(result, body)
+    intended_publication = json.loads(body)
+    hub_revision_before = result["hub_revision_before"]
+    existing = _read_existing_publication(
+        api, artifact, hub_revision_before, token
+    )
+    if existing is not None:
+        if existing == body:
+            result.update(
+                {
+                    "status": "PUBLISHED_AND_READBACK_VERIFIED",
+                    "hub_revision_after": hub_revision_before,
+                    "generated_binding_uploaded": False,
+                    "generated_binding_exact_byte_readback_verified": True,
+                    "generated_binding_hub_revision": hub_revision_before,
+                    "release_identity_readback_verified": True,
+                    "publication_differences": [],
+                    "preserved_publication": None,
+                }
+            )
+            return result
+        try:
+            observed = json.loads(existing)
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise BindingError(
+                f"{artifact['repo_id']}: existing publication.json is unreadable; "
+                "refusing to overwrite"
+            ) from error
+        if not isinstance(observed, dict):
+            raise BindingError(
+                f"{artifact['repo_id']}: existing publication.json is not an object"
+            )
+        observed_release_id = observed.get("release_id")
+        if observed_release_id != release_id:
+            raise BindingError(
+                f"{artifact['repo_id']}: release identity conflict "
+                f"(existing {observed_release_id or 'UNKNOWN'}, intended {release_id})"
+            )
+        if _release_identity_bytes(observed) != intended_identity_bytes:
+            raise BindingError(
+                f"{artifact['repo_id']}: release identity {release_id} "
+                "content mismatch"
+            )
+        result.update(
+            {
+                "status": "PUBLICATION_LAG",
+                "hub_revision_after": hub_revision_before,
+                "generated_binding_uploaded": False,
+                "generated_binding_exact_byte_readback_verified": False,
+                "generated_binding_hub_revision": hub_revision_before,
+                "release_identity_readback_verified": True,
+                "publication_differences": _publication_differences(
+                    observed, intended_publication
+                ),
+                "preserved_publication": None,
+            }
+        )
+        return result
+
     # An upload exception can have an ambiguous remote effect. Null means
     # UNKNOWN, not no write. A failed aggregate report cannot prove no effects.
     result.update(
@@ -1052,7 +1239,10 @@ def publish_prepared(
         revision="main",
         parent_commit=result["hub_revision_before"],
         token=token,
-        commit_message=f"Bind canonical source {source_revision[:12]}",
+        commit_message=(
+            f"Bind canonical source {source_revision[:12]} "
+            f"release {release_id[:12]}"
+        ),
     )
     result["generated_binding_uploaded"] = True
     revision = getattr(commit, "oid", None) or api.model_info(
@@ -1075,6 +1265,8 @@ def publish_prepared(
             "status": "PUBLISHED_AND_READBACK_VERIFIED",
             "hub_revision_after": revision,
             "generated_binding_exact_byte_readback_verified": True,
+            "release_identity_readback_verified": True,
+            "publication_differences": [],
         }
     )
     return result
@@ -1199,10 +1391,15 @@ def run(
         result_statuses = {result["status"] for result in results}
         immutable_status = "IMMUTABLE_RELEASE_VERIFIED_NO_MUTATION"
         published_status = "PUBLISHED_AND_READBACK_VERIFIED"
-        if result_statuses == {immutable_status}:
+        lag_status = "PUBLICATION_LAG"
+        if lag_status in result_statuses:
+            report["status"] = lag_status
+            report["publication_complete"] = False
+        elif result_statuses == {immutable_status}:
             report["status"] = "IMMUTABLE_RELEASES_VERIFIED_NO_MUTATION"
         elif result_statuses <= {published_status, immutable_status}:
             report["status"] = "PUBLISHED_AND_IMMUTABLE_RELEASES_VERIFIED"
+            report["publication_complete"] = True
         else:
             raise BindingError(
                 f"publication ended in unexpected states: {sorted(result_statuses)}"
@@ -1240,7 +1437,7 @@ def main(argv: Iterable[str] | None = None) -> int:
         expected_runtime_source_revision=args.expected_runtime_source_revision,
     )
     print(canonical_json(report), end="")
-    return 0
+    return 1 if report.get("status") == "PUBLICATION_LAG" else 0
 
 
 if __name__ == "__main__":

@@ -568,7 +568,7 @@ class RuntimeVerificationTests(unittest.TestCase):
     def setUp(self):
         self.run = Path("synthetic-run-never-read")
         self.recorded = {"torch": "2.11.0+cu128", "transformers": "5.3.0"}
-        self.expected = {**self.recorded, "huggingface-hub": "1.29.0", "tokenizers": "0.23.2"}
+        self.expected = {**self.recorded, "huggingface-hub": "2.4.0", "tokenizers": "0.23.3"}
 
     def test_matching_runtime_returns_exact_recorded_and_pinned_versions(self):
         with mock.patch.object(preview, "load_json", return_value={"runtime": self.recorded}) as read, \

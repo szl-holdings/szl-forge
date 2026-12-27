@@ -33,8 +33,9 @@ class LegacyAdmissionHold(unittest.TestCase):
         ns = extracted(TRAIN, ["require_training_admission", "main"], {"argparse": argparse, "lib": Lib})
         for args in (["--smoke"], ["--full"], ["--smoke", "--confirm-binding"], ["--full", "--confirm-binding", "--allow-cpu"]):
             with self.subTest(args=args), patch("sys.argv", ["train_candidate.py", *args]):
-                with self.assertRaisesRegex(SystemExit, "HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED"):
+                with self.assertRaises(SystemExit) as raised:
                     ns["main"]()
+                self.assertEqual(raised.exception.code, 3)
 
     def test_operator_does_not_probe_interpreter_or_run_steps(self):
         ns = extracted(OP, ["train_lane"], {"find_train_python": forbidden, "run_step": forbidden, "CONFIRM": True})

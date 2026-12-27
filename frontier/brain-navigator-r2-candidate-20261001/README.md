@@ -17,7 +17,7 @@ $env:SZL_CANDIDATE_OUT = "<run-folder>\out"      # optional; defaults to .\out
 python qualify_runtime.py                        # 1. environment + exact base pin; freezes runtime_lock
 python curriculum.py                             # 2. digest check + split derivation + leakage gate
 python train_candidate.py --smoke                # 3a. one optimizer step proves the path (not a challenger)
-python train_candidate.py --full --confirm-binding   # 3b. full recipe; needs a human-confirmed corpus binding
+python train_candidate.py --full                      # 3b. full recipe; HOLD until signed per-candidate admission verifies
 python evaluate_candidate.py --split dev         # 4. frozen evaluation + 12-gate derivation
 python evaluate_candidate.py --split test --comparator <predecessor-adapter-dir>   # preregistered final + strict beat
 python export_gguf.py --llama-cpp <llama.cpp>    # 5. merge, GGUF, QUANT_MANIFEST.json, parity receipt

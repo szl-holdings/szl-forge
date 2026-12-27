@@ -4,9 +4,10 @@
 
 Preconditions (fail closed): runtime_qualification PASS, leakage_receipt PASS for the bound digests.
 --smoke runs `smoke_optimizer_steps` (default 1) to prove the path on this metal; it is NOT a challenger.
---full runs `full_optimizer_steps`; it needs the curriculum binding confirmed (candidate.json
-training_data.confirmed_by_owner=true or --confirm-binding) because a heuristically bound corpus must be
-checked by a human before GPU hours and a receipt are spent on it.
+--full runs `full_optimizer_steps`. Both modes are HOLD before any candidate, data, model, GPU or
+output access until a signed per-candidate admission is verified by
+tools/estate_payload/admission_verifier.py. candidate.json training_data.confirmed_by_owner,
+--confirm-binding and SZL_CONFIRM_BINDINGS grant no authority.
 The report is UNSIGNED. Sign it with the owner's existing signer (receiptagent/sign_receipt.py canonical JSON);
 an unsigned report is not receipt-eligible and never publication-eligible.
 """
@@ -71,12 +72,27 @@ def collate(pad_id):
     return _c
 
 
+
+def _szl_hold_before_any_access():
+    import sys
+    from pathlib import Path as _P
+    here = _P(__file__).resolve()
+    for parent in [here.parent, *here.parents]:
+        candidate = parent / "tools" / "estate_payload" / "admission_verifier.py"
+        if candidate.is_file():
+            sys.path.insert(0, str(candidate.parent))
+            import admission_verifier as _admission
+            _admission.enforce_training_entry_hold()
+    sys.stderr.write("HOLD_PER_CANDIDATE_REVIEW_NOT_WIRED: no smoke or full training\n")
+    raise SystemExit(3)
+
 def main():
+    _szl_hold_before_any_access()
     ap = argparse.ArgumentParser()
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--smoke", action="store_true")
     mode.add_argument("--full", action="store_true")
-    ap.add_argument("--confirm-binding", action="store_true")
+    ap.add_argument("--confirm-binding", action="store_true", help="deprecated; grants no authority")
     ap.add_argument("--allow-cpu", action="store_true")
     args = ap.parse_args()
 
@@ -88,9 +104,8 @@ def main():
     bound = {k: v.get("sha256") for k, v in (td.get("files") or {}).items()}
     if leak.get("curriculum_digests") != bound:
         raise SystemExit("[train] leakage receipt covers different curriculum digests; rerun curriculum.py")
-    if args.full and not (td.get("confirmed_by_owner") is True or args.confirm_binding):
-        raise SystemExit("[train] --full needs training_data.confirmed_by_owner=true or --confirm-binding "
-                         f"(binding_mode={td.get('binding_mode')}). Smoke runs do not need confirmation.")
+    # Admission is decided only by the signed per-candidate verifier before any access;
+    # confirmed_by_owner and --confirm-binding grant nothing here.
 
     rows, _, _ = lib.load_splits(cand)
     train_rows = rows["train"]
