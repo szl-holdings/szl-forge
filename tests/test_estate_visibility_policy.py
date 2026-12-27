@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -297,6 +298,25 @@ def test_committed_policy_parses():
 def _write(path, payload):
     path.write_text(json.dumps(payload), encoding="utf-8")
     return path
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file mode contract")
+def test_detailed_visibility_receipt_is_created_owner_only(tmp_path):
+    output = tmp_path / "owner.json"
+    args = [
+        "--manifest", str(_write(tmp_path / "inventory.json", manifest(row("hidden", True)))),
+        "--policy", str(_write(tmp_path / "policy.json", policy(public_allowlist=[
+            {"asset": key("hidden"), "contract": "synthetic test contract"}
+        ]))),
+        "--output", str(output),
+    ]
+    previous = os.umask(0o022)
+    try:
+        assert visibility.main(args) == 0
+    finally:
+        os.umask(previous)
+    assert output.stat().st_mode & 0o777 == 0o600
+    assert json.loads(output.read_text())["allowlisted_but_private"] == [key("hidden")]
 
 
 def test_cli_passes_a_fully_declared_private_estate(tmp_path, capsys):
