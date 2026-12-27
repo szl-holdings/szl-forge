@@ -48,6 +48,7 @@ WATCHED_PATHS = [
     "ops-health/huggingface/**",
     "publishing/oac-ops-health-v2/**",
     "tools/publish_oac_hub.py",
+    "tools/prepare_oac_dataset_card.py",
     "tests/test_publish_oac_hub.py",
     "docs/oac-v1-card-parent-2026-12-20.json",
     "docs/oac-v2-card-parent-2026-10-13.json",
@@ -211,7 +212,7 @@ class FakeApi:
 
 
 def run(profile, api, *, publish, staged=None, fresh=None, git=None, grant=None,
-        expected_parent=None, auth_api=None):
+        expected_parent=None, auth_api=None, write_card=None, write_dataset=None, preflight=False):
     staged = package(profile) if staged is None else staged
     git = git or FakeGit({SOURCE: tree(profile, staged)})
     fresh_calls: list[str] = []
@@ -220,7 +221,8 @@ def run(profile, api, *, publish, staged=None, fresh=None, git=None, grant=None,
         profile, SOURCE, report,
         api=api, read_file=api.read_file, publish=publish, not_found=Missing,
         operation_factory=Operation, allow_create_grant=profile.allow_create if grant is None else grant,
-        expected_parent=expected_parent,
+        expected_parent=expected_parent, write_card=write_card, write_dataset=write_dataset,
+        release_preflight=preflight,
         fresh_main=fresh or fresh_calls.append, git=git,
         auth_api=auth_api,
         auth_read_file=None if auth_api is None else auth_api.read_file,
@@ -296,6 +298,7 @@ def test_workflow_binds_one_locked_publish_job_per_profile() -> None:
     assert publish_jobs == {profile.job_id for profile in publisher.PROFILES.values()}
     for profile in publisher.PROFILES.values():
         job = jobs[profile.job_id]
+        assert job["needs"] == ["verify"]
         assert job["concurrency"] == {"group": profile.lock_group, "cancel-in-progress": False}
         expected_if = V2_PUBLISH_IF if profile is V2_MODEL else PUBLISH_IF
         assert " ".join(job["if"].split()) == expected_if
@@ -307,6 +310,7 @@ def test_workflow_binds_one_locked_publish_job_per_profile() -> None:
         assert f'"PROFILE": "{profile.key}"' in text
         assert f'"TARGET_REPO": "{profile.repo_id}"' in text
         assert f'"TARGET_TYPE": "{profile.repo_type}"' in text
+        assert ("--expect-reviewed-dataset" in text) is (profile is DATASET)
         assert "--publish" in text
         assert ("--allow-create" in text) is profile.allow_create
         assert "--oidc-resource" not in text
@@ -320,7 +324,8 @@ def test_workflow_permissions_triggers_and_main_only_dispatch() -> None:
     data = workflow()
     triggers = data.get("on", data.get(True))
     assert data["permissions"] == {"contents": "read"}
-    assert all("permissions" not in job for job in data["jobs"].values())
+    assert data["jobs"]["verify"]["permissions"] == {"contents": "read", "attestations": "read"}
+    assert all("permissions" not in job for key, job in data["jobs"].items() if key != "verify")
     assert "id-token" not in WORKFLOW.read_text(encoding="utf-8")
     assert triggers["pull_request"] == {"branches": ["main"], "paths": WATCHED_PATHS}
     # Publishing is dispatch-only: push runs failed closed on the parent-commit
@@ -344,9 +349,20 @@ def test_only_publish_jobs_see_credentials_or_publish() -> None:
             assert "secrets.HUGGING_FACE_HUB_TOKEN" in dumped
             dry = next(step for step in job["steps"] if step.get("name") == "Dry-run every closed profile against the Hub")
             assert dry["env"]["HF_READONLY_TOKEN"] == (
-                "${{ github.event_name == 'workflow_dispatch' && secrets.HUGGING_FACE_HUB_TOKEN || '' }}"
+                "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !inputs.publish && secrets.HUGGING_FACE_HUB_TOKEN || '' }}"
             )
+            assert dry["env"]["RELEASE_PREFLIGHT"] == (
+                "${{ github.event_name == 'workflow_dispatch' && inputs.publish }}"
+            )
+            assert 'elif [ "${RELEASE_PREFLIGHT}" = true ]; then' in dry["run"]
+            assert 'expect=(--release-preflight)' in dry["run"]
+            assert 'elif [ "${RELEASE_PREFLIGHT}" = false ]; then' in dry["run"]
+            assert 'expect=(--expect-delta-since "${SOURCE_REVISION}")' in dry["run"]
             assert "exit 0" not in dry["run"]
+            assert "if ! python tools/publish_oac_hub.py" in dry["run"]
+            assert dry["run"].index("failed=0") < dry["run"].index("for profile in")
+            assert dry["run"].index("failed=1") < dry["run"].index("done")
+            assert dry["run"].rstrip().endswith('exit "${failed}"')
             upload = next(step for step in job["steps"] if str(step.get("uses", "")).startswith("actions/upload-artifact"))
             assert upload["with"]["if-no-files-found"] == "error"
             assert upload["with"]["path"] == "reports/*-dry-run.json"
@@ -356,7 +372,7 @@ def test_only_publish_jobs_see_credentials_or_publish() -> None:
     verify = jobs["verify"]
     assert verify["if"] == (
         "${{ github.event_name == 'pull_request' || "
-        "(github.event_name == 'workflow_dispatch' && !inputs.publish) }}"
+        "(github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}"
     )
     text = steps_text(verify)
     for profile in publisher.PROFILES.values():
@@ -428,7 +444,7 @@ def test_staged_packages_at_head_are_the_closed_file_sets() -> None:
         assert all(files.values())
         if profile.key == "oac-v1-dataset":
             assert publisher.sha256_bytes(files["README.md"]) == (
-                "fc58939e41ecc35a084fc9beba78a2fc28ad2877b503a461a6da0a87b1b68751"
+                "2e1de5e9a1f3160053c6a772d3233339825f2c8fb323b371fa40d4b9fb9915c8"
             )
         else:
             assert b"\r" not in files["README.md"]
@@ -563,10 +579,427 @@ def test_reviewed_reconciliation_refuses_new_candidate_package_changes():
         publisher.assert_expected_delta(V2_MODEL, BASE, SOURCE, report, git=git, reviewed_parent=approval)
 
 
+@pytest.mark.parametrize(("profile", "path"), [
+    (MODEL, "docs/oac-v1-card-parent-2026-12-20.json"),
+    (V2_MODEL, "docs/oac-v2-card-parent-2026-10-13.json"),
+])
+def test_card_writer_and_verifier_share_one_digest_pinned_parent(profile, path):
+    jobs = workflow()["jobs"]
+    writer = steps_text(jobs[profile.job_id])
+    assert writer.count("--expect-reviewed-card ") == 1
+    assert f"--expect-reviewed-card {path}" in writer
+    assert "--expect-parent" not in writer
+    assert f"--reviewed-parent-approval {path}" in steps_text(jobs["verify"])
+    approval = publisher.parse_reviewed_card_approval((ROOT / path).read_bytes())
+    assert approval["profile"] == profile.key
+    assert approval["target"] == profile.repo_id
+    assert approval["permitted_delta"] == ["README.md"]
+    assert approval["reviewed_parent"] != approval["previous_expected_parent"]
+    expected = {row["path"]: {"bytes": row["bytes"], "sha256": row["sha256"]}
+                for row in approval["files"] if row["kind"] == "source"}
+    staged = publisher.staged_package(profile, real_head())
+    assert publisher.evidence_for(staged) == expected
+    live = {row["path"]: {"bytes": row["bytes"], "sha256": row["sha256"]}
+            for row in approval["files"] if row["kind"] == "live"}
+    assert live.keys() == expected.keys()
+    assert sorted(k for k in expected if expected[k] != live[k]) == ["README.md"]
+
+
+def test_card_writer_compares_exact_bytes_before_using_parent():
+    _, _, api, approval = reconciliation_fixture()
+    staged = package(V2_MODEL, **{"README.md": NEW_CARD})
+    report, _ = run(V2_MODEL, api, publish=True, staged=staged, write_card=approval)
+    assert report["state"] == "PUBLISHED"
+    assert api.commit_kwargs["parent_commit"] == approval["reviewed_parent"]
+    assert [op.path_in_repo for op in api.commit_kwargs["operations"]] == ["README.md"]
+
+
+@pytest.mark.parametrize("change", [
+    "private", "unresolved", "parent", "target", "scope", "inventory",
+    "live_card", "staged_card", "second_pin", "dry_run",
+])
+def test_card_writer_refuses_drift_before_any_effect(change):
+    _, _, api, approval = reconciliation_fixture()
+    staged = package(V2_MODEL, **{"README.md": NEW_CARD})
+    if change == "private":
+        api.private = True
+    elif change == "unresolved":
+        api.hidden = True
+    elif change == "parent":
+        approval["reviewed_parent"] = NEW
+    elif change == "target":
+        approval["target"] = MODEL.repo_id
+    elif change == "scope":
+        approval["permitted_delta"].append("model.json")
+    elif change == "inventory":
+        api.revisions[PARENT]["extra.txt"] = b"unexpected"
+    elif change == "live_card":
+        api.revisions[PARENT]["README.md"] = HAND_EDIT
+    elif change == "staged_card":
+        staged["README.md"] = HAND_EDIT
+    with pytest.raises(publisher.PublicationRefused):
+        run(V2_MODEL, api, publish=change != "dry_run", staged=staged,
+            expected_parent=PARENT if change == "second_pin" else None, write_card=approval)
+    assert "create_commit" not in api.names() and "create_repo" not in api.names()
+
+
+def test_cli_card_writer_fetches_the_pin_from_the_git_revision(monkeypatch, tmp_path):
+    head = real_head()
+    api = FakeApi(V2_MODEL, publisher.staged_package(V2_MODEL, head))
+    fake_clients(monkeypatch, api)
+    monkeypatch.setattr(publisher, "assert_current_main", lambda _: None)
+    output = tmp_path / "card-pin.json"
+    path = "docs/oac-v2-card-parent-2026-10-13.json"
+    code = publisher.main([
+        "--profile", V2_MODEL.key, "--source-revision", head, "--publish",
+        "--expect-reviewed-card", path, "--report", str(output),
+    ], environ=CI)
+    report = json.loads(output.read_text(encoding="utf-8"))
+    approval = publisher.parse_reviewed_card_approval((ROOT / path).read_bytes())
+    assert code == 1 and report["state"] == "REFUSED"
+    assert report["expected_parent"] == {
+        "revision": approval["reviewed_parent"], "observed": PARENT, "matches": False,
+    }
+    assert "create_repo" not in api.names() and "create_commit" not in api.names()
+
+
+def test_dataset_adoption_checks_every_live_file_and_requires_metadata_repair():
+    from tools.prepare_oac_dataset_card import prepare
+
+    approval = publisher.parse_reviewed_adoption_approval(
+        (ROOT / "docs/oac-v1-dataset-holo-adoption-2026-11-30.json").read_bytes()
+    )
+    staged = publisher.staged_package(DATASET, real_head())
+    live = {r["path"]: {"bytes": r["bytes"], "sha256": r["sha256"]}
+            for r in approval["files"] if r["kind"] == "live"}
+    assert publisher.evidence_for(staged) == live
+    api = FakeApi(DATASET, staged)
+    report, _ = run(DATASET, api, publish=False, staged=staged)
+    assert report["state"] == "NO_CHANGE" and report["multiple_metadata_headers"]
+    refused(DATASET, api, "multiple metadata headers", publish=True, staged=staged)
+    raw = staged["README.md"]
+    fixed = prepare(raw)
+    with pytest.raises(ValueError, match="changed"):
+        prepare(raw + b" ")
+    header, body = fixed.replace(b"\r\n", b"\n")[4:].split(b"\n---\n", 1)
+    metadata = yaml.safe_load(header)
+    assert metadata["license"] == "apache-2.0"
+    assert {"synthetic", "transport-health", "szl-kind:evidence"} <= set(metadata["tags"])
+    assert [x["split"] for x in metadata["configs"][0]["data_files"]] == [
+        "train", "validation", "test",
+    ]
+    assert not body.lstrip().startswith(b"---\n")
+    assert raw.replace(b"\r\n", b"\n").endswith(body)
+    with pytest.raises(publisher.PublicationRefused, match="outside replace_paths"):
+        publisher.plan_delta(DATASET, {**staged, "README.md": fixed}, staged)
+
+
+@pytest.mark.parametrize("change", ["base_card", "staged_card", "inventory", "kernel", "unsigned",
+                                      "two_paths", "profile", "write", "prior", None])
+def test_v1_transition_binds_live_base_and_staged_independently(change):
+    raw = (ROOT / "docs/oac-v1-card-parent-2026-12-20.json").read_bytes()
+    approval = publisher.parse_reviewed_card_approval(raw)
+    staged = publisher.evidence_for(publisher.staged_package(MODEL, real_head()))
+    prior = approval["prior_source_card"]
+    base = {**staged, "README.md": {"bytes": prior["bytes"], "sha256": prior["sha256"]}}
+    profile = MODEL
+    paths = ["README.md"]
+    report = {
+        "lookup": "protected-main-attestation", "target_observation": "PRIVATE_ATTESTED",
+        "mode": "dry_run", "staged": staged, "parent_revision": approval["reviewed_parent"],
+        "hub_before": {row["path"]: {"bytes": row["bytes"], "sha256": row["sha256"]}
+                       for row in approval["files"] if row["kind"] == "live"},
+        "hub_files": sorted(approval["live_inventory"]), "delta": ["README.md"],
+        "expected_delta_since": {"hub_equals_base": False},
+    }
+    if change == "base_card":
+        base["README.md"] = staged["README.md"]
+    elif change == "staged_card":
+        staged["README.md"] = report["hub_before"]["README.md"]
+    elif change == "inventory":
+        report["hub_files"].append("extra")
+    elif change == "kernel":
+        staged["oac_operational_health.py"] = {"bytes": 7, "sha256": "0" * 64}
+    elif change == "unsigned":
+        report["lookup"] = "anonymous"
+    elif change == "two_paths":
+        paths.append("model.json")
+    elif change == "profile":
+        profile = V2_MODEL
+    elif change == "write":
+        report["mode"] = "publish"
+    elif change == "prior":
+        approval.pop("prior_source_card")
+    if change is not None:
+        with pytest.raises(publisher.PublicationRefused):
+            publisher.assert_reviewed_card_reconciliation(profile, base, paths, report, approval)
+    else:
+        publisher.assert_reviewed_card_reconciliation(profile, base, paths, report, approval)
+        comparison = report["expected_delta_since"]
+        assert comparison["hub_equals_base"] is False
+        assert comparison["reviewed_reconciliation"]["state"] == "EXACT_V1_CARD_TRANSITION_VERIFIED"
+
+
+def observation_context():
+    return {"GITHUB_EVENT_NAME": "pull_request", "GITHUB_REPOSITORY": publisher.SOURCE_REPOSITORY,
+            "OAC_PULL_NUMBER": "931", "GITHUB_REF": "refs/pull/931/merge", "GITHUB_BASE_REF": "main",
+            "SOURCE_REVISION": SOURCE, "BASE_REVISION": BASE}
+
+
+def test_protected_observation_still_requires_full_byte_comparison(monkeypatch):
+    raw = (ROOT / "docs/oac-v1-card-parent-2026-12-20.json").read_bytes()
+    approval = publisher.parse_reviewed_card_approval(raw)
+    staged = publisher.staged_package(MODEL, real_head())
+    seen = []
+    monkeypatch.setattr(publisher.time, "time", lambda: 9001)
+
+    def verified(subject, base):
+        seen.append(json.loads(subject))
+        return base == BASE
+
+    monkeypatch.setattr(publisher, "verify_observation", verified)
+    report = publisher.base_report(MODEL, SOURCE, False)
+    api = FakeApi(MODEL, None)
+    git = FakeGit({SOURCE: tree(MODEL, staged), BASE: tree(MODEL, staged)})
+    publisher.execute(MODEL, SOURCE, report, api=api, read_file=api.read_file, publish=False,
+                      not_found=Missing, operation_factory=Operation, git=git,
+                      observation=(BASE, approval, observation_context()))
+    assert seen == [["szl.oac-private-observation/v1", "szl-holdings/szl-forge", "931",
+                     SOURCE, BASE, "44d5058359ac01fb220192bcf44f6f4d684d14086a966ff95f94a5e6176b4d2c", 30]]
+    assert report["lookup"] == "protected-main-attestation"
+    assert report["target_observation"] == "PRIVATE_ATTESTED"
+    publisher.assert_expected_delta(MODEL, BASE, SOURCE, report, git=git, reviewed_parent=approval)
+    assert report["expected_delta_since"]["hub_equals_base"] is False
+    assert report["delta"] == ["README.md"]
+    report["staged"]["model.json"]["sha256"] = "0" * 64
+    with pytest.raises(publisher.PublicationRefused):
+        publisher.assert_expected_delta(MODEL, BASE, SOURCE, report, git=git, reviewed_parent=approval)
+    assert api.names() == ["repo_info"]
+
+
+@pytest.mark.parametrize("fault", ["wrong_base", "wrong_head", "wrong_ref", "wrong_event",
+                                   "unsigned", "expired", "publish", "profile", "inventory"])
+def test_private_observation_rejects_mismatched_or_stale_context(monkeypatch, fault):
+    raw = (ROOT / "docs/oac-v1-card-parent-2026-12-20.json").read_bytes()
+    approval = publisher.parse_reviewed_card_approval(raw)
+    env = observation_context()
+    if fault == "wrong_head":
+        env["SOURCE_REVISION"] = NEW
+    if fault == "wrong_base":
+        env["BASE_REVISION"] = NEW
+    if fault == "wrong_ref":
+        env["GITHUB_REF"] = "refs/pull/910/merge"
+    if fault == "wrong_event":
+        env["GITHUB_EVENT_NAME"] = "workflow_dispatch"
+    if fault == "inventory":
+        approval["live_inventory"].append("unknown")
+    monkeypatch.setattr(publisher.time, "time", lambda: 9001)
+    monkeypatch.setattr(publisher, "verify_observation",
+                        lambda subject, _: json.loads(subject)[-1] == 28 if fault == "expired" else fault != "unsigned")
+    profile = V2_MODEL if fault == "profile" else MODEL
+    report = publisher.base_report(profile, SOURCE, fault == "publish")
+    report["staged"] = publisher.evidence_for(package(profile))
+    with pytest.raises(publisher.PublicationRefused):
+        publisher.private_observation(profile, SOURCE, BASE, report, approval, env)
+
+
+@pytest.mark.parametrize(("returncode", "output", "accepted"), [
+    (1, b"[{}]", False), (0, b"[]", False), (0, b"invalid", False), (0, b"[{}]", False), (0, None, True),
+])
+def test_observation_verifier_pins_workflow_source_issuer_and_predicate(
+        monkeypatch, returncode, output, accepted):
+    def run(args, **kwargs):
+        assert args[:3] == ["gh", "attestation", "verify"]
+        assert Path(args[3]).read_bytes() == b"subject"
+        assert args[args.index("--cert-identity") + 1] == (
+            "https://github.com/szl-holdings/szl-forge/.github/workflows/"
+            "oac-private-observation.yml@refs/heads/main"
+        )
+        assert args[args.index("--source-ref") + 1] == "refs/heads/main"
+        assert args[args.index("--source-digest") + 1] == BASE
+        assert args[args.index("--signer-digest") + 1] == BASE
+        assert args[args.index("--cert-oidc-issuer") + 1] == "https://token.actions.githubusercontent.com"
+        assert args[args.index("--predicate-type") + 1].endswith("/oac/private-observation/v1")
+        assert "--deny-self-hosted-runners" in args
+        valid = {"verificationResult": {"verifiedTimestamps": [{"witness": "fixture"}], "statement": {
+            "predicateType": args[args.index("--predicate-type") + 1],
+            "predicate": {"scope": "private-v1-byte-observation-only", "publication_authorized": False},
+            "subject": [{"digest": {"sha256": publisher.sha256_bytes(b"subject")}}],
+        }}}
+        return SimpleNamespace(returncode=returncode, stdout=output if output is not None else json.dumps([valid]))
+
+    monkeypatch.setattr(publisher.subprocess, "run", run)
+    assert publisher.verify_observation(b"subject", BASE) is accepted
+
+
+def test_preflight_proves_the_card_without_requesting_write_operations():
+    _, _, _, approval = reconciliation_fixture()
+    api = FakeApi(V2_MODEL, package(V2_MODEL))
+    accepted = package(V2_MODEL, **{"README.md": NEW_CARD})
+    report, fresh = run(V2_MODEL, api, publish=False, staged=accepted,
+                        write_card=approval, preflight=True)
+    assert report["state"] == "DELTA" and report["head_after"] == PARENT
+    assert report["release_preflight"] and report["delta"] == ["README.md"]
+    assert fresh == [SOURCE] and api.names().count("repo_info") == 2
+    assert not {"create_commit", "create_repo"} & set(api.names())
+
+
+@pytest.mark.parametrize("fault", ["race", "no_approval", "fallback", "private", "staged", "publish"])
+def test_preflight_cannot_authorize_a_partial_release(fault):
+    _, _, api, approval = reconciliation_fixture()
+    accepted = package(V2_MODEL, **{"README.md": NEW_CARD})
+    if fault == "race":
+        read = api.read_file
+
+        def move(profile, path, revision):
+            data = read(profile, path, revision)
+            api.head = NEW
+            return data
+
+        api.read_file = move
+    elif fault == "private":
+        api.private = True
+    elif fault == "staged":
+        accepted["README.md"] = HAND_EDIT
+    with pytest.raises(publisher.PublicationRefused):
+        run(V2_MODEL, api, publish=fault == "publish", staged=accepted, preflight=True,
+            auth_api=api if fault == "fallback" else None,
+            write_card=None if fault == "no_approval" else approval)
+    assert not {"create_commit", "create_repo"} & set(api.names())
+
+
+def test_dataset_preflight_and_writer_share_the_same_byte_constraints():
+    base = package(DATASET)
+    api = FakeApi(DATASET, base)
+    permitted = sorted(DATASET.replace_paths)
+    digest = publisher.evidence_for(base)
+    approval = {
+        "profile": DATASET.key, "target": DATASET.repo_id,
+        "schema": "szl.oac-v1-dataset-reviewed-holo-adoption/v1",
+        "permitted_delta": permitted, "reviewed_parent": PARENT,
+        "source_base_revision": BASE, "live_inventory": sorted([*base, ".gitattributes"]),
+        "files": [dict(kind="live", path=k, **v) for k, v in digest.items()]
+                 + [dict(kind="candidate", path=k, **digest[k]) for k in permitted],
+    }
+    report, _ = run(DATASET, api, publish=False, preflight=True, write_dataset=approval)
+    assert report["state"] == "NO_CHANGE" and report["head_after"] == PARENT
+    for publish in (False, True):
+        bad = {**base, **{p: b"unreviewed" for p in permitted}}
+        refused(DATASET, api, "release bytes", publish=publish, preflight=not publish,
+                staged=bad, write_dataset=approval)
+        duplicate = {**base, "README.md": b"---\ntags: []\n---\n\n" + CARD}
+        refused(DATASET, api, "multiple metadata headers", publish=publish, preflight=not publish,
+                staged=duplicate, write_dataset=approval)
+    assert "create_repo" not in api.names()
+
+
+def test_cli_preflight_never_uses_fallback_or_write_credentials(monkeypatch, tmp_path):
+    api = FakeApi(MODEL, None)
+    seen = fake_clients(monkeypatch, api)
+    monkeypatch.setattr(publisher, "assert_current_main", lambda _: None)
+    output = tmp_path / "preflight.json"
+    code = publisher.main([
+        "--profile", MODEL.key, "--source-revision", real_head(), "--release-preflight",
+        "--report", str(output),
+    ], environ={**CI, "HF_READONLY_TOKEN": "readonly-synthetic"})
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert seen["token"] is False and report["release_preflight"]
+    assert code == 1 and report["state"] == "REFUSED"
+    assert api.names() == ["repo_info"]
+
+
+def test_cli_cannot_omit_model_evidence_by_leaving_out_flags(monkeypatch, tmp_path):
+    head = real_head()
+    api = FakeApi(MODEL, publisher.staged_package(MODEL, head))
+    fake_clients(monkeypatch, api)
+    monkeypatch.setattr(publisher, "assert_current_main", lambda _: None)
+    output = tmp_path / "omitted-pin.json"
+    code = publisher.main(["--profile", MODEL.key, "--source-revision", head,
+                           "--publish", "--report", str(output)], environ=CI)
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert code == 1 and report["state"] == "REFUSED"
+    assert report["expected_parent"]["matches"] is False
+    assert "create_commit" not in api.names()
+
+
+def test_private_refusal_redacts_unexpected_hub_names(monkeypatch, tmp_path, capsys):
+    head = real_head()
+    private_name = "private-unexpected-file.txt"
+    private = FakeApi(MODEL, {private_name: b"sensitive"}, private=True)
+    anonymous = FakeApi(MODEL, None)
+
+    def clients(token, _cache):
+        api = anonymous if token is False else private
+        return {"version": "1.23.0", "api": api, "read_file": api.read_file,
+                "not_found": Missing, "operation_factory": Operation}
+
+    monkeypatch.setattr(publisher, "hub_clients", clients)
+    output = tmp_path / "hidden.json"
+    code = publisher.main(["--profile", MODEL.key, "--source-revision", head,
+                           "--report", str(output)], environ={"HF_READONLY_TOKEN": TOKEN})
+    text = output.read_text(encoding="utf-8")
+    assert code == 1 and json.loads(text)["redacted"]
+    assert private_name not in text + capsys.readouterr().out
+    assert PARENT not in text and TOKEN not in text
+
+
+def test_public_dataset_review_is_exact_bounded_and_never_a_write_grant():
+    before = package(DATASET)
+    after = {**before, "README.md": b"changed\r\n", "assets/szl-card/org-context.svg": b"<svg/>"}
+    approval = {
+        "profile": DATASET.key, "target": DATASET.repo_id, "reviewed_parent": PARENT,
+        "adopted_paths": ["README.md", "assets/szl-card/org-context.svg"],
+        "files": [dict(kind=kind, path=path, **ev)
+                  for kind, data in (("base", before), ("live", after))
+                  for path, ev in publisher.evidence_for(data).items()],
+    }
+    changes = publisher.public_card_changes(DATASET, approval, PARENT, before, after)
+    assert [c["path"] for c in changes] == approval["adopted_paths"]
+    assert changes[0]["lines"] == ["changed\r\n"]
+    assert publisher.public_card_changes(DATASET, approval, NEW, before, after) == []
+    assert publisher.public_card_changes(MODEL, approval, PARENT, before, after) == []
+    drifted = {**after, "data/test.jsonl": b"unexpected"}
+    assert publisher.public_card_changes(DATASET, approval, PARENT, before, drifted) == []
+    assert publisher.public_card_changes(DATASET, approval, PARENT, after, after) == []
+    with pytest.raises(publisher.PublicationRefused, match="outside replace_paths"):
+        publisher.plan_delta(DATASET, before, after)
+
+
+@pytest.mark.parametrize("mode", ["observe", "preflight", "publish"])
+@pytest.mark.parametrize("notice", [
+    b"- szl-kind:card-only", b"- szl-audit:2026-12-21",
+    b"> **What this repository is (audited).** Card only.",
+    b"> DISCLAIMER (LAP282, estate policy): Preserve this warning.",
+])
+def test_reviewed_v2_parent_cannot_authorize_notice_removal(mode, notice):
+    _, _, _, approval = reconciliation_fixture()
+    live = package(V2_MODEL, **{"README.md": CARD + b"\r\n" + notice + b"\r\n"})
+    staged = package(V2_MODEL, **{"README.md": NEW_CARD})
+    for row in approval["files"]:
+        if row["kind"] == "live" and row["path"] == "README.md":
+            row.update(publisher.evidence_for(live)["README.md"])
+    api = FakeApi(V2_MODEL, live)
+    if mode == "observe":
+        report, _ = run(V2_MODEL, api, publish=False, staged=staged)
+        assert report["owner_notices_removed"] and report["state"] == "DELTA"
+    else:
+        refused(V2_MODEL, api, "remove owner notices", publish=mode == "publish",
+                preflight=mode == "preflight", staged=staged, write_card=approval)
+    assert not {"create_commit", "create_repo"} & set(api.names())
+
+
+def test_v2_owner_notice_survives_line_ending_normalization():
+    notice = b"> DISCLAIMER (LAP282, estate policy): Keep this."
+    live = package(V2_MODEL, **{"README.md": CARD + b"\r\n" + notice + b"\r\n"})
+    staged = package(V2_MODEL, **{"README.md": NEW_CARD + b"\n" + notice + b"\n"})
+    report, _ = run(V2_MODEL, FakeApi(V2_MODEL, live), publish=False, staged=staged)
+    assert report["owner_notices_removed"] is False
+
+
 def test_reviewed_approval_is_independently_digest_pinned():
     raw = (ROOT / "docs/oac-v2-card-parent-2026-10-13.json").read_bytes()
     approval = publisher.parse_reviewed_card_approval(raw)
-    assert approval["reviewed_parent"] == "8df75670335f0dbc58e5926560f7404af7aff1b9"
+    assert approval["reviewed_parent"] == "bfd93a124bf0772d51a2dd39c217fc05fba0dda9"
     forged = dict(approval, reviewed_parent=NEW)
     with pytest.raises(publisher.PublicationRefused, match="reviewed digest"):
         publisher.parse_reviewed_card_approval(json.dumps(forged).encode())
@@ -577,7 +1010,7 @@ def test_v1_reviewed_approval_is_digest_pinned():
     approval = publisher.parse_reviewed_card_approval(raw)
     assert approval["schema"] == "szl.oac-v1-reviewed-card-parent/v1"
     assert approval["profile"] == "oac-v1-model"
-    assert approval["reviewed_parent"] == "e642c646d9213fd18cfda9c15a4a8b04018209c0"
+    assert approval["reviewed_parent"] == "8e0a1224790299b099965035eff9415a4b78d366"
     forged = dict(approval, reviewed_parent=NEW)
     with pytest.raises(publisher.PublicationRefused, match="reviewed digest"):
         publisher.parse_reviewed_card_approval(json.dumps(forged).encode())
@@ -587,7 +1020,7 @@ def test_reviewed_approval_rebind_is_readme_only():
     raw = (ROOT / "docs/oac-v2-card-parent-2026-10-13.json").read_bytes()
     approval = publisher.parse_reviewed_card_approval(raw)
     assert approval["permitted_delta"] == ["README.md"]
-    assert approval["previous_expected_parent"] == "01928dbd94c8d79ea603b4c403425e692a66aaa9"
+    assert approval["previous_expected_parent"] == "7a5a943a81fbcf88a271379e696d17ded04c0ea6"
     by_kind: dict[tuple[str, str], str] = {}
     for row in approval["files"]:
         by_kind[(row["kind"], row["path"])] = row["sha256"]
@@ -595,7 +1028,7 @@ def test_reviewed_approval_rebind_is_readme_only():
     assert shared
     for path in shared:
         if path == "README.md":
-            assert by_kind[("live", path)] == by_kind[("source", path)]
+            assert by_kind[("live", path)] != by_kind[("source", path)]
         else:
             assert by_kind[("live", path)] == by_kind[("source", path)]
     assert ".gitattributes" in approval["live_inventory"]
@@ -1185,6 +1618,8 @@ def test_cli_dry_run_uses_hf_readonly_token_only_as_a_fallback(monkeypatch, tmp_
     assert report["target_observation"] == "PRIVATE_AUTHENTICATED"
     raw = output.read_text(encoding="utf-8")
     assert "readonly-synthetic" not in raw and TOKEN not in raw
+    assert report["redacted"] and report["parent_revision"] is None
+    assert not {"hub_before", "hub_files", "staged"} & report.keys()
 
 
 def test_cli_expected_delta_refuses_a_hub_that_is_not_at_the_base(monkeypatch, tmp_path) -> None:
@@ -1272,10 +1707,18 @@ def test_cli_publish_requires_a_token_and_the_reviewed_client(monkeypatch, tmp_p
 
 def test_cli_publish_success_never_records_the_credential(monkeypatch, tmp_path) -> None:
     head = real_head()
-    hub = publisher.staged_package(MODEL, head)
-    hub["README.md"] = CARD
+    accepted = publisher.staged_package(MODEL, head)
+    hub = {**accepted, "README.md": CARD}
     api = FakeApi(MODEL, hub)
     seen = fake_clients(monkeypatch, api)
+    _, _, _, approval = reconciliation_fixture()
+    approval.update(schema="szl.oac-v1-reviewed-card-parent/v1",
+                    profile=MODEL.key, target=MODEL.repo_id,
+                    live_inventory=sorted([*hub, ".gitattributes"]),
+                    files=[dict(kind=kind, revision=rev, path=path, **ev)
+                           for kind, rev, data in (("live", PARENT, hub), ("source", BASE, accepted))
+                           for path, ev in publisher.evidence_for(data).items()])
+    monkeypatch.setattr(publisher, "release_evidence", lambda *_: approval)
     fresh: list[str] = []
     monkeypatch.setattr(publisher, "assert_current_main", fresh.append)
     output = tmp_path / "publication.json"
@@ -1325,10 +1768,8 @@ def test_cli_publish_checks_pinned_parent_before_effect(monkeypatch, tmp_path) -
     ], environ=CI)
     report = json.loads(output.read_text(encoding="utf-8"))
     assert code == 1 and report["state"] == "REFUSED"
-    assert report["expected_parent"] == {
-        "revision": NEW, "observed": PARENT, "matches": False,
-    }
-    assert "create_repo" not in api.names() and "create_commit" not in api.names()
+    assert "requested parent differs from the reviewed parent" in report["refusal"]
+    assert api.calls == []
 
 
 def test_pinned_v2_correction_changes_only_readme_and_uses_hub_cas() -> None:
