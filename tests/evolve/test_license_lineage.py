@@ -69,6 +69,19 @@ class LicenseChecks(unittest.TestCase):
         self.assertNotIn("CL021", issues("mit", note="org/abstain-retrain-1.5b"))
         self.assertIn("CL021", issues("mit", note="abstained 0.5"))
 
+    def test_compound_metric_labels_still_need_a_sample_size(self):
+        for label in ("test-accuracy: 0.85", "accuracy/pass@1: 0.7",
+                      "precision/accuracy 0.85", "score/100: 87"):
+            with self.subTest(label=label):
+                self.assertIn("CL021", issues("mit", note=label))
+                self.assertNotIn("CL021", issues("mit", note=f"{label} (n=120)"))
+
+    def test_repo_reference_does_not_hide_an_adjacent_metric(self):
+        slug = "https://huggingface.co/org/abstain-retrain-1.5b"
+        self.assertNotIn("CL021", issues("mit", note=slug))
+        self.assertIn("CL021", issues("mit", note=f"{slug} test-accuracy: 0.85"))
+        self.assertNotIn("CL021", issues("mit", note="Based on org/score-adapter-v2."))
+
     def test_mixed_bad_field_still_detects_conflict(self):
         codes = issues("[null, ' APACHE-2.0 ']", "[null, Qwen/Qwen2.5-3B]")
         self.assertTrue({"CL005", "CL013", "CL015"} <= codes)

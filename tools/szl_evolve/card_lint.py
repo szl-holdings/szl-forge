@@ -25,6 +25,9 @@ SECTION_RX = {"limitations": re.compile(r"(?im)^#+\s*.*(limitation|out[- ]of[- ]
               "provenance": re.compile(r"(?im)^#+\s*.*(provenance|source|lineage|how (?:it|this) was (?:built|generated|created)|data collection|training data)")}
 SECRET = re.compile(r"\bhf_[A-Za-z0-9]{30,}\b|\bgh[pousr]_[A-Za-z0-9]{30,}\b|\bAKIA[0-9A-Z]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----")
 HEX_PIN = re.compile(r"\b[0-9a-f]{7,40}\b")
+# Mask versioned owner/repo names only for CL021. Hyphens and slashes also
+# occur in real metric labels such as test-accuracy and accuracy/pass@1.
+VERSIONED_REPO = re.compile(r"(?i)(?<![\w.-])[\w.-]{1,96}/[a-z][\w.-]{0,94}-v?\d[\w.-]*")
 FM = re.compile(r"\A---\s*\n(.*?)\n---\s*(?:\n|\Z)", re.S)
 
 
@@ -95,7 +98,8 @@ def lint(text: str, kind: str = "model", name: str = "") -> Dict:
         add("CL012", "WARN", "no commit/revision pin (hex) anywhere in card body")
     for m in CLAIMS.finditer(body):
         add("CL020", "WARN", f"unsupported-claim phrase '{m.group(0)}' (needs evidence link or removal)")
-    if re.search(r"(?i)(?<![/\w-])(accuracy|pass@1|score|abstain\w*)\b(?![-/])[^.\n]{0,40}\d", body) and not re.search(r"(?i)\bn\s*=\s*\d+|\b\d+\s*(?:probes|samples|cases|examples|rows)\b", body):
+    metric_body = VERSIONED_REPO.sub(" ", body)
+    if re.search(r"(?i)\b(accuracy|pass@1|score|abstain\w*)\b[^.\n]{0,40}\d", metric_body) and not re.search(r"(?i)\bn\s*=\s*\d+|\b\d+\s*(?:probes|samples|cases|examples|rows)\b", body):
         add("CL021", "WARN", "metric reported without sample size")
     if PLACEHOLDER.search(body):
         add("CL030", "WARN", "placeholder text left in card")
