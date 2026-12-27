@@ -20,6 +20,14 @@ def _load_wave():
     return wave
 
 
+def _recipe(wave):
+    path = Path(__file__).resolve().parents[1] / "training" / "wave_admission.py"
+    spec = importlib.util.spec_from_file_location("wave_admission", path)
+    admission = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(admission)
+    return admission.recipe_digest("eval", {"max_new_tokens": 200, "probes": wave.PROBES})
+
+
 FIRST = "a" * 40
 SECOND = "a" * 39 + "b"
 REPO = "org/model"
@@ -35,7 +43,6 @@ def test_same_repo_preserves_both_revisions(tmp_path, monkeypatch, skip_second):
         "schema": "szl.forge.wave-admission/v1",
         "kind": "eval",
         "rights": "ADMITTED_FOR_EVALUATION",
-        "recipe_sha256": "c" * 64,
         "authorization": {
             "decision": "ALLOW", "scope": "eval", "expires_at": "2099-01-01T00:00:00Z"
         },
@@ -44,9 +51,10 @@ def test_same_repo_preserves_both_revisions(tmp_path, monkeypatch, skip_second):
         "template": "chat",
         "decoding": "greedy",
     }
-    config.write_text(json.dumps(manifest), encoding="utf-8")
     monkeypatch.setattr(sys, "argv", ["eval", "--config", str(config), "--out", str(out)])
     monkeypatch.setattr(wave, "PROBES", wave.PROBES[:1])
+    manifest["recipe_sha256"] = _recipe(wave)
+    config.write_text(json.dumps(manifest), encoding="utf-8")
     # Exercise real admission and JSON persistence with no environment or model access.
     monkeypatch.setattr(wave, "os", MagicMock())
     monkeypatch.setitem(sys.modules, "torch", MagicMock())

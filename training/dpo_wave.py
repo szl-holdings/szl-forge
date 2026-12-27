@@ -2,8 +2,8 @@
 
 Runs on one A6000-class GPU after an SFT wave. Loads a preference dataset
 with `prompt` / `chosen` / `rejected` fields and applies Direct Preference
-Optimization on top of the SFT checkpoint. Fails closed on any missing
-prerequisite; writes a train receipt like the SFT wave.
+Optimization on top of an SFT model pinned by Hub id and revision. Fails closed
+on any missing prerequisite; writes a train receipt like the SFT wave.
 
 Usage:
   python dpo_wave.py --config dpo.json --out ./out/dpo
@@ -14,6 +14,8 @@ relative to the manifest, plus train_sha256 and holdout_sha256. The operator
 receipt uses szl.forge.training-admission/v1. Holdout rows use prompt or
 messages. Use text pairs with text prompts, or assistant-only completions
 with chat prompts. Only the verified local preference snapshot is consumed.
+recipe_sha256 must match the settings the wave will run with; a mismatch prints
+the digest of the settings given.
 """
 
 from __future__ import annotations
@@ -26,6 +28,27 @@ import os
 import re
 import sys
 from pathlib import Path
+
+# Fixed training choices. They are part of the recipe digest and the receipt.
+LORA = {
+    "r": 16,
+    "target_modules": [
+        "q_proj",
+        "k_proj",
+        "v_proj",
+        "o_proj",
+        "gate_proj",
+        "up_proj",
+        "down_proj",
+    ],
+    "lora_alpha": 16,
+    "lora_dropout": 0.0,
+    "bias": "none",
+}
+LOAD_IN_4BIT = True
+# --seqlen is the only length limit, and the start of an over-long pair is cut.
+# TRL 0.23.1 also cuts prompts to 512 tokens by default; TRL 1.x has no such option.
+TRUNCATION = {"max_prompt_length": None, "truncation_mode": "keep_end"}
 
 
 def fail_closed(message: str) -> None:
@@ -66,6 +89,22 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-samples", type=int, default=None)
     parser.add_argument("--seed", type=int, default=3407)
     return parser.parse_args()
+
+
+def recipe_settings(args: argparse.Namespace) -> dict:
+    return {
+        "epochs": args.epochs,
+        "lr": args.lr,
+        "beta": args.beta,
+        "seqlen": args.seqlen,
+        "batch_size": args.batch_size,
+        "grad_accum": args.grad_accum,
+        "max_samples": args.max_samples,
+        "seed": args.seed,
+        "lora": LORA,
+        "load_in_4bit": LOAD_IN_4BIT,
+        **TRUNCATION,
+    }
 
 
 def _prompt_key(row: dict, validator, code: str) -> str:
@@ -186,11 +225,13 @@ def _admit_corpus(config: dict, directory: Path) -> list[dict]:
 def main() -> None:
     args = parse_args()
     # Evaluate both gates on the same manifest, even if the path is replaced.
+    admission = _sibling("wave_admission")
     try:
-        config = json.loads(args.config.read_text(encoding="utf-8"))
+        raw = args.config.read_bytes()
+        config = json.loads(raw.decode("utf-8"), object_pairs_hook=admission._unique)
     except (OSError, ValueError, RecursionError):
         fail_closed("DPO_ADMISSION_REJECTED: ADMISSION_CONFIG_UNREADABLE")
-    decision = _sibling("wave_admission").evaluate(
+    decision = admission.evaluate(
         config, config_dir=args.config.parent, expected_kind="dpo",
     )
     if not decision["ok"]:
@@ -204,6 +245,17 @@ def main() -> None:
     compat = _sibling("trainer_compat")
     compat.require_unused_receipt(Path(args.out) / "train-receipt.json")
     rows = _admit_corpus(config, args.config.parent)
+    if args.max_samples is not None:
+        rows = rows[: max(args.max_samples, 0)]
+    problem = admission.preference_problem(rows)
+    if problem is not None:
+        fail_closed(problem)
+    recipe = admission.recipe_digest("dpo", recipe_settings(args))
+    if recipe != decision["recipe_sha256"]:
+        fail_closed(
+            "DPO_RECIPE_MISMATCH: the command-line settings are not the admitted "
+            f"recipe; these settings have recipe_sha256 {recipe}"
+        )
     if not os.environ.get("HF_TOKEN"):
         fail_closed(
             "HF_TOKEN is not set; authenticated model and dataset access require it."
@@ -219,18 +271,15 @@ def main() -> None:
     if not torch.cuda.is_available():
         fail_closed("CUDA is not available; this trainer requires one GPU.")
 
-    load = compat.unsloth_load_kwargs(torch, load_in_4bit=True)
+    load = compat.unsloth_load_kwargs(torch, load_in_4bit=LOAD_IN_4BIT)
     model_pin = decision["model"]
-    load_kwargs = {}
-    if model_pin["kind"] == "hub":
-        model_name = model_pin["id"]
-        load_kwargs["revision"] = model_pin["revision"]
-    else:
-        model_name = model_pin["path"]
+    snapshot = compat.pinned_snapshot(model_pin["id"], model_pin["revision"])
+    adapter_base = compat.adapter_base(snapshot)
     model, tokenizer = FastLanguageModel.from_pretrained(
-        model_name=model_name,
+        model_name=snapshot,
         max_seq_length=args.seqlen,
-        **load_kwargs,
+        # Unsloth otherwise maps known ids to its own pre-quantized repositories.
+        use_exact_model_name=True,
         dtype=load["dtype"],
         load_in_4bit=load["load_in_4bit"],
     )
@@ -241,22 +290,12 @@ def main() -> None:
 
     model = FastLanguageModel.get_peft_model(
         model,
-        r=16,
-        target_modules=[
-            "q_proj",
-            "k_proj",
-            "v_proj",
-            "o_proj",
-            "gate_proj",
-            "up_proj",
-            "down_proj",
-        ],
-        lora_alpha=16,
-        lora_dropout=0.0,
-        bias="none",
+        **LORA,
         use_gradient_checkpointing="unsloth",
         random_state=args.seed,
     )
+    if adapter_base is None:
+        compat.name_adapter_base(model, model_pin["id"], model_pin["revision"])
 
     from datasets import Dataset
     from trl import DPOConfig, DPOTrainer
@@ -264,10 +303,6 @@ def main() -> None:
     # Do not reopen a mutable path or fetch another split after admission.
     data = Dataset.from_list(rows)
     del rows
-    if args.max_samples:
-        data = data.select(range(min(args.max_samples, len(data))))
-    if len(data) == 0:
-        fail_closed("preference dataset is empty")
     sample = data[0]
     if isinstance(sample.get("prompt"), list):
         try:
@@ -276,6 +311,9 @@ def main() -> None:
             fail_closed(f"CHAT_TEMPLATE: {exc}")
     print(f"preference pairs: {len(data)}")
 
+    truncation = dict(TRUNCATION)
+    if "max_prompt_length" not in getattr(DPOConfig, "__dataclass_fields__", {}):
+        del truncation["max_prompt_length"]
     trainer = DPOTrainer(
         model=model,
         processing_class=tokenizer,
@@ -292,6 +330,7 @@ def main() -> None:
             save_total_limit=2,
             **compat.precision_kwargs(torch),
             max_length=args.seqlen,
+            **truncation,
             seed=args.seed,
             report_to=[],
         ),
@@ -310,12 +349,12 @@ def main() -> None:
         "corpus_sha256": config["train_sha256"],
         "holdout_sha256": config["holdout_sha256"],
         "admission_schema": decision["schema"],
+        "admission_config_sha256": hashlib.sha256(raw).hexdigest(),
+        "recipe_sha256": recipe,
+        "adapter_base": adapter_base,
+        "preference_pairs": len(data),
         "stage": "DPO",
-        "epochs": args.epochs,
-        "lr": args.lr,
-        "beta": args.beta,
-        "seqlen": args.seqlen,
-        "seed": args.seed,
+        **recipe_settings(args),
         "steps": int(trainer.state.global_step),
     }
     receipt_path = Path(args.out) / "train-receipt.json"

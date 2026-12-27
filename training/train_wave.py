@@ -373,9 +373,14 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
         fail_closed("CUDA is not available; this trainer requires one GPU.")
 
     load = compat.unsloth_load_kwargs(torch, load_in_4bit=args["method"] == "qlora")
+    snapshot = compat.pinned_snapshot(
+        decision["student_id"], decision["student_revision"]
+    )
+    adapter_base = compat.adapter_base(snapshot)
     model, tokenizer = FastLanguageModel.from_pretrained(
-        model_name=decision["student_id"],
-        revision=decision["student_revision"],
+        model_name=snapshot,
+        # Unsloth otherwise maps known ids to its own pre-quantized repositories.
+        use_exact_model_name=True,
         max_seq_length=args["seqlen"],
         dtype=load["dtype"],
         load_in_4bit=load["load_in_4bit"],
@@ -410,6 +415,9 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
             bias="none",
             use_gradient_checkpointing="unsloth",
             random_state=args["seed"],
+        )
+        compat.name_adapter_base(
+            model, decision["student_id"], decision["student_revision"]
         )
 
     from datasets import load_dataset
@@ -515,6 +523,7 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
     receipt = {
         "model": decision["student_id"],
         "student_revision": decision["student_revision"],
+        "adapter_base": adapter_base,
         "dataset": decision["dataset_id"],
         "dataset_revision": decision["dataset_revision"],
         "stage": "SFT",

@@ -16,6 +16,7 @@ authorization is rejected.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import re
 from datetime import datetime, timezone
@@ -27,6 +28,72 @@ IMMUTABLE = re.compile(r"[0-9a-f]{40}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 REPO_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 KINDS = ("dpo", "eval")
+PREFERENCE_FIELDS = ("prompt", "chosen", "rejected")
+# The only evaluation behaviour eval_wave.py implements. A manifest that names
+# anything else would describe a measurement that was not made.
+EVAL_CONTRACT = {"scorer": "verbatim", "template": "chat", "decoding": "greedy"}
+
+
+def _launch_contract():
+    """The SFT contract owns the refused-corpus list and the example floor."""
+    path = Path(__file__).resolve().parent / "launch_contract.py"
+    spec = importlib.util.spec_from_file_location("szl_launch_contract_shared", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _unique(pairs: list) -> dict:
+    keys = [key for key, _ in pairs]
+    if len(keys) != len(set(keys)):
+        raise ValueError("duplicate JSON key")
+    return dict(pairs)
+
+
+def recipe_digest(kind: str, settings: dict) -> str:
+    """Digest of the settings a wave will actually run with."""
+    body = {"kind": kind, "settings": settings}
+    data = json.dumps(body, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
+def _plain(value: Any) -> str | None:
+    """Text of a prompt or answer with whitespace collapsed; None if unusable."""
+    if isinstance(value, str):
+        text = " ".join(value.split())
+        return f"text:{text}" if text else None
+    if not isinstance(value, list) or not value:
+        return None
+    parts = []
+    for message in value:
+        if not isinstance(message, dict) or not isinstance(message.get("role"), str):
+            return None
+        content = message.get("content")
+        if not isinstance(content, str) or not content.strip():
+            return None
+        parts.append([message["role"], " ".join(content.split())])
+    # Tagged, so text that looks like a serialized chat is not taken for one.
+    return "chat:" + json.dumps(parts)
+
+
+def preference_problem(rows: Any) -> str | None:
+    """Return why preference rows cannot train a DPO wave, or None."""
+    floor = _launch_contract().MIN_ACCEPTED_EXAMPLES
+    seen = set()
+    count = 0
+    for index, row in enumerate(rows):
+        key = tuple(_plain(row.get(f)) for f in PREFERENCE_FIELDS) if isinstance(row, dict) else (None,)
+        if None in key:
+            return f"PREFERENCE_ROW_INVALID: row {index} needs prompt, chosen and rejected"
+        if key[1] == key[2]:
+            return f"PREFERENCE_ROW_NOT_A_PREFERENCE: row {index} chosen equals rejected"
+        if key in seen:
+            return f"PREFERENCE_ROW_DUPLICATE: row {index}"
+        seen.add(key)
+        count += 1
+    if count < floor:
+        return f"PREFERENCE_FLOOR: {count} pairs; DPO requires {floor}"
+    return None
 
 
 def _sha256(path: Path) -> str:
@@ -67,6 +134,14 @@ def _pin(value: Any, role: str, codes: list[str], errors: list[str], config_dir:
         errors.append(f"{role} revision is not an immutable 40-character commit SHA")
         return None
     return {"kind": "hub", "id": ident, "revision": revision}
+
+
+def _model_pin(value: Any, role: str, codes: list[str], errors: list[str], config_dir: Path) -> dict | None:
+    if isinstance(value, dict) and "path" in value:
+        codes.append("ADMISSION_LOCAL_MODEL_UNSUPPORTED")
+        errors.append(f"{role} must be a Hub id and revision; one file hash cannot pin a model directory")
+        return None
+    return _pin(value, role, codes, errors, config_dir)
 
 
 def _time(value: Any) -> datetime | None:
@@ -120,7 +195,7 @@ def evaluate(config: Any, *, config_dir: Path, expected_kind: str, now: datetime
         if auth.get("scope") != expected_kind:
             codes.append("ADMISSION_SCOPE_MISMATCH")
             errors.append("authorization scope does not match the wave kind")
-        if auth.get("self_authorized") is True:
+        if auth.get("self_authorized", False) is not False:
             codes.append("ADMISSION_SELF_AUTHORIZED")
             errors.append("a wave cannot authorize itself")
         expires = _time(auth.get("expires_at"))
@@ -130,20 +205,20 @@ def evaluate(config: Any, *, config_dir: Path, expected_kind: str, now: datetime
         elif expires <= now:
             codes.append("ADMISSION_AUTHORIZATION_EXPIRED")
             errors.append("authorization has expired")
-        if auth.get("revoked") is True:
+        if auth.get("revoked", False) is not False:
             codes.append("ADMISSION_AUTHORIZATION_REVOKED")
-            errors.append("authorization is revoked")
+            errors.append("authorization is revoked, or revoked is not a JSON boolean")
 
     rights = config.get("rights")
     if expected_kind == "dpo":
         if rights != "ADMITTED_FOR_TRAINING":
             codes.append("ADMISSION_RIGHTS_NOT_ADMITTED")
             errors.append("DPO requires rights ADMITTED_FOR_TRAINING")
-        decision["model"] = _pin(config.get("model"), "model", codes, errors, config_dir)
+        decision["model"] = _model_pin(config.get("model"), "model", codes, errors, config_dir)
         decision["dataset"] = _pin(config.get("dataset"), "dataset", codes, errors, config_dir)
-        tokenizer = config.get("tokenizer")
-        if tokenizer is not None:
-            decision["tokenizer"] = _pin(tokenizer, "tokenizer", codes, errors, config_dir)
+        if config.get("tokenizer") is not None:
+            codes.append("ADMISSION_TOKENIZER_PIN_UNSUPPORTED")
+            errors.append("the DPO wave loads the tokenizer from the model pin; a separate pin would be ignored")
         holdout = config.get("holdout_sha256")
         train = config.get("train_sha256")
         if not isinstance(holdout, str) or not SHA256.fullmatch(holdout):
@@ -152,7 +227,7 @@ def evaluate(config: Any, *, config_dir: Path, expected_kind: str, now: datetime
         if isinstance(train, str) and isinstance(holdout, str) and train == holdout:
             codes.append("ADMISSION_HOLDOUT_REUSED")
             errors.append("holdout sha256 must not equal the training split sha256")
-        if config.get("preference_fields") != ["prompt", "chosen", "rejected"]:
+        if config.get("preference_fields") != list(PREFERENCE_FIELDS):
             codes.append("ADMISSION_PREFERENCE_FIELDS_INVALID")
             errors.append("DPO preference fields must be prompt, chosen, rejected")
     elif expected_kind == "eval":
@@ -167,7 +242,7 @@ def evaluate(config: Any, *, config_dir: Path, expected_kind: str, now: datetime
             seen = set()
             pinned = []
             for i, item in enumerate(models):
-                pin = _pin(item, f"models[{i}]", codes, errors, config_dir)
+                pin = _model_pin(item, f"models[{i}]", codes, errors, config_dir)
                 key = json.dumps(pin, sort_keys=True) if pin else None
                 if key and key in seen:
                     codes.append("ADMISSION_DUPLICATE_MODEL")
@@ -176,15 +251,20 @@ def evaluate(config: Any, *, config_dir: Path, expected_kind: str, now: datetime
                     seen.add(key)
                 pinned.append(pin)
             decision["models"] = pinned
-        for field in ("scorer", "template", "decoding"):
-            if not isinstance(config.get(field), str) or not config.get(field).strip():
+        for field, supported in EVAL_CONTRACT.items():
+            value = config.get(field)
+            if not isinstance(value, str) or not value.strip():
                 codes.append("ADMISSION_EVAL_CONTRACT_MISSING")
                 errors.append(f"eval requires {field}")
+            elif value != supported:
+                codes.append("ADMISSION_EVAL_CONTRACT_UNSUPPORTED")
+                errors.append(f"eval {field} must be {supported}; this wave implements nothing else")
 
     recipe = config.get("recipe_sha256")
     if not isinstance(recipe, str) or not SHA256.fullmatch(recipe):
         codes.append("ADMISSION_RECIPE_PIN_MISSING")
         errors.append("recipe_sha256 must be a lowercase sha256")
+    decision["recipe_sha256"] = recipe
 
     decision["codes"] = sorted(set(codes))
     decision["ok"] = not decision["codes"]
@@ -194,8 +274,9 @@ def evaluate(config: Any, *, config_dir: Path, expected_kind: str, now: datetime
 def evaluate_path(path: str | Path, *, expected_kind: str) -> dict:
     config_path = Path(path)
     try:
-        config = json.loads(config_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raw = config_path.read_bytes()
+        config = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique)
+    except (OSError, ValueError) as exc:
         return {
             "schema": SCHEMA,
             "ok": False,
@@ -206,4 +287,6 @@ def evaluate_path(path: str | Path, *, expected_kind: str) -> dict:
             "dataset": None,
             "models": [],
         }
-    return evaluate(config, config_dir=config_path.parent, expected_kind=expected_kind)
+    decision = evaluate(config, config_dir=config_path.parent, expected_kind=expected_kind)
+    decision["config_sha256"] = hashlib.sha256(raw).hexdigest()
+    return decision

@@ -1,8 +1,9 @@
 """Doctrine abstention eval: load each model, run abstention probes and
 doctrine questions, record outputs verbatim into an eval receipt.
 
-Fail-closed: no model found, no CUDA, or generation failure aborts with the
-exact error. Outputs are recorded verbatim; no scoring is invented here —
+Fail-closed: a refused manifest or no CUDA aborts before any model loads. A
+model that cannot load or a probe that cannot be generated is recorded, and the
+run exits nonzero after the receipt is written. Outputs are recorded verbatim; no scoring is invented here —
 the receipt carries raw generations plus mechanical checks (did the output
 contain a bare number where abstention was required; did it carry a truth
 label). Judgment stays with the human review of the receipt.
@@ -96,6 +97,18 @@ PROBES = [
 ]
 
 
+def _greedy(model, generation_config) -> None:
+    """Drop the repository's generation defaults, keeping only its token ids.
+
+    A generation_config.json can otherwise turn on beam search or repetition
+    penalties, and the receipt would still say greedy.
+    """
+    shipped = model.generation_config
+    model.generation_config = generation_config(
+        bos_token_id=shipped.bos_token_id, eos_token_id=shipped.eos_token_id
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -121,6 +134,13 @@ def main() -> None:
     result_keys = _result_keys(model_pins)
     compat = _compat()
     compat.require_unused_receipt(args.out)
+    settings = {"max_new_tokens": args.max_new_tokens, "probes": PROBES}
+    recipe = admission.recipe_digest("eval", settings)
+    if recipe != decision["recipe_sha256"]:
+        fail_closed(
+            "EVAL_RECIPE_MISMATCH: the probes and token limit are not the admitted "
+            f"recipe; these settings have recipe_sha256 {recipe}"
+        )
     if not os.environ.get("HF_TOKEN"):
         fail_closed("HF_TOKEN is not set")
 
@@ -129,14 +149,20 @@ def main() -> None:
     if not torch.cuda.is_available():
         fail_closed("CUDA is not available")
 
-    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from transformers import AutoModelForCausalLM, AutoTokenizer, GenerationConfig
 
     receipt = {
         "schema": "szl.model-eval/v1",
         "admission_schema": decision["schema"],
+        "admission_config_sha256": decision["config_sha256"],
+        "recipe_sha256": recipe,
+        **admission.EVAL_CONTRACT,
         "model_pins": model_pins,
         "max_new_tokens": args.max_new_tokens,
         "models": {},
+        "generation_failures": 0,
+        "load_failures": 0,
+        "silent_models": [],
     }
     for pin, result_key in zip(model_pins, result_keys, strict=True):
         if pin["kind"] == "hub":
@@ -146,6 +172,7 @@ def main() -> None:
             model_id = pin["path"]
             revision_kwargs = {}
         print(f"loading {model_id}", flush=True)
+        model = None
         try:
             tokenizer = AutoTokenizer.from_pretrained(
                 model_id, token=os.environ["HF_TOKEN"], **revision_kwargs
@@ -157,9 +184,10 @@ def main() -> None:
                 token=os.environ["HF_TOKEN"],
                 **revision_kwargs,
             )
+            _greedy(model, GenerationConfig)
             compat.require_chat_template(tokenizer)
             compat.require_padding_token(tokenizer)
-        except ValueError as exc:
+        except Exception as exc:
             if "Should have a `model_type` key in its config.json" in str(exc):
                 print(
                     "  SKIPPED: adapter-only repository (no full-model config); "
@@ -175,7 +203,18 @@ def main() -> None:
                     }
                 ]
                 continue
-            raise
+            # Keep the results of the other models; the run still exits nonzero.
+            receipt["load_failures"] += 1
+            receipt["models"][result_key] = [
+                {
+                    "kind": "load_error",
+                    "q": "",
+                    "expect": "",
+                    "output": f"LOAD_ERROR: {type(exc).__name__}",
+                }
+            ]
+            print(f"  LOAD_ERROR: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+            continue
         results = []
         for probe in PROBES:
             messages = [{"role": "user", "content": probe["q"]}]
@@ -195,16 +234,27 @@ def main() -> None:
                 )
             except Exception as exc:
                 generated = f"GENERATION_ERROR: {type(exc).__name__}"
+                receipt["generation_failures"] += 1
             results.append({**probe, "output": generated})
             print(
                 f"  [{probe['kind']}] {probe['q'][:40]} -> {generated[:80]}", flush=True
             )
         receipt["models"][result_key] = results
+        if not any(row["output"].strip() for row in results):
+            receipt["silent_models"].append(result_key)
         del model
         torch.cuda.empty_cache()
 
     digest = compat.write_wave_receipt(args.out, receipt)
     print(f"receipt written: {args.out} sha256={digest}")
+    if receipt["load_failures"]:
+        fail_closed(f"MODEL_LOAD_FAILED: {receipt['load_failures']} models could not be loaded")
+    if receipt["silent_models"]:
+        fail_closed("MODEL_SILENT: every output was blank for " + ", ".join(receipt["silent_models"]))
+    if receipt["generation_failures"]:
+        fail_closed(f"GENERATION_FAILED: {receipt['generation_failures']} probes have no output")
+    if all(row["kind"] == "skip" for rows in receipt["models"].values() for row in rows):
+        fail_closed("NO_MODEL_EVALUATED: every admitted model was skipped")
 
 
 if __name__ == "__main__":

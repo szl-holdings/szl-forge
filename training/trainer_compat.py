@@ -173,6 +173,48 @@ def render_chat_example(tokenizer: Any, example: dict[str, Any]) -> dict[str, An
     return example
 
 
+def pinned_snapshot(repo_id: str, revision: str) -> str:
+    """Download one immutable revision and return its local directory.
+
+    Unsloth's Llama, Mistral and Qwen loaders accept ``revision`` and ignore it,
+    so an id with a revision loads the default branch. A directory cannot drift.
+    """
+    from huggingface_hub import snapshot_download
+
+    path = snapshot_download(
+        repo_id,
+        revision=revision,
+        ignore_patterns=["*.gguf", "*.onnx", "original/*", "consolidated*"],
+    )
+    if Path(path).name != revision:
+        raise RuntimeError(f"snapshot of {repo_id} is not revision {revision}")
+    return str(path)
+
+
+def adapter_base(snapshot: str) -> dict | None:
+    """The base an adapter repository names, which no manifest pins today.
+
+    Unsloth loads that base from its default branch even when the adapter
+    declares a revision, so the declaration is recorded as only that.
+    """
+    path = Path(snapshot) / "adapter_config.json"
+    if not path.is_file():
+        return None
+    config = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        "id": config.get("base_model_name_or_path"),
+        "declared_revision": config.get("revision"),
+        "revision_status": "UNPINNED_DEFAULT_BRANCH",
+    }
+
+
+def name_adapter_base(model: Any, repo_id: str, revision: str) -> None:
+    """Record the Hub pin, not this machine's cache path, in the saved adapter."""
+    for config in getattr(model, "peft_config", {}).values():
+        config.base_model_name_or_path = repo_id
+        config.revision = revision
+
+
 def precision_kwargs(torch_module: Any) -> dict[str, bool]:
     bf16, fp16 = mixed_precision_flags(torch_module)
     return {"bf16": bf16, "fp16": fp16}
