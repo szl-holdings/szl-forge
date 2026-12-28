@@ -560,7 +560,8 @@ class RevisionHub:
         found = self.models.get(repo_id, {})
         if revision not in found:
             raise RuntimeError(f"404 {repo_id}@{revision}")
-        return type("I", (), {"sha": found[revision], "id": repo_id})()
+        siblings = [type("F", (), {"rfilename": "model.safetensors"})()]
+        return type("I", (), {"sha": found[revision], "id": repo_id, "siblings": siblings})()
 
     def dataset_info(self, repo_id, revision=None, files_metadata=False, **kwargs):
         self.calls.append(("dataset_info", repo_id, revision))
@@ -596,6 +597,7 @@ def test_local_only_preserves_target_identity_preflight(
     assert report["verdict"] == "PASS"
     assert report["target"]["target_repo"] == "ExampleOrg/target"
     assert ("repo_info", "ExampleOrg/target", None) in api.calls
+    assert ("list_repo_files", "ExampleOrg/target", api.head) in api.calls
     assert api.writes == []
     config = CONTRACT.evaluate_path(path)["config"]
     assert config["target_repo"] == "ExampleOrg/target"
