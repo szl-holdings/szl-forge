@@ -194,12 +194,41 @@ def test_missing_preference_in_later_row(tmp_path, manifest, reject):
     reject(manifest, "DPO_CORPUS_INVALID")
 
 
-def test_chat_preference_overlaps_plain_reference(tmp_path, manifest, reject):
-    chat = {
+def chat_pair():
+    return {
         "prompt": [{"role": "user", "content": " three "}],
         "chosen": [{"role": "assistant", "content": "yes"}],
         "rejected": [{"role": "assistant", "content": "no"}],
     }
-    manifest["train_sha256"] = write_rows(tmp_path / "pairs.jsonl", [chat])
+
+
+def test_chat_preference_overlaps_plain_reference(tmp_path, manifest, reject):
+    manifest["train_sha256"] = write_rows(tmp_path / "pairs.jsonl", [chat_pair()])
     operator(tmp_path, manifest)
     reject(manifest, "LAUNCH_HOLDOUT_OVERLAP")
+
+
+@pytest.mark.parametrize("field", ["chosen", "rejected"])
+def test_completion_cannot_hide_heldout_user_turn(tmp_path, manifest, reject, field):
+    chat = chat_pair()
+    chat["prompt"][0]["content"] = "other"
+    chat[field].insert(0, {"role": "user", "content": "three"})
+    manifest["train_sha256"] = write_rows(tmp_path / "pairs.jsonl", [chat])
+    operator(tmp_path, manifest)
+    reject(manifest, "DPO_CORPUS_INVALID")
+
+
+def test_disjoint_chat_with_assistant_completions(tmp_path, manifest):
+    chat = chat_pair()
+    chat["prompt"][0]["content"] = "other"
+    manifest["train_sha256"] = write_rows(tmp_path / "pairs.jsonl", [chat])
+    operator(tmp_path, manifest)
+    assert DPO._admit_corpus(manifest, tmp_path) == [chat]
+
+
+def test_text_prompt_cannot_delegate_input_to_chat_completions(tmp_path, manifest, reject):
+    row = chat_pair()
+    row["prompt"] = "other"
+    manifest["train_sha256"] = write_rows(tmp_path / "pairs.jsonl", [row])
+    operator(tmp_path, manifest)
+    reject(manifest, "DPO_CORPUS_INVALID")

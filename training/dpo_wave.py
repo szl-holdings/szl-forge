@@ -12,7 +12,8 @@ In addition to wave admission, pin dataset.id, dataset.revision and
 dataset.split=train. Provide train_jsonl, holdout_jsonl and admission paths
 relative to the manifest, plus train_sha256 and holdout_sha256. The operator
 receipt uses szl.forge.training-admission/v1. Holdout rows use prompt or
-messages. Only the verified local preference snapshot is consumed.
+messages. Use text pairs with text prompts, or assistant-only completions
+with chat prompts. Only the verified local preference snapshot is consumed.
 """
 
 from __future__ import annotations
@@ -88,6 +89,19 @@ def _prompt_key(row: dict, validator, code: str) -> str:
     return validator._fingerprint(messages, inputs_only=True)
 
 
+def _valid_completion(value, *, chat: bool) -> bool:
+    # Every system/user turn must be part of the fingerprinted prompt.
+    if not chat:
+        return isinstance(value, str) and bool(value.strip())
+    return isinstance(value, list) and bool(value) and all(
+        isinstance(turn, dict)
+        and turn.get("role") == "assistant"
+        and isinstance(turn.get("content"), str)
+        and turn["content"].strip()
+        for turn in value
+    )
+
+
 def _checked_rows(path: Path | None, digest: str, validator, *, training: bool):
     code = "DPO_CORPUS_INVALID" if training else "DPO_HOLDOUT_INVALID"
     try:
@@ -104,8 +118,6 @@ def _checked_rows(path: Path | None, digest: str, validator, *, training: bool):
                     continue
                 row = json.loads(line.decode("utf-8"))
                 key = _prompt_key(row, validator, code)
-                if training and not all(row.get(k) for k in ("prompt", "chosen", "rejected")):
-                    fail_closed(f"DPO_ADMISSION_REJECTED: {code}")
                 count += 1
                 yield key, row
         if hasher.hexdigest() != digest:
@@ -160,7 +172,14 @@ def _admit_corpus(config: dict, directory: Path) -> list[dict]:
     for key, row in _checked_rows(train_path, train, validator, training=True):
         if key in held:
             fail_closed("DPO_ADMISSION_REJECTED: LAUNCH_HOLDOUT_OVERLAP")
-        rows.append(row)
+        chat = isinstance(row.get("prompt"), list)
+        if "prompt" not in row or not all(
+            _valid_completion(row.get(field), chat=chat) for field in ("chosen", "rejected")
+        ):
+            fail_closed("DPO_ADMISSION_REJECTED: DPO_CORPUS_INVALID")
+        if rows and chat != isinstance(rows[0]["prompt"], list):
+            fail_closed("DPO_ADMISSION_REJECTED: DPO_CORPUS_INVALID")
+        rows.append({field: row[field] for field in config["preference_fields"]})
     return rows
 
 
