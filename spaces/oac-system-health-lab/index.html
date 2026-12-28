@@ -295,8 +295,9 @@
     async function requestJSON(path, options = {}) {
       const controller = new AbortController();
       const deadline = setTimeout(() => controller.abort(), 10000);
+      let response;
       try {
-        const response = await fetch(path, {...options, signal:controller.signal, cache:"no-store", credentials:"omit", redirect:"error"});
+        response = await fetch(path, {...options, signal:controller.signal, cache:"no-store", credentials:"omit", redirect:"error"});
         if (!response.ok || !/^application\/json(?:\s*;|$)/i.test(response.headers.get("content-type") || "")) throw new Error("The service returned an unavailable or invalid response.");
         if (!response.body) throw new Error("The service returned an empty response.");
         const reader = response.body.getReader();
@@ -308,14 +309,21 @@
             const chunk = await reader.read();
             if (chunk.done) break;
             size += chunk.value.byteLength;
-            if (size > 65536) {await reader.cancel(); throw new Error("The service response exceeded the preview limit.");}
+            if (size > 65536) throw new Error("The service response exceeded the preview limit.");
             text += decoder.decode(chunk.value, {stream:true});
           }
           text += decoder.decode();
         } finally {reader.releaseLock();}
         return JSON.parse(text);
       } catch (error) {
-        if (controller.signal.aborted) throw new Error("The request exceeded 10 seconds. No automatic retry was made.");
+        const expired = controller.signal.aborted;
+        // The read loop releases its lock first. A stalled producer must not
+        // hold the controls or the deadline while cancellation completes.
+        if (response && response.body && !response.body.locked) {
+          void response.body.cancel().catch(() => {});
+        }
+        controller.abort();
+        if (expired) throw new Error("The request exceeded 10 seconds. No automatic retry was made.");
         throw error;
       } finally {clearTimeout(deadline);}
     }
@@ -368,7 +376,7 @@
       el("result-announcement").textContent = message;
     }
     async function refreshIdentity() {
-      if (busy || identityBusy) return;
+      if (busy || identityBusy || v2Busy) return;
       identityBusy = true;
       serviceReady = false;
       updateControls();
@@ -430,7 +438,7 @@
     });
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      if (!serviceReady || busy || identityBusy || !form.reportValidity()) return;
+      if (!serviceReady || busy || identityBusy || v2Busy || !form.reportValidity()) return;
       let features;
       try {features = readFeatures();} catch (error) {resetResult("unavailable", error.message); return;}
       busy = true;
@@ -464,7 +472,7 @@
     });
     form.addEventListener("input", () => {if (!busy && !identityBusy && !v2Busy) {resetResult("idle", "Inputs changed. Request a new advisory; the previous result is no longer displayed."); el("v2-result").textContent = "Inputs changed. Request a new v2 advisory if desired.";}});
     function preset(degraded) {
-      if (busy) return;
+      if (busy || v2Busy) return;
       for (const name of binaryNames) el(name).checked = !degraded;
       el("queue_utilization").value = degraded ? "0.92" : "0.08";
       el("consecutive_failures").value = degraded ? "12" : "0";

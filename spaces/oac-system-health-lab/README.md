@@ -199,6 +199,11 @@ identities wrap rather than clip. Reduced-motion and forced-color preferences
 are respected. Static contrast/layout-token tests are not browser acceptance
 or accessibility certification.
 
+The preview processes one identity or scoring request at a time. A rejected
+response releases its reader and cancels any unread body. The interface
+does not wait for a stalled producer to acknowledge cancellation. The
+65,536-byte response cap and ten-second timeout apply to both versions.
+
 The browser refuses extra envelope, advisory, or identity fields and missing
 or malformed SHA-256 strings. Hash syntax is not cryptographic verification;
 the independent live verifier checks canonical input/output hash equality.
