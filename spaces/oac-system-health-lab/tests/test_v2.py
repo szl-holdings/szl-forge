@@ -138,11 +138,17 @@ class V2Contracts(unittest.TestCase):
         application = self.application()
         self.assertTrue(application.v2_ready)
         evaluate = application.v2_kernel.evaluate
-        for probability, expected, labels in (
-            (0.088847376633, "NO_ALERT", [0]),
-            (0.088847376634, "ABSTAIN", [0, 1]),
-            (0.223684755436, "ABSTAIN", [0, 1]),
-            (0.223684755437, "ALERT", [1]),
+        # Neighboring scores can serialize identically across a decision
+        # boundary. Never reconstruct the prediction set from the rounded score.
+        for probability, reported_score, expected, labels in (
+            (0.088847376633, 0.088847376633, "NO_ALERT", [0]),
+            (0.0888473766338, 0.088847376634, "NO_ALERT", [0]),
+            (0.088847376634, 0.088847376634, "ABSTAIN", [0, 1]),
+            (0.0888473766342, 0.088847376634, "ABSTAIN", [0, 1]),
+            (0.2236847554358, 0.223684755436, "ABSTAIN", [0, 1]),
+            (0.223684755436, 0.223684755436, "ABSTAIN", [0, 1]),
+            (0.2236847554362, 0.223684755436, "ALERT", [1]),
+            (0.223684755437, 0.223684755437, "ALERT", [1]),
         ):
             with self.subTest(probability=probability):
                 with mock.patch.dict(
@@ -151,7 +157,7 @@ class V2Contracts(unittest.TestCase):
                 ):
                     response = application.score_v2(self.example)
                 advisory = response["advisory"]
-                self.assertEqual(advisory["operator_attention_score"], probability)
+                self.assertEqual(advisory["operator_attention_score"], reported_score)
                 self.assertEqual(advisory["prediction_set"], labels)
                 self.assertEqual(advisory["advisory"], expected)
                 reason = "BOTH" if expected == "ABSTAIN" else None
