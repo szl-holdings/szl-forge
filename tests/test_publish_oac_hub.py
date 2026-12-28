@@ -11,6 +11,7 @@ import hashlib
 import importlib.util
 import json
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -343,13 +344,12 @@ def test_only_publish_jobs_see_credentials_or_publish() -> None:
     for name, job in jobs.items():
         dumped = yaml.safe_dump(job)
         if name == "verify":
-            # The private-target fallback is dispatch-only. Pull-request head
-            # code must not receive the publisher write-candidate secret.
+            # Only a protected, read-only main dispatch may receive the v1 reader.
             assert dumped.count("secrets.") == 1
-            assert "secrets.HUGGING_FACE_HUB_TOKEN" in dumped
+            assert "secrets.HUGGING_FACE_HUB_TOKEN" not in dumped
             dry = next(step for step in job["steps"] if step.get("name") == "Dry-run every closed profile against the Hub")
-            assert dry["env"]["HF_READONLY_TOKEN"] == (
-                "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !inputs.publish && secrets.HUGGING_FACE_HUB_TOKEN || '' }}"
+            assert dry["env"]["OAC_V1_READ_TOKEN"] == (
+                "${{ github.repository == 'szl-holdings/szl-forge' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected && !inputs.publish && secrets.OAC_V1_READ_TOKEN || '' }}"
             )
             assert dry["env"]["RELEASE_PREFLIGHT"] == (
                 "${{ github.event_name == 'workflow_dispatch' && inputs.publish }}"
@@ -359,7 +359,7 @@ def test_only_publish_jobs_see_credentials_or_publish() -> None:
             assert 'elif [ "${RELEASE_PREFLIGHT}" = false ]; then' in dry["run"]
             assert 'expect=(--expect-delta-since "${SOURCE_REVISION}")' in dry["run"]
             assert "exit 0" not in dry["run"]
-            assert "if ! python tools/publish_oac_hub.py" in dry["run"]
+            assert 'if ! HF_READONLY_TOKEN="${reader}" python tools/publish_oac_hub.py' in dry["run"]
             assert dry["run"].index("failed=0") < dry["run"].index("for profile in")
             assert dry["run"].index("failed=1") < dry["run"].index("done")
             assert dry["run"].rstrip().endswith('exit "${failed}"')
@@ -388,6 +388,50 @@ def test_only_publish_jobs_see_credentials_or_publish() -> None:
     assert "--profile oac-v2-model" in steps_text(v2_alignment)
     assert '--expect-parent "${MODEL_REVISION}"' in steps_text(v2_alignment)
     assert 'report["state"] != "NO_CHANGE"' in steps_text(v2_alignment)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="The verification step runs on Ubuntu")
+@pytest.mark.parametrize(("event", "release", "reader", "fail_v1"), [
+    ("pull_request", "false", False, False),
+    ("workflow_dispatch", "true", False, False),
+    ("workflow_dispatch", "false", False, True),
+    ("workflow_dispatch", "false", True, False),
+    ("workflow_dispatch", "false", True, True),
+])
+def test_reader_isolated_to_manual_private_v1_check(event, release, reader, fail_v1):
+    """Execute the workflow's shell with inert git and publisher functions."""
+    steps = workflow()["jobs"]["verify"]["steps"]
+    script = next(s["run"] for s in steps if s.get("name") == "Dry-run every closed profile against the Hub")
+    # A synthetic input even on the excluded event paths tests the shell guard
+    # independently of the GitHub expression checked above.
+    stubs = r"""
+git() {
+    [[ -z "${OAC_V1_READ_TOKEN:-}" && -z "${HF_READONLY_TOKEN:-}" ]] || exit 41
+    if [[ "$1" == rev-parse ]]; then printf '%s\n' "$SOURCE_REVISION"; fi
+}
+python() {
+    [[ "$1" == tools/publish_oac_hub.py && "$2" == --profile ]] || exit 42
+    [[ -z "${OAC_V1_READ_TOKEN:-}" ]] || exit 43
+    local access=anonymous
+    if [[ -n "${HF_READONLY_TOKEN:-}" ]]; then
+        [[ "${HF_READONLY_TOKEN:-}" == fixture-only ]] || exit 44
+        access=reader
+    fi
+    printf '%s %s\n' "$3" "$access"
+    if [[ "$3" == oac-v1-model && "$FAIL_V1" == yes ]]; then return 1; fi
+}
+"""
+    env = {"EVENT_NAME": event, "SOURCE_REVISION": SOURCE, "BASE_REVISION": BASE,
+           "RELEASE_PREFLIGHT": release, "FAIL_V1": "yes" if fail_v1 else "no",
+           "OAC_V1_READ_TOKEN": "fixture-only" if reader or event == "pull_request" or release == "true" else "",
+           "HF_READONLY_TOKEN": "unexpected-inherited-value"}
+    run = subprocess.run(["bash", "--noprofile", "--norc", "-c", stubs + script],
+                         env=env, text=True, capture_output=True, timeout=10)
+    assert run.returncode == int(fail_v1), run.stderr
+    assert run.stdout.splitlines() == [
+        "oac-v1-model " + ("reader" if reader else "anonymous"),
+        "oac-v1-dataset anonymous", "oac-v2-model anonymous",
+    ]
 
 
 def test_v2_staged_bytes_and_card_bind_the_protected_research_merge() -> None:
