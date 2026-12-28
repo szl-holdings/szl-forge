@@ -21,8 +21,8 @@ function element(id) {
 // Exercise the packaged handlers with controllable response order and no network.
 vm.runInNewContext(html.split("<script>")[1].split("</script>")[0], {
   URL, document: {getElementById: element}, window: {addEventListener() {}},
-  fetch: () => new Promise(resolve => requests.push((data, ok = true) => resolve({
-    ok, status: ok ? 200 : 503,
+  fetch: () => new Promise(resolve => requests.push((data, ok = true, status = ok ? 200 : 503) => resolve({
+    ok, status,
     text: async () => typeof data === "string" ? data : JSON.stringify(data)
   })))
 });
@@ -52,7 +52,55 @@ async function attempt(data, state, id = "scoreModel", ok = true) {
   else if (state === "bad") assert.equal(output.textContent, "No verified response.");
 }
 
+async function transportChecks() {
+  const transport = element("transportPill");
+  const view = element("transportOutput");
+  const id = "synthetic-shadow";
+  element("transportId").value = id;
+  assert.match(html, /id="transportPill">Status unknown</);
+  const stop = {ok: true, operation: "transport-stop", status: {transport_id: id, running: false}};
+  const drain = {ok: false, operation: "transport-stop", transport_id: id, code: "TRANSPORT_DRAIN_PENDING"};
+  const inactive = {ok: true, operation: "transport-status", transports: stop.status};
+  async function reply(button, value, expected, code = 200) {
+    const pending = fire(button);
+    assert.equal(transport.textContent, "Status unknown");
+    requests.shift()(value, code >= 200 && code < 300, code);
+    await pending;
+    assert.equal(transport.textContent, expected);
+    assert.equal(element(button).disabled, false);
+  }
+  await reply("stopTransport", drain, "Draining · retry stop", 409);
+  await reply("transportStatus", inactive, "Receiver inactive · stop unconfirmed");
+  await reply("stopTransport", stop, "Stopped · unvalidated");
+  for (const invalid of [
+    null, "not JSON", {}, {...stop, ok: false}, {...stop, operation: "transport-status"},
+    {...stop, status: {...stop.status, running: true}}, {...stop, status: {...stop.status, running: 0}},
+    {...stop, status: {...stop.status, transport_id: "another"}}
+  ]) await reply("stopTransport", invalid, "Stop unconfirmed");
+  await reply("stopTransport", stop, "Stop unconfirmed", 202);
+  await reply("stopTransport", drain, "Stop unconfirmed", 503);
+  await reply("stopTransport", {...drain, transport_id: "another"}, "Stop unconfirmed", 409);
+  await reply("transportStatus", {...inactive, transports: [stop.status]}, "Status unknown");
+  const late = fire("stopTransport");
+  const respond = requests.shift();
+  await reply("transportStatus", {...inactive, transports: {...stop.status, running: true}}, "Running · unvalidated");
+  const saved = view.textContent;
+  respond(stop);
+  await late;
+  assert.equal(transport.textContent, "Running · unvalidated");
+  assert.equal(view.textContent, saved);
+  const pending = fire("stopTransport");
+  element("transportId").value = "replacement";
+  await fire("transportId", "input");
+  requests.shift()(stop);
+  await pending;
+  assert.equal(transport.textContent, "Status unknown");
+  assert.equal(view.textContent, "");
+  assert.equal(requests.length, 0);
+}
+
 async function run() {
+  await transportChecks();
   await attempt(score(), "good");
   assert.equal(pill.textContent, "No synthetic alert");
   await attempt(score(attention), "warn");
