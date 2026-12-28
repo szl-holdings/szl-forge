@@ -488,7 +488,7 @@ def test_staged_packages_at_head_are_the_closed_file_sets() -> None:
         assert all(files.values())
         if profile.key == "oac-v1-dataset":
             assert publisher.sha256_bytes(files["README.md"]) == (
-                "2e1de5e9a1f3160053c6a772d3233339825f2c8fb323b371fa40d4b9fb9915c8"
+                "ede54ce992512f598fd6501d7341325b61b808db651b3dee816dd163553d6cf4"
             )
         else:
             assert b"\r" not in files["README.md"]
@@ -707,35 +707,76 @@ def test_cli_card_writer_fetches_the_pin_from_the_git_revision(monkeypatch, tmp_
     assert "create_repo" not in api.names() and "create_commit" not in api.names()
 
 
-def test_dataset_adoption_checks_every_live_file_and_requires_metadata_repair():
+def prior_dataset_card(fixed: bytes) -> bytes:
+    header = b"---\ntags:\n  - szl-kind:evidence\n---\n\n"
+    return header + fixed.replace(b"  - szl-kind:evidence\r\n", b"", 1)
+
+
+def test_dataset_card_matches_reviewed_repair_and_preserves_original_body():
     from tools.prepare_oac_dataset_card import prepare
 
-    approval = publisher.parse_reviewed_adoption_approval(
-        (ROOT / "docs/oac-v1-dataset-holo-adoption-2026-11-30.json").read_bytes()
-    )
     staged = publisher.staged_package(DATASET, real_head())
-    live = {r["path"]: {"bytes": r["bytes"], "sha256": r["sha256"]}
-            for r in approval["files"] if r["kind"] == "live"}
-    assert publisher.evidence_for(staged) == live
-    api = FakeApi(DATASET, staged)
-    report, _ = run(DATASET, api, publish=False, staged=staged)
-    assert report["state"] == "NO_CHANGE" and report["multiple_metadata_headers"]
-    refused(DATASET, api, "multiple metadata headers", publish=True, staged=staged)
-    raw = staged["README.md"]
-    fixed = prepare(raw)
-    with pytest.raises(ValueError, match="changed"):
-        prepare(raw + b" ")
+    fixed = staged["README.md"]
+    raw = prior_dataset_card(fixed)
+    assert publisher.sha256_bytes(raw) == "2e1de5e9a1f3160053c6a772d3233339825f2c8fb323b371fa40d4b9fb9915c8"
+    assert prepare(raw) == prepare(fixed) == fixed
+    for altered in (raw + b" ", fixed + b" "):
+        with pytest.raises(ValueError, match="changed"):
+            prepare(altered)
     header, body = fixed.replace(b"\r\n", b"\n")[4:].split(b"\n---\n", 1)
     metadata = yaml.safe_load(header)
     assert metadata["license"] == "apache-2.0"
     assert {"synthetic", "transport-health", "szl-kind:evidence"} <= set(metadata["tags"])
+    assert metadata["tags"].count("szl-kind:evidence") == 1
     assert [x["split"] for x in metadata["configs"][0]["data_files"]] == [
         "train", "validation", "test",
     ]
     assert not body.lstrip().startswith(b"---\n")
     assert raw.replace(b"\r\n", b"\n").endswith(body)
+    previous = {**staged, "README.md": raw}
     with pytest.raises(publisher.PublicationRefused, match="outside replace_paths"):
-        publisher.plan_delta(DATASET, {**staged, "README.md": fixed}, staged)
+        publisher.plan_delta(DATASET, staged, previous)
+    refused(DATASET, FakeApi(DATASET, previous), "multiple metadata headers",
+            publish=True, staged=previous)
+
+
+def test_dataset_readback_binds_card_parent_inventory_and_all_source_bytes():
+    receipt = (ROOT / "docs/oac-v1-dataset-holo-adoption-2026-11-30.json").read_bytes()
+    approval = publisher.parse_reviewed_adoption_approval(receipt)
+    with pytest.raises(publisher.PublicationRefused, match="reviewed digest"):
+        publisher.parse_reviewed_adoption_approval(receipt + b" ")
+    staged = publisher.staged_package(DATASET, real_head())
+    previous = {**staged, "README.md": prior_dataset_card(staged["README.md"])}
+    git = FakeGit({BASE: tree(DATASET, previous), SOURCE: tree(DATASET, staged)})
+    api = FakeApi(DATASET, staged)
+    api.head = approval["reviewed_parent"]
+    api.revisions[api.head] = api.revisions.pop(PARENT)
+    report, _ = run(DATASET, api, publish=False, staged=staged, git=git)
+    assert report["state"] == "NO_CHANGE" and report["delta"] == []
+    assert report["multiple_metadata_headers"] is False
+    publisher.assert_dataset_release(DATASET, report, approval)
+
+    def verify(snapshot):
+        publisher.assert_expected_delta(
+            DATASET, BASE, SOURCE, snapshot, git=git, reviewed_parent=approval,
+        )
+
+    verify(report)
+    evidence = report["expected_delta_since"]
+    assert evidence["hub_equals_base"] is False
+    assert evidence["hub_drift"] == evidence["delta"] == ["README.md"]
+    assert evidence["reviewed_reconciliation"]["adopted_paths"] == ["README.md"]
+    changed = {"bytes": 1, "sha256": "0" * 64}
+    for override in (
+        {"parent_revision": PARENT},
+        {"hub_files": report["hub_files"] + ["extra"]},
+        {"hub_before": {**report["hub_before"], "LICENSE": changed}},
+        {"staged": {**report["staged"], "README.md": changed}},
+        {"staged": {**report["staged"], "dataset_receipt.json": changed}},
+    ):
+        with pytest.raises(publisher.PublicationRefused):
+            verify({**report, **override})
+    assert not {"create_repo", "create_commit"} & set(api.names())
 
 
 @pytest.mark.parametrize("change", ["base_card", "staged_card", "inventory", "kernel", "unsigned",

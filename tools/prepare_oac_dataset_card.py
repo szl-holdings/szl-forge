@@ -13,8 +13,16 @@ from pathlib import Path
 from tools.publish_oac_hub import PROFILES, validate_card
 
 
+PRIOR_SHA256 = "2e1de5e9a1f3160053c6a772d3233339825f2c8fb323b371fa40d4b9fb9915c8"
+REPAIRED_SHA256 = "ede54ce992512f598fd6501d7341325b61b808db651b3dee816dd163553d6cf4"
+
+
 def prepare(raw: bytes) -> bytes:
-    if hashlib.sha256(raw).hexdigest() != "2e1de5e9a1f3160053c6a772d3233339825f2c8fb323b371fa40d4b9fb9915c8":
+    digest = hashlib.sha256(raw).hexdigest()
+    if digest == REPAIRED_SHA256:
+        validate_card(raw, allow_crlf=True)
+        return raw
+    if digest != PRIOR_SHA256:
         raise ValueError("dataset card has changed since inspection")
     header = b"---\ntags:\n  - szl-kind:evidence\n---\n\n"
     if not raw.startswith(header + b"---\r\nlicense:"):
@@ -23,7 +31,7 @@ def prepare(raw: bytes) -> bytes:
         b"\ntags:\r\n", b"\ntags:\r\n  - szl-kind:evidence\r\n", 1
     )
     validate_card(candidate, allow_crlf=True)
-    if hashlib.sha256(candidate).hexdigest() != "ede54ce992512f598fd6501d7341325b61b808db651b3dee816dd163553d6cf4":
+    if hashlib.sha256(candidate).hexdigest() != REPAIRED_SHA256:
         raise ValueError("unexpected candidate bytes")
     return candidate
 

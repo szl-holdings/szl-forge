@@ -1,13 +1,9 @@
 ---
-tags:
-  - szl-kind:evidence
----
-
----
 license: apache-2.0
 task_categories:
   - tabular-classification
 tags:
+  - szl-kind:evidence
   - operations
   - observability
   - synthetic
