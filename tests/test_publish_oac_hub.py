@@ -694,6 +694,52 @@ def test_dataset_adoption_checks_every_live_file_and_requires_metadata_repair():
         publisher.plan_delta(DATASET, {**staged, "README.md": fixed}, staged)
 
 
+@pytest.mark.parametrize("change", ["base_card", "staged_card", "inventory", "kernel", "unsigned",
+                                      "two_paths", "profile", "write", "prior", None])
+def test_v1_transition_binds_live_base_and_staged_independently(change):
+    raw = (ROOT / "docs/oac-v1-card-parent-2026-12-20.json").read_bytes()
+    approval = publisher.parse_reviewed_card_approval(raw)
+    staged = publisher.evidence_for(publisher.staged_package(MODEL, real_head()))
+    prior = approval["prior_source_card"]
+    base = {**staged, "README.md": {"bytes": prior["bytes"], "sha256": prior["sha256"]}}
+    profile = MODEL
+    paths = ["README.md"]
+    report = {
+        "lookup": "protected-main-attestation", "target_observation": "PRIVATE_ATTESTED",
+        "mode": "dry_run", "staged": staged, "parent_revision": approval["reviewed_parent"],
+        "hub_before": {row["path"]: {"bytes": row["bytes"], "sha256": row["sha256"]}
+                       for row in approval["files"] if row["kind"] == "live"},
+        "hub_files": sorted(approval["live_inventory"]), "delta": ["README.md"],
+        "expected_delta_since": {"hub_equals_base": False},
+    }
+    if change == "base_card":
+        base["README.md"] = staged["README.md"]
+    elif change == "staged_card":
+        staged["README.md"] = report["hub_before"]["README.md"]
+    elif change == "inventory":
+        report["hub_files"].append("extra")
+    elif change == "kernel":
+        staged["oac_operational_health.py"] = {"bytes": 7, "sha256": "0" * 64}
+    elif change == "unsigned":
+        report["lookup"] = "anonymous"
+    elif change == "two_paths":
+        paths.append("model.json")
+    elif change == "profile":
+        profile = V2_MODEL
+    elif change == "write":
+        report["mode"] = "publish"
+    elif change == "prior":
+        approval.pop("prior_source_card")
+    if change is not None:
+        with pytest.raises(publisher.PublicationRefused):
+            publisher.assert_reviewed_card_reconciliation(profile, base, paths, report, approval)
+    else:
+        publisher.assert_reviewed_card_reconciliation(profile, base, paths, report, approval)
+        comparison = report["expected_delta_since"]
+        assert comparison["hub_equals_base"] is False
+        assert comparison["reviewed_reconciliation"]["state"] == "EXACT_V1_CARD_TRANSITION_VERIFIED"
+
+
 def observation_context():
     return {"GITHUB_EVENT_NAME": "pull_request", "GITHUB_REPOSITORY": publisher.SOURCE_REPOSITORY,
             "OAC_PULL_NUMBER": "931", "GITHUB_REF": "refs/pull/931/merge", "GITHUB_BASE_REF": "main",
