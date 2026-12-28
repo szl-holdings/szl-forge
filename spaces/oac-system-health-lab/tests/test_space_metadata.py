@@ -38,6 +38,20 @@ class SpaceMetadataTests(unittest.TestCase):
         self.assertGreater(len(self.description), 0)
         self.assertLessEqual(len(self.description), 60)
 
+    def test_space_and_source_links_identify_this_application(self):
+        slug = "oac-system-health-lab"
+        repo_id = f"SZLHOLDINGS/{slug}"
+        space = f"https://huggingface.co/spaces/{repo_id}"
+        source = f"https://github.com/szl-holdings/szl-forge/tree/main/spaces/{slug}"
+        # A banner asset under /spaces/.../resolve/ is not a link to the Space.
+        self.assertIn(f"[{repo_id}]({space})", self.card)
+        self.assertIn(f"[szl-forge/spaces/{slug}]({source})", self.card)
+        for prefix in ("", "datasets/"):
+            self.assertNotIn(f"https://huggingface.co/{prefix}{repo_id}", self.card)
+        self.assertNotIn("A receipt-bearing dataset", self.card)
+        self.assertNotIn("**Canonical source:** https://github.com/szl-holdings (org)", self.card)
+        self.assertNotIn("assets/szl-card/mesh-receipts.svg", self.card)
+
     def test_exact_failed_provider_card_is_refused(self):
         self.assertEqual(len(REJECTED_DESCRIPTION), 62)
         with self.assertRaises(ValueError):
