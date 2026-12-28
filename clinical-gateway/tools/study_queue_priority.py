@@ -36,6 +36,7 @@ import evaluate_operational_health_model as reference  # noqa: E402
 
 NAMES = tuple(spec.name for spec in reference.FEATURE_SPECS)
 QUEUE = 1 + NAMES.index("queue_utilization")
+AGE = 1 + NAMES.index("seconds_since_last_success")
 SAT = "covariate_queue_saturation"
 LANES = tuple(reference._shift_lanes())
 START = {"fit": 281000, "calibrate": 282000, "test": 283000}
@@ -58,6 +59,8 @@ class Row(NamedTuple):
 class Rule(NamedTuple):
     weights: tuple[float, ...]
     cutoff: float
+    queue_knee: float = 1.0
+    age_floor: float = 1.0
 
 
 def seed(split, lane, index):
@@ -132,18 +135,27 @@ def fit(rows):
     raise ValueError("fit did not converge")
 
 
+def rank(row, rule):
+    # Only the priority comparison uses this basis. The raw advisory is untouched.
+    x = list(row.x)
+    load = x[QUEUE]
+    x[QUEUE] = min(load, rule.queue_knee)
+    x[AGE] *= rule.age_floor + (1.0 - rule.age_floor) * load
+    return dot(rule.weights, x)
+
+
 def priority(row, rule):
-    return row.urgent or dot(rule.weights, row.x) >= rule.cutoff
+    return row.urgent or rank(row, rule) >= rule.cutoff
 
 
-def threshold(groups, score):
+def threshold(groups, score, budget=CALIBRATION_MISS):
     """Largest common inclusive threshold satisfying each development miss budget."""
     limits = []
     for rows in groups.values():
         positives = sorted(score(r) for r in rows if r.y)
         if len(positives) < 100 or len(rows) - len(positives) < 100:
             raise ValueError("insufficient support")
-        limits.append(positives[math.floor(CALIBRATION_MISS * len(positives))])
+        limits.append(positives[math.floor(budget * len(positives))])
     return min(limits)
 
 
@@ -171,25 +183,39 @@ def metrics(c):
 
 
 def select(groups, w):
-    """Retain a positive queue effect. Never use evaluation rows to choose a rule."""
+    """Bound load alone and preserve a monotone interaction with outage age."""
     if set(groups) != set(LANES):
         raise ValueError("missing development scenario")
+    if any(not math.isfinite(v) for v in w) or min(w[AGE], w[QUEUE]) <= 0:
+        raise ValueError("invalid monotone weights")
     candidates = []
-    for step in range(1, 21):
-        adjusted = list(w)
-        adjusted[QUEUE] = w[QUEUE] * step / 20
-        score = lambda r: dot(adjusted, r.x)  # noqa: E731
-        rule = Rule(tuple(adjusted), threshold(groups, score))
-        rates = [metrics(counts(rows, lambda r: priority(r, rule))) for rows in groups.values()]
-        if any(d["priority_rate"] > MAX_PRIORITY or d["miss_rate"] > CALIBRATION_MISS for d in rates):
-            continue
-        # Reject a rule that would flag even a clean, otherwise idle full queue.
-        ideal = tuple(1.0 if k not in ("consecutive_failures", "seconds_since_last_success") else 0.0
-                      for k in NAMES)
-        if dot(rule.weights, (1.0, *ideal)) >= rule.cutoff:
-            continue
-        candidates.append((max(d["false_positive_rate"] for d in rates),
-                           sum(d["priority_rate"] for d in rates), -step, rule))
+    ideal = tuple(1.0 if k not in ("consecutive_failures", "seconds_since_last_success") else 0.0
+                  for k in NAMES)
+    clean = Row((1.0, *ideal), False, 0.0, 0)
+    bands = {low: [r for r in groups[SAT] if low <= r.x[QUEUE] < high]
+             for low, high in BANDS}
+    for knee in (0.10, 0.15, 0.20, 0.225, 0.25, 0.275, 0.30):
+        for floor in (0.10, 0.25, 0.50, 0.75, 0.90):
+            basis = Rule(w, 0.0, knee, floor)
+            scores = {r.x: rank(r, basis) for rows in groups.values() for r in rows}
+            def score(r):
+                return scores[r.x]
+
+            cut = min(threshold(groups, score), threshold(bands, score, budget=0.16))
+            rule = basis._replace(cutoff=cut)
+            if priority(clean, rule):
+                continue
+
+            def important(r):
+                return r.urgent or score(r) >= cut
+
+            rates = [metrics(counts(rows, important)) for rows in groups.values()]
+            if any(d["priority_rate"] > MAX_PRIORITY or d["miss_rate"] > CALIBRATION_MISS for d in rates):
+                continue
+            if any(metrics(counts(rows, important))["priority_rate"] >= 0.95 for rows in bands.values()):
+                continue
+            candidates.append((max(d["false_positive_rate"] for d in rates),
+                               sum(d["priority_rate"] for d in rates), -knee, -floor, rule))
     if not candidates:
         raise ValueError("no feasible development candidate")
     return min(candidates)[-1], len(candidates)
@@ -249,6 +275,7 @@ def experiment():
                  for m in trials.values())
     passed &= all(min(b["tp_fp_tn_fn"][0] + b["tp_fp_tn_fn"][3],
                       b["tp_fp_tn_fn"][1] + b["tp_fp_tn_fn"][2]) >= 100
+                  and b["seed_interval_95"]["miss_rate"][1] <= TEST_MISS
                   and b["seed_interval_95"]["priority_rate"][1] < 0.95 for b in bands)
     return {"scope": "synthetic_only", "production_promotion_allowed": False,
             "clinical_use_authorized": False, "live_decisions_modified": False,

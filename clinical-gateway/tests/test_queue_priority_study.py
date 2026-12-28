@@ -39,7 +39,7 @@ class QueueStudyTest(unittest.TestCase):
             study.metrics((0, 1, 1, 0))
 
     def test_no_default_when_all_rows_are_urgent(self):
-        rows = [row(1, y, True) for y in (0, 1) for _ in range(100)]
+        rows = [row(q, y, True) for q in (0.6, 0.8, 0.95, 1.0) for y in (0, 1) for _ in range(100)]
         with self.assertRaisesRegex(ValueError, "no feasible"):
             study.select(dict.fromkeys(study.LANES, rows), (1.0,) * len(rows[0].x))
 
@@ -61,3 +61,32 @@ class QueueStudyTest(unittest.TestCase):
         point = study.summarize([(10, 8, 0, 0)] * 4)
         self.assertEqual(point["seed_interval_95"]["priority_rate"], [1.0, 1.0])
         self.assertEqual(point["false_positive_rate"], 1.0)
+
+    def test_queue_and_time_monotone_with_no_automatic_full_queue(self):
+        w = [0.0] * (len(study.NAMES) + 1)
+        w[study.QUEUE] = w[study.AGE] = 1.0
+        rule = study.Rule(tuple(w), 0.24, 0.2, 0.25)
+        previous = [-math.inf] * 11
+        for age in range(11):
+            values = []
+            for load in range(11):
+                example = row(load / 10, 0)
+                x = list(example.x)
+                x[study.AGE] = age / 10
+                example = example._replace(x=tuple(x))
+                values.append(study.rank(example, rule))
+                self.assertGreaterEqual(values[-1], previous[load])
+                if load == 10:
+                    self.assertEqual(study.priority(example, rule), age > 0)
+            self.assertEqual(sorted(values), values)
+            previous = values
+
+    def test_basis_ignores_synthetic_outcome_and_incumbent_score(self):
+        rule = study.Rule((1.0,) * (len(study.NAMES) + 1), 10.0, 0.2, 0.5)
+        first = row(0.75, 0)
+        self.assertEqual(study.rank(first, rule), study.rank(first._replace(y=1, score=0.0), rule))
+
+    def test_insufficient_band_support_cannot_disappear(self):
+        rows = [row(0.6, y) for y in (0, 1) for _ in range(100)]
+        with self.assertRaisesRegex(ValueError, "support"):
+            study.select(dict.fromkeys(study.LANES, rows), (1.0,) * len(rows[0].x))
