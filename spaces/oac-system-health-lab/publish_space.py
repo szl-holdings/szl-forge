@@ -128,7 +128,44 @@ def validate_space_readme(readme_bytes):
     }
 
 
-def publish(api, revision, report, *, wait_seconds=900):
+def public_contract(revision):
+    """Read the reviewed policy from the same immutable source as the release."""
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise PublicationRefused("source revision must be immutable")
+    sys.path.insert(0, str(REPOSITORY_ROOT))
+    from scripts.check_estate_visibility import load_policy
+
+    raw = subprocess.check_output(
+        ["git", "show", revision + ":publishing/estate-visibility-policy.json"],
+        cwd=REPOSITORY_ROOT,
+    )
+    try:
+        allowed, _ = load_policy(json.loads(raw))
+    except (SystemExit, ValueError) as exc:
+        raise PublicationRefused("invalid visibility policy") from exc
+    if "space/" + TARGET not in allowed:
+        raise PublicationRefused("reviewed public Space contract required")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def existing_public_space(api):
+    from huggingface_hub.utils import RepositoryNotFoundError
+
+    try:
+        info = api.space_info(TARGET)
+    except RepositoryNotFoundError as exc:
+        raise PublicationRefused("existing Space unavailable") from exc
+    if (
+        info.id != TARGET
+        or info.sdk != "docker"
+        or getattr(info, "private", None) is not False
+        or not re.fullmatch(r"[0-9a-f]{40}", info.sha or "")
+    ):
+        raise PublicationRefused("existing public Docker Space required")
+    return info
+
+
+def publish(api, revision, report, *, reviewed_parent, wait_seconds=900):
     # Reuse canonical Forge source planning/runtime helpers; the write itself
     # adds a parent-commit CAS and refuses unexpected files instead of deleting.
     sys.path.insert(0, str(REPOSITORY_ROOT / "tools"))
@@ -140,10 +177,12 @@ def publish(api, revision, report, *, wait_seconds=900):
         wait_for_exact_runtime_source,
     )
     from huggingface_hub import CommitOperationAdd
-    from huggingface_hub.utils import RepositoryNotFoundError
     from requests import Session
     from verify_release import verify_release, verify_v2_release
 
+    if not re.fullmatch(r"[0-9a-f]{40}", reviewed_parent or ""):
+        raise PublicationRefused("an exact reviewed Space parent is required")
+    report["visibility_policy_sha256"] = public_contract(revision)
     report["source_verification"] = verify_release(SPACE_ROOT, REPOSITORY_ROOT)
     report["v2_source_verification"] = verify_v2_release(
         SPACE_ROOT, REPOSITORY_ROOT
@@ -152,24 +191,10 @@ def publish(api, revision, report, *, wait_seconds=900):
     immutable_files = verify_head_and_bytes(revision, plan)
     report["card_validation"] = validate_space_readme(immutable_files["README.md"])
     report["entitlement"] = verify_entitlement(api.whoami())
-    try:
-        info = api.space_info(TARGET)
-        report["repository_created"] = False
-    except RepositoryNotFoundError:
-        # CPU Basic has no hourly charge; eligibility was verified above.
-        # exist_ok=False refuses a concurrent creator rather than adopting it.
-        api.create_repo(
-            repo_id=TARGET,
-            repo_type="space",
-            space_sdk="docker",
-            space_hardware="cpu-basic",
-            private=False,
-            exist_ok=False,
-        )
-        report["repository_created"] = True
-        info = api.space_info(TARGET)
-    if info.id.casefold() != TARGET.casefold() or info.sdk != "docker":
-        raise PublicationRefused("target identity or SDK mismatch")
+    info = existing_public_space(api)
+    report["repository_created"] = False
+    if info.sha != reviewed_parent:
+        raise PublicationRefused("Space differs from reviewed Hub parent")
     api.auth_check(repo_id=TARGET, repo_type="space", write=True)
     report["hardware_before"] = verify_hardware(api.get_space_runtime(TARGET))
     expected_parent = info.sha
@@ -183,7 +208,7 @@ def publish(api, revision, report, *, wait_seconds=900):
     unexpected = present - set(plan["files"]) - {".gitattributes"}
     if unexpected:
         raise PublicationRefused("unexpected target files; no deletion is permitted")
-    if api.space_info(TARGET).sha != expected_parent:
+    if existing_public_space(api).sha != expected_parent:
         raise PublicationRefused("target changed during preflight")
     report["expected_hub_parent"] = expected_parent
     operations = [
@@ -198,6 +223,8 @@ def publish(api, revision, report, *, wait_seconds=900):
         commit_message="deploy: source-bound OAC preview " + revision[:12],
     )
     report["hub_commit"] = commit.oid
+    if existing_public_space(api).sha != commit.oid:
+        raise PublicationRefused("Hub changed before source variable update")
     api.add_space_variable(repo_id=TARGET, key=SOURCE_VARIABLE, value=revision)
     variables = api.get_space_variables(repo_id=TARGET)
     item = variables.get(SOURCE_VARIABLE)
@@ -235,7 +262,7 @@ def publish(api, revision, report, *, wait_seconds=900):
         if digest != expected["sha256"]:
             raise PublicationRefused("published immutable file mismatch")
         matches.append({"path": target, "sha256": digest, "matches": True})
-    if api.space_info(TARGET).sha != commit.oid or live.sha != commit.oid:
+    if existing_public_space(api).sha != commit.oid or live.sha != commit.oid:
         raise PublicationRefused("Hub source drift after publication")
     report["files"] = matches
     session = Session()
@@ -255,7 +282,7 @@ def publish(api, revision, report, *, wait_seconds=900):
         )
     finally:
         session.close()
-    if api.space_info(TARGET).sha != commit.oid:
+    if existing_public_space(api).sha != commit.oid:
         raise PublicationRefused("Hub source drift during runtime rollout")
     report["hardware_final"] = verify_hardware(
         api.get_space_runtime(TARGET), running=True
@@ -269,6 +296,7 @@ def publish(api, revision, report, *, wait_seconds=900):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-revision", required=True)
+    parser.add_argument("--reviewed-parent", default="")
     parser.add_argument("--report", required=True, type=Path)
     parser.add_argument("--wait-seconds", type=int, default=900)
     args = parser.parse_args(argv)
@@ -305,6 +333,9 @@ def main(argv=None):
         if (
             os.environ.get("GITHUB_REF") != "refs/heads/main"
             or os.environ.get("GITHUB_REPOSITORY") != "szl-holdings/szl-forge"
+            or os.environ.get("GITHUB_REF_PROTECTED") != "true"
+            or os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
+            or os.environ.get("GITHUB_SHA") != args.source_revision
         ):
             raise PublicationRefused(
                 "publication is restricted to canonical main workflow"
@@ -317,6 +348,7 @@ def main(argv=None):
             HfApi(token=os.environ.get("HF_TOKEN")),
             args.source_revision,
             report,
+            reviewed_parent=args.reviewed_parent,
             wait_seconds=args.wait_seconds,
         )
         exit_code = 0

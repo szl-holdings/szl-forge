@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import hashlib
 from pathlib import Path
 import tempfile
@@ -178,16 +179,26 @@ class PublicationContracts(unittest.TestCase):
         card_validation_error=None,
         runtime_wait_error=None,
         inspection=None,
+        reviewed_parent="1" * 40,
+        visibility=False,
+        unavailable=False,
+        drift_before_variable=False,
+        denied=False,
     ):
         before, after = "1" * 40, "2" * 40
         api = mock.Mock()
-        info = SimpleNamespace(id=MODULE.TARGET, sdk="docker", sha=before)
+        absent = type("AbsentRepository", (Exception,), {})
+
+        def info(sha):
+            return SimpleNamespace(id=MODULE.TARGET, sdk="docker", sha=sha, private=visibility)
+
         api.whoami.return_value = {"orgs": [{"name": "SZLHOLDINGS", "plan": "team"}]}
         api.space_info.side_effect = [
-            info,
-            SimpleNamespace(sha=after if drifting else before),
-            SimpleNamespace(sha=before if drift_after else after),
-            SimpleNamespace(sha=before if drift_during_runtime else after),
+            absent() if unavailable else info(before),
+            info(after if drifting else before),
+            info(before if drift_before_variable else after),
+            info(before if drift_after else after),
+            info(before if drift_during_runtime else after),
         ]
         api.list_repo_files.return_value = (
             remote_files if remote_files is not None else [".gitattributes"]
@@ -259,7 +270,7 @@ class PublicationContracts(unittest.TestCase):
                 hf_hub_download=mock.Mock(return_value=str(fixture)),
             )
             utils = SimpleNamespace(
-                RepositoryNotFoundError=type("AbsentRepository", (Exception,), {})
+                RepositoryNotFoundError=absent
             )
             release = SimpleNamespace(
                 verify_release=mock.Mock(return_value={"complete": True}),
@@ -280,6 +291,10 @@ class PublicationContracts(unittest.TestCase):
             with (
                 mock.patch.dict(MODULE.sys.modules, modules),
                 mock.patch.object(
+                    MODULE, "public_contract", return_value="f" * 64,
+                    side_effect=MODULE.PublicationRefused("pending") if denied else None,
+                ),
+                mock.patch.object(
                     MODULE,
                     "verify_head_and_bytes",
                     return_value={"README.md": fixture.read_bytes()},
@@ -287,10 +302,65 @@ class PublicationContracts(unittest.TestCase):
                 mock.patch.object(MODULE.sys, "path", list(MODULE.sys.path)),
             ):
                 try:
-                    MODULE.publish(api, "3" * 40, result, wait_seconds=30)
+                    MODULE.publish(
+                        api, "3" * 40, result, reviewed_parent=reviewed_parent, wait_seconds=30
+                    )
                 except MODULE.PublicationRefused:
                     return api, result, False, repo_card, card
             return api, result, True, repo_card, card
+
+    def test_publication_requires_an_existing_reviewed_public_target(self):
+        for options in (
+            {"reviewed_parent": ""},
+            {"reviewed_parent": "main"},
+            {"reviewed_parent": "9" * 40},
+            {"unavailable": True},
+            {"visibility": True},
+            {"visibility": None},
+            {"visibility": 0},
+            {"denied": True},
+        ):
+            with self.subTest(options=options):
+                api, _, ok, _, _ = self.run_publication(**options)
+                self.assertFalse(ok)
+                api.create_repo.assert_not_called()
+                api.create_commit.assert_not_called()
+                api.add_space_variable.assert_not_called()
+
+    def test_review_deadline_does_not_grant_publication(self):
+        target = "space/" + MODULE.TARGET
+        policy = {
+            "schema": "szl.estate-visibility-policy/v1",
+            "public_allowlist": [],
+            "public_pending_review": [
+                {"asset": target, "review_by": "2099-01-01T00:00:00Z", "owner": "fixture"}
+            ],
+        }
+        with mock.patch.object(MODULE.sys, "path", list(MODULE.sys.path)):
+            with mock.patch.object(MODULE.subprocess, "check_output", return_value=json.dumps(policy).encode()):
+                with self.assertRaisesRegex(MODULE.PublicationRefused, "public Space contract"):
+                    MODULE.public_contract("a" * 40)
+            policy["public_pending_review"] = []
+            policy["public_allowlist"] = [{"asset": target, "contract": "public synthetic fixture"}]
+            approved = json.dumps(policy).encode()
+            with mock.patch.object(MODULE.subprocess, "check_output", return_value=approved) as git:
+                self.assertEqual(MODULE.public_contract("b" * 40), hashlib.sha256(approved).hexdigest())
+                self.assertEqual(git.call_args.args[0][-1], "b" * 40 + ":publishing/estate-visibility-policy.json")
+
+    def test_commit_drift_prevents_stale_variable_write(self):
+        api, report, ok, _, _ = self.run_publication(drift_before_variable=True)
+        self.assertFalse(ok)
+        api.create_commit.assert_called_once()
+        api.add_space_variable.assert_not_called()
+        self.assertNotIn("complete", report)
+
+    def test_dispatch_checks_before_selecting_credentials(self):
+        path = ROOT.parents[1] / ".github/workflows/oac-health-space.yml"
+        workflow = path.read_text(encoding="utf-8")
+        self.assertIn("github.ref_protected", workflow)
+        self.assertNotIn("--allow-create", workflow)
+        self.assertIn('--reviewed-parent "$REVIEWED_PARENT"', workflow)
+        self.assertLess(workflow.index("public_contract("), workflow.index("secrets."))
 
     def test_atomic_parent_and_verified_success(self):
         inspection = {}
