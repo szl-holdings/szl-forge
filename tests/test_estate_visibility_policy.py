@@ -526,3 +526,62 @@ def test_batch_rejects_changes_to_the_reviewed_scope(case):
         pending.pop(action["assets"][0])
     with pytest.raises(SystemExit, match="^batch:"):
         visibility.private_batch_counts(action, rollback, pending, {})
+
+
+def test_missing_targets_are_typed_and_names_stay_out_of_ci(tmp_path, capsys):
+    action, _, rules = batch_documents()
+    kinds = ("dataset", "kernel", "model", "space")
+    missing = {next(k for k in action["assets"] if k.startswith(t + "/")) for t in kinds}
+    rows = []
+    for key in action["assets"]:
+        if key in missing:
+            continue
+        kind, _, name = key.split("/")
+        rows.append(row(name, True, kind))
+    # A differently typed listing for the same name cannot stand in for a missing asset.
+    for key in sorted(missing):
+        kind, _, name = key.split("/")
+        other = next(t for t in kinds if t != kind and f"{t}/SZLHOLDINGS/{name}" not in action["assets"])
+        rows.append(row(name, True, other))
+    rows.extend(row("unlisted-fixture", False, kind) for kind in kinds)
+    code, receipt = run_aggregate(tmp_path, manifest(*rows), rules, batch=True)
+    assert code == 2 and receipt["state"] == "HOLD"
+    counts = receipt["counts"]
+    assert counts["batch_private"] == 382
+    assert counts["batch_unobserved"] == counts["undeclared_public"] == 4
+    for kind in kinds:
+        assert counts[f"batch_unobserved_{kind}"] == 1
+        assert counts[f"batch_public_{kind}"] == 0
+        assert counts[f"undeclared_public_{kind}"] == 1
+    assert "SZLHOLDINGS/" not in json.dumps(receipt) + capsys.readouterr().out
+    assert "batch_unobserved_assets" not in receipt
+    assert "batch_public_assets" not in receipt
+
+
+@pytest.mark.parametrize("scope", ["TOKEN_VISIBLE", "ANONYMOUS_PUBLIC", "INCOMPLETE"])
+def test_detailed_target_lists_require_complete_authenticated_inputs(tmp_path, capsys, scope):
+    action, _, rules = batch_documents()
+    first, second, *rest = action["assets"]
+    data = manifest(
+        *(row(k.split("/")[-1], k != second, k.split("/")[0]) for k in [second, *rest])
+    )
+    if scope == "INCOMPLETE":
+        data["collection"]["space"]["state"] = "PARTIAL"
+    else:
+        data["collection_scope"] = scope
+    out = tmp_path / "restricted.json"
+    code = visibility.main([
+        "--manifest", str(_write(tmp_path / "inventory.json", data)),
+        "--policy", str(_write(tmp_path / "policy.json", rules)),
+        "--verify-private-batch", "--output", str(out),
+    ])
+    receipt = json.loads(out.read_text(encoding="utf-8"))
+    assert code == 2 and receipt["state"] == "HOLD"
+    assert receipt["counts"]["batch_public_" + second.split("/")[0]] == 1
+    assert "SZLHOLDINGS/" not in capsys.readouterr().out
+    if scope == "TOKEN_VISIBLE":
+        assert receipt["batch_unobserved_assets"] == [first]
+        assert receipt["batch_public_assets"] == [second]
+    else:
+        assert "batch_unobserved_assets" not in receipt
+        assert "batch_public_assets" not in receipt

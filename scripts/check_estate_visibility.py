@@ -221,12 +221,19 @@ def private_batch_counts(action, rollback, pending, observed):
         or targets != sorted(set(targets))
     ):
         raise SystemExit("batch: REVIEWED_TARGETS_MISMATCH")
-    return {
+    missing = set(targets) - observed.keys()
+    public = {key for key in targets if observed.get(key) is False}
+    counts = {
         "batch_targets": len(targets),
         "batch_private": sum(observed.get(key) is True for key in targets),
-        "batch_public": sum(observed.get(key) is False for key in targets),
-        "batch_unobserved": sum(key not in observed for key in targets),
+        "batch_public": len(public),
+        "batch_unobserved": len(missing),
     }
+    for kind in sorted(TYPES):
+        prefix = kind + "/"
+        counts[f"batch_unobserved_{kind}"] = sum(key.startswith(prefix) for key in missing)
+        counts[f"batch_public_{kind}"] = sum(key.startswith(prefix) for key in public)
+    return counts
 
 
 def main(argv=None):
@@ -297,6 +304,10 @@ def main(argv=None):
             "authority": "GitHub source and protected CI remain authoritative; visibility is not promotion",
         },
     }
+    for kind in sorted(TYPES):
+        document["counts"][f"undeclared_public_{kind}"] = sum(
+            key.startswith(kind + "/") for key in result["undeclared_public"]
+        )
     batch_hold = False
     if args.verify_private_batch:
         root = Path(__file__).resolve().parents[1] / "publishing"
@@ -308,6 +319,14 @@ def main(argv=None):
         )
         counts = private_batch_counts(action, rollback, deadlines, observed)
         document["counts"].update(counts)
+        # The detailed owner report stays off CI and is not a writer input.
+        if not (args.counts_only or anonymous or incomplete):
+            document["batch_unobserved_assets"] = sorted(
+                set(action["assets"]) - observed.keys()
+            )
+            document["batch_public_assets"] = [
+                key for key in action["assets"] if observed.get(key) is False
+            ]
         document["action_sha256"] = action_digest
         document["rollback_sha256"] = rollback_digest
         batch_hold = counts["batch_private"] != counts["batch_targets"]
