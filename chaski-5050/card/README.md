@@ -343,7 +343,7 @@ Canonical card authoring source: [chaski-5050/card/README.md](https://github.com
 
 ## SZL Card Graphs - 2026-11-25
 
-Cutting-edge estate visualization rendered directly from receipt artifacts. No fabricated numbers. 
+Estate visualization rendered directly from receipt artifacts. No fabricated numbers. 
 
 ![chaski-5050](assets/szl-card/training-2026-11-25.png)
 
