@@ -41,9 +41,31 @@ model-index:
 ---
 
 
-## Current publication pins
+# OAC System Health v1
 
-The following pins describe the current governed publication and supersede any older revision references retained in the historical evidence below. [MEASURED 2026-12-20]
+## Artifact snapshot
+
+**MEASURED on 2026-12-25 UTC.** The [Forge source package](https://github.com/szl-holdings/szl-forge/tree/d60ee483275f873d16f36b9f53d01d6c88464b5a/clinical-gateway/huggingface/model/oac-system-health-v1)
+and [Hub model at `8e0a1224`](https://huggingface.co/SZLHOLDINGS/oac-system-health-v1/tree/8e0a1224790299b099965035eff9415a4b78d366)
+share the model, kernel and receipt bytes. The cards differ. The companion
+[synthetic dataset at `4a3caf01`](https://huggingface.co/datasets/SZLHOLDINGS/oac-clinical-transport-observability-synthetic/tree/4a3caf018b53d6136a55f41a618cee7c463cb23d)
+has the same staged data files. Its card and organization graphic differ.
+The model index retains the dataset revision used for the original evaluation.
+
+| File | SHA-256 |
+| --- | --- |
+| Model (`model.json`) | `f111b7fc65db561c80763b25e538366a19bed18526ca881915777487935d9557` |
+| Kernel (`oac_operational_health.py`) | `5e06ddffce9615a12c351e9926e24fefa142c920017b9dc844c584c58517202e` |
+| Artifact receipt | `d38d16799ec65ef9fa1d55535e92577b0d38aade83ffb257522a032404cb7026` |
+| Dataset receipt | `b0abe9acc1b3b5959cc5b72ec41cb8cfa0bd1fa1bf8d715b6685f4245ff00e76` |
+| Generator | `b58db16cfae3b338d3cb22ecdc4d61db15e7b6f738651f9bae4ac31f5dccb0b1` |
+| Calibration split | `4557220a73b7f8efbb59ab41d043785cebaff71eac4d9fef8c59800a4f8f5abf` |
+
+### Lab release
+
+The [lab release manifest](https://github.com/szl-holdings/szl-forge/blob/d60ee483275f873d16f36b9f53d01d6c88464b5a/spaces/oac-system-health-lab/release.json)
+pins a separate snapshot for the interactive preview. A ready preview confirms
+the lab can serve its synthetic example. It grants no operational authority.
 
 - Source artifact package: [szl-holdings/szl-forge](https://github.com/szl-holdings/szl-forge/commit/b25c9689b1fff22698551f600b6b34c2edf77097), directory `clinical-gateway/huggingface/model/oac-system-health-v1`
 - Hub model revision: [57540238b643f122578a381d3de56db3b7aa762a](https://huggingface.co/SZLHOLDINGS/oac-system-health-v1/tree/57540238b643f122578a381d3de56db3b7aa762a)
@@ -52,9 +74,7 @@ The following pins describe the current governed publication and supersede any o
 - Generator SHA-256: `73890082f5e8d1e09af8dc02458637d712e6562d2ceaad0ed750b4293d36dcef`
 - Dataset schema SHA-256: `b88658a104928152e862613968cb005b4e5e78a813f594d08dc57aaccfd1c832`
 
-Historical references below remain retained evidence from earlier audits. They are labeled by their original dates and do not replace the current pins above.
-
-# OAC System Health v1
+## Overview
 
 OAC System Health v1 is a tiny, dependency-free logistic-regression model
 for **synthetic operational transport telemetry**. It emits a non-authoritative
@@ -76,13 +96,13 @@ standard-library kernel. It is **not** a Transformers, PyTorch, or safetensors
 checkpoint, and it will not load with `AutoModel` or `pipeline()`. No GPU is
 required.
 
-Source at the pinned commit: [szl-forge `clinical-gateway/` at `0e9812f9`](https://github.com/szl-holdings/szl-forge/tree/0e9812f989b3548ddcff7e24443da3cb5764cf50/clinical-gateway).
+Historical source at the original commit: [szl-forge `clinical-gateway/` at `0e9812f9`](https://github.com/szl-holdings/szl-forge/tree/0e9812f989b3548ddcff7e24443da3cb5764cf50/clinical-gateway).
 That directory also hosts a separate integration stack. This model consists
 only of `src/oac_operational_health.py`, `tools/train_operational_health_model.py`,
 `operational-model/` and `huggingface/` in that directory, and it is bounded
 by the section below.
 
-Evidence labels used on this card: **MEASURED** (re-run and checked by SZL
+Evidence labels for the original evaluation below: **MEASURED** (re-run and checked by SZL
 Holdings on 2026-09-27 to 2026-09-29 against the files at the revisions named
 here), **REPORTED** (taken from the named source), **MODELED** (follows from
 reading the code), **UNKNOWN** (not established). **SYNTHETIC** marks every
@@ -100,6 +120,48 @@ Use this artifact to:
 
 It emits a non-authoritative operator-attention advisory only. It is not a
 production monitor, a calibrated probability model, or a clinical system.
+
+## Missed alerts and abstention on synthetic data
+
+The [abstention study](https://github.com/szl-holdings/szl-forge/blob/d60ee483275f873d16f36b9f53d01d6c88464b5a/clinical-gateway/docs/oac-abstention-evaluation.md)
+reports these results on **240 fixed-seed test rows**, including 51 positives.
+
+| Decision rule | Positive rows missed | Share of rows flagged |
+| --- | ---: | ---: |
+| Published threshold of 0.16 | 11/51 (21.6%) | 40.4% |
+| Learn-then-Test threshold of 0.1377 (α = 0.20, δ = 0.10) | 3/51 (5.9%) | 64.2% |
+
+Lowering the threshold catches eight more positives and increases the alert
+load. The published threshold stays at 0.16. In a separate experiment, the
+abstention band [0.1514, 0.5331] deferred 105 rows and answered 135.
+Eight answers were wrong, giving 94.1% accuracy **among answered rows**.
+
+The score distribution changed between validation and test (KS 0.1385,
+permutation p = 0.0305). The test batch triggered `REFUSE:SHIFT`.
+The synthetic risk estimates depend on exchangeability. Score checks alone
+can miss changes in the relationship between inputs and labels. Detecting
+such changes requires independently verified outcomes. Site performance
+remains **UNKNOWN**.
+
+### Stress tests on 10,000 additional synthetic rows
+
+The [evaluation script](https://github.com/szl-holdings/szl-forge/blob/64e13549ab38c943a79c3e5121755922a3e0151e/clinical-gateway/tools/evaluate_operational_health_model.py)
+generated 2,000 rows per scenario with `--fresh-seed-lanes`. The model
+weights and threshold of 0.16 stayed fixed. The counts below use each
+scenario's generated labels.
+
+| Scenario | Missed positives / positives | False alerts / negatives | Rows flagged |
+| --- | ---: | ---: | ---: |
+| Fresh sample from the original distribution | 84 / 378 | 442 / 1,622 | 736 |
+| More frequent faults | 48 / 622 | 532 / 1,378 | 1,106 |
+| Longer outages | 134 / 482 | 444 / 1,518 | 792 |
+| Queue saturation | 0 / 990 | 1,010 / 1,010 | 2,000 |
+| Tripled TLS fault weight in the label generator | 82 / 422 | 405 / 1,578 | 745 |
+
+Under queue saturation the model flagged every row. It could not
+distinguish which cases needed attention at this threshold. With longer
+outages it missed 27.8% of positives. These results describe the simulator
+only. Evaluation on independently labeled operational data remains open.
 
 ## Out-of-scope uses (critical boundary)
 

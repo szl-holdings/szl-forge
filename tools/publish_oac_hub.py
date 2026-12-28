@@ -39,7 +39,7 @@ CARD_PATHS = frozenset({"README.md"})
 MAX_FILE_BYTES = 2 * 1024 * 1024
 REVIEWED_HUB_CLIENT = "1.23.0"
 REPORT_SCHEMA = "szl.oac-hub-publication/v1"
-REVIEWED_V1_CARD_APPROVAL_SHA256 = "88322ee28ffd3c00a287278c79e8c88cb4d82d91d0ba8d62b7924183232ae6c0"
+REVIEWED_V1_CARD_APPROVAL_SHA256 = "81f1ec4d4905ab78c1b523b999efd69ab673a58354307de4f8e66a94c69c119c"
 REVIEWED_CARD_APPROVAL_SHA256 = "02e608662ac05761fbe85b5e34665c08a07d849dd8e2995fa260637c4b1dc511"
 REVIEWED_DATASET_ADOPTION_SHA256 = "f6589ff5cf5316fd4b421811a67162d0d65e3c88d8d026f711168b5cb06322d4"
 REVIEWED_APPROVAL_DOCS = {
@@ -389,17 +389,42 @@ def assert_reviewed_card_reconciliation(
     profile: HubProfile, base: dict[str, Any], expected: list[str],
     report: dict[str, Any], approval: dict[str, Any],
 ) -> None:
-    """Prove the exact already-accepted v1 or v2 card pending publication.
+    """Verify the reviewed live card, protected base and staged candidate separately.
 
-    This dry-run exception cannot admit a candidate package change. It binds
-    all six base/staged and immutable-parent files, while honestly retaining
-    hub_equals_base=False. Publication still uses the ordinary fixed-parent CAS.
+    An unchanged package uses the prior two-way check. A v1 card edit also
+    requires the independently pinned prior card. Neither a caller-supplied
+    parent nor an unreviewed README is sufficient.
     """
-    if expected or report.get("mode") != "dry_run":
+    if report.get("mode") != "dry_run":
         raise PublicationRefused("reviewed card reconciliation is outside its closed scope")
-    assert_card_evidence(profile, base, report, approval)
+    state = "EXACT_PRIOR_ACCEPTED_CARD_VERIFIED"
+    if expected:
+        prior = approval.get("prior_source_card")
+        if (profile != PROFILES["oac-v1-model"] or expected != ["README.md"]
+                or report.get("lookup") != "protected-main-attestation"
+                or report.get("target_observation") != "PRIVATE_ATTESTED"
+                or not isinstance(prior, dict)
+                or set(prior) != {"bytes", "sha256", "revision"}
+                or base.get("README.md") != {"bytes": prior["bytes"], "sha256": prior["sha256"]}):
+            raise PublicationRefused("reviewed card reconciliation is outside its closed scope")
+        require_sha(prior["revision"], "prior source revision")
+        # Compare the five unchanged paths to the protected base AND the live
+        # parent. The staged README must separately match the pinned source.
+        staged = report.get("staged", {})
+        if "README.md" not in staged or staged["README.md"] == base["README.md"]:
+            raise PublicationRefused("reviewed candidate card is missing or unchanged")
+        if set(base) != profile.files or set(staged) != profile.files:
+            raise PublicationRefused("reviewed transition requires both closed packages")
+        if any(staged[p] != base[p] for p in profile.files if p != "README.md"):
+            raise PublicationRefused("reviewed candidate has non-card drift")
+        # The owner-approved record must describe the exact staged target.
+        # Neither the release check nor the immutable Hub snapshot is relaxed.
+        assert_card_evidence(profile, staged, report, approval)
+        state = "EXACT_V1_CARD_TRANSITION_VERIFIED"
+    else:
+        assert_card_evidence(profile, base, report, approval)
     report["expected_delta_since"]["reviewed_reconciliation"] = {
-        "state": "EXACT_PRIOR_ACCEPTED_CARD_VERIFIED",
+        "state": state,
         "source_revision": approval["source_revision"],
         "parent_revision": approval["reviewed_parent"],
         "delta": ["README.md"],
