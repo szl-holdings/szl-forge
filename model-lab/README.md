@@ -50,7 +50,9 @@ read-only Ollama requests are `/api/tags` and `/api/ps`. Inventory is not servin
 qualification, GPU availability, pooled VRAM, a signature, or a quality benchmark.
 
 `SZL_LAB_ROUTER_ARTIFACT` and `SZL_LAB_INVARIANT_ARTIFACT` optionally select trusted
-owner-controlled local candidate directories. Missing, corrupt and fixture-only
+owner-controlled local candidate directories. With both unset, the workbench serves
+inventory and refuses scoring without importing PyTorch or safetensors. It still
+validates every configured candidate during startup. Missing, corrupt and fixture-only
 weights are unavailable, never replaced by random-weight inference. `/api/score/{track}`
 checks exact features and normalization and returns explicitly uncalibrated advice.
 No web route trains, executes commands, publishes, merges or creates jobs.

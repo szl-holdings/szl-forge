@@ -426,7 +426,15 @@ class ClinicalKernel:
 
     def transport_stop(self, *, transport_id: str, state_dir: Path | str | None = None) -> dict[str, Any]:
         runtime = self._transport_runtime(self._resolve_state_dir(state_dir))
-        status = runtime.stop(transport_id=transport_id)
+        from oac_live_transport_bridge import TransportDrainPending
+
+        try:
+            status = runtime.stop(transport_id=transport_id)
+        except TransportDrainPending:
+            return {
+                "ok": False, "operation": "transport-stop", "transport_id": transport_id,
+                "code": "TRANSPORT_DRAIN_PENDING",
+            }
         if status is None:
             return {
                 "code": "TRANSPORT_NOT_FOUND",
