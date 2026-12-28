@@ -6,6 +6,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 TOOL_PATH = Path(__file__).resolve().parents[1] / "tools" / "verify_a11oy_mini_r2_gguf_pair.py"
 SPEC = importlib.util.spec_from_file_location("verify_a11oy_mini_r2_gguf_pair", TOOL_PATH)
@@ -249,6 +250,20 @@ class VerifyPairTests(unittest.TestCase):
                 self.put(TOOL.CANONICAL[1], b"projector")
                 self.put(TOOL.AUXILIARY_MODEFILE, data)
                 self.assert_hold(TOOL.verify(self.model, self.gguf), "AUXILIARY_SIZE_UNSUPPORTED")
+
+    def test_partial_enumeration_does_not_qualify_complete_pair(self):
+        self.put(U_MODEL)
+        self.put(U_PROJ)
+        real_iterdir = Path.iterdir
+
+        def interrupted(directory):
+            yield from real_iterdir(directory)
+            raise PermissionError("synthetic incomplete listing")
+
+        with patch.object(Path, "iterdir", interrupted):
+            result = TOOL.verify(self.model, self.gguf)
+        self.assert_hold(result, "INVALID_DIRECTORY")
+        self.assertEqual({p.name for p in self.gguf.iterdir()}, {U_MODEL, U_PROJ})
 
     def test_more_than_256_entries_rejected(self):
         for index in range(TOOL.MAX_ENTRIES + 1):
