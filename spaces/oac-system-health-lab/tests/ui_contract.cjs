@@ -135,6 +135,21 @@ async function main() {
   for (const value of [-0.1, 1.1, NaN, Infinity, "0.5"]) {
     rejectScore("invalid threshold " + String(value), response => {response.advisory.decision_threshold = value;});
   }
+  assert.equal(run("v1Threshold"), fixtures.v1_threshold);
+  assert.equal(run("v2Threshold"), fixtures.v2_threshold);
+  assert.deepEqual(Array.from(run("v2Quantiles")), fixtures.quantiles);
+  rejectScore("unpinned threshold", v => {v.advisory.decision_threshold = 0.17;});
+  rejectScore("invented extra precision", v => {v.advisory.operator_attention_score = 0.1599999999999;});
+  for (const required of [false, true]) {
+    const near = clone(fixtures.healthy);
+    near.advisory.operator_attention_score = 0.16;
+    near.advisory.operator_attention_required = required;
+    assert.equal(run("validateScore(candidate)", near).operator_attention_required, required);
+    rejectScore("one display unit beyond v1 boundary", v => {
+      v.advisory.operator_attention_score = required ? 0.159999999999 : 0.160000000001;
+      v.advisory.operator_attention_required = required;
+    });
+  }
   rejectScore("inconsistent attention decision", value => {value.advisory.operator_attention_required = !value.advisory.operator_attention_required;});
   rejectScore("non-boolean attention decision", value => {value.advisory.operator_attention_required = 0;});
   for (const name of authorityNames) rejectScore("authority must remain false: " + name, value => {value.advisory.authority[name] = true;});
@@ -143,6 +158,45 @@ async function main() {
   rejectScore("nonfinite contribution", value => {value.advisory.normalized_feature_contributions.queue_utilization = NaN;});
   rejectScore("missing contribution", value => {delete value.advisory.normalized_feature_contributions.queue_utilization;});
   rejectScore("extra contribution", value => {value.advisory.normalized_feature_contributions.patient = 0;});
+
+  // Keep the body open after each invalid prefix. A reader lock leak or a
+  // stalled cancel would otherwise retain the response beyond the refusal.
+  let cancelledBodies = 0;
+  for (const [status, type, parts, expected] of [
+    [503, "application/json", [], /unavailable/],
+    [200, "text/html", [], /invalid response/],
+    [200, "application/json", [new Uint8Array([255])], /encoded data|utf-8/i],
+    [200, "application/json", [new Uint8Array(65536), new Uint8Array(1)], /exceeded the preview limit/]
+  ]) {
+    let cancellations = 0;
+    const stream = new ReadableStream({
+      start(controller) {for (const bytes of parts) controller.enqueue(bytes);},
+      cancel() {cancellations += 1; return new Promise(() => {});}
+    });
+    queuedBody = stream;
+    queuedStatus = status;
+    queuedContentType = type;
+    const before = requests.length;
+    let timeout;
+    try {
+      await assert.rejects(Promise.race([
+        run('requestJSON("/api/v1/identity")'),
+        new Promise((_, reject) => {
+          timeout = setTimeout(() => reject(new Error("hung waiting for cancellation")), 2000);
+        })
+      ]), expected);
+      assert.equal(requests.length, before + 1, "one attempt only");
+      assert.equal(cancellations, 1, "exactly one cancellation");
+      assert.equal(stream.locked, false, "no reader retained");
+      assert.equal(requests.at(-1).options.signal.aborted, true, "fetch released");
+      cancelledBodies += 1;
+    } finally {
+      clearTimeout(timeout);
+      queuedBody = null;
+      queuedStatus = 200;
+      queuedContentType = "application/json";
+    }
+  }
 
   let interactions = 0;
   function check(actual, expected, label) {assert.equal(actual, expected, label); interactions += 1;}
@@ -236,12 +290,39 @@ async function main() {
   assert.deepEqual(both.advisory.prediction_set, [0, 1], "backend fixture reaches BOTH");
   checkV2(both.advisory.advisory, "ABSTAIN", "BOTH is an abstention");
   checkV2(run("validateV2Score(candidate)", both).abstain_reason, "BOTH", "UI accepts canonical BOTH abstention");
-  // EMPTY is a canonical v2 response shape even if not reached by this authored input.
+  rejectV2Score("unpinned threshold", v => {v.advisory.decision_threshold = 0.19;});
+  rejectV2Score("flipped decision", v => {v.advisory.threshold_decision = !v.advisory.threshold_decision;});
+  rejectV2Score("invented precision", v => {v.advisory.operator_attention_score = 0.0888473766339;});
+  for (const [score, decision, accepted] of [
+    [0.088847376633, false, ["v2_healthy"]],
+    [0.088847376634, false, ["v2_healthy", "v2_ambiguous"]],
+    [0.088847376635, false, ["v2_ambiguous"]],
+    [0.199999999999, true, []],
+    [0.2, false, ["v2_ambiguous"]],
+    [0.2, true, ["v2_ambiguous"]],
+    [0.200000000001, false, []],
+    [0.223684755435, true, ["v2_ambiguous"]],
+    [0.223684755436, true, ["v2_ambiguous", "v2_degraded"]],
+    [0.223684755437, true, ["v2_degraded"]]
+  ]) {
+    for (const fixture of ["v2_healthy", "v2_ambiguous", "v2_degraded"]) {
+      const candidate = clone(fixtures[fixture]);
+      Object.assign(candidate.advisory, {operator_attention_score: score, threshold_decision: decision});
+      if (accepted.includes(fixture)) {
+        assert.equal(run("validateV2Score(candidate)", candidate), candidate.advisory);
+      } else {
+        assert.throws(() => run("validateV2Score(candidate)", candidate), /v2 advisory/);
+        v2Rejected += 1;
+      }
+    }
+  }
+  // These pinned quantiles overlap. An empty set is impossible at every score.
   const empty = clone(fixtures.v2_healthy);
   empty.advisory.advisory = "ABSTAIN";
   empty.advisory.abstain_reason = "EMPTY";
   empty.advisory.prediction_set = [];
-  checkV2(run("validateV2Score(candidate)", empty).abstain_reason, "EMPTY", "UI accepts canonical EMPTY abstention");
+  assert.throws(() => run("validateV2Score(candidate)", empty), /v2 advisory/);
+  v2Rejected += 1;
   const wrongEmpty = clone(empty);
   wrongEmpty.advisory.prediction_set = [0];
   assert.throws(() => run("validateV2Score(candidate)", wrongEmpty), /v2 advisory/);
@@ -253,7 +334,17 @@ async function main() {
 
   await elements.get("preset-healthy").listeners.click();
   queuedResponse = fixtures.v2_healthy;
-  await elements.get("v2-score").listeners.click();
+  const callsBeforeV2 = requests.length;
+  const v2Pending = elements.get("v2-score").listeners.click();
+  // Dispatch handlers directly, before fetch resolves, so this exercises the
+  // guards independently of the browser's disabled-button behavior.
+  const overlappingScore = elements.get("score-form").listeners.submit({preventDefault() {}});
+  const overlappingRefresh = elements.get("refresh-identity").listeners.click();
+  elements.get("preset-degraded").listeners.click();
+  checkV2(requests.length, callsBeforeV2 + 1, "v2 blocks concurrent v1 requests");
+  checkV2(elements.get("queue_utilization").value, "0.08", "pending v2 protects inputs");
+  await Promise.all([v2Pending, overlappingScore, overlappingRefresh]);
+  checkV2(requests.at(-1).options.signal.aborted, false, "successful request untouched");
   checkV2(requests.at(-1).path, "/api/v2/score", "v2 uses its distinct score route");
   checkV2(requests.at(-1).options.headers["X-SZL-Preview"], "1", "v2 request stays preview-only");
   assert.deepEqual(JSON.parse(requests.at(-1).options.body), {features:fixtures.healthy_features});
@@ -269,9 +360,7 @@ async function main() {
   checkV2(elements.get("v2-result").textContent.includes("no determination or action suggested"), true, "BOTH renders no determination");
   queuedResponse = empty;
   await elements.get("v2-score").listeners.click();
-  checkV2(elements.get("v2-result").textContent.includes("no determination or action suggested"), true, "EMPTY renders no determination");
-  queuedResponse = wrongEmpty;
-  await elements.get("v2-score").listeners.click();
+  checkV2(elements.get("v2-result").textContent.includes("ABSTAIN"), false, "impossible EMPTY clears the prior result");
   checkV2(elements.get("v2-status").dataset.state, "unavailable", "malformed v2 response refuses closed");
   checkV2(elements.get("v2-score").disabled, true, "malformed v2 response disables v2 scoring");
   checkV2(elements.get("v2-result").textContent.includes("No v2 result displayed"), true, "malformed v2 clears result");
@@ -287,6 +376,6 @@ async function main() {
   await elements.get("v2-score").listeners.click();
   checkV2(elements.get("v2-score").disabled, true, "non-JSON v2 response disables scoring");
   checkV2(elements.get("score-button").disabled, false, "v1 remains available after v2 transport refusal");
-  console.log(JSON.stringify({complete:true, actual_backend_fixtures:2, malformed_contracts_rejected:rejected, interaction_checks:interactions, actual_v2_backend_fixtures:3, v2_malformed_contracts_rejected:v2Rejected, v2_interaction_checks:v2Interactions, scope:"LOCAL_SCRIPT_CONTRACT_ONLY"}));
+  console.log(JSON.stringify({complete:true, cancelled_bodies:cancelledBodies, actual_backend_fixtures:2, malformed_contracts_rejected:rejected, interaction_checks:interactions, actual_v2_backend_fixtures:3, v2_malformed_contracts_rejected:v2Rejected, v2_interaction_checks:v2Interactions, scope:"LOCAL_SCRIPT_CONTRACT_ONLY"}));
 }
 main().catch(error => {console.error(error.stack); process.exitCode = 1;});
