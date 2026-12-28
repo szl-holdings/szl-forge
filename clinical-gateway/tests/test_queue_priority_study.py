@@ -12,7 +12,7 @@ import study_queue_priority as study  # noqa: E402
 def row(q, y, urgent=False):
     x = [1.0] * (len(study.NAMES) + 1)
     x[study.QUEUE] = q
-    return study.Row(tuple(x), urgent, q, y)
+    return study.Row(tuple(x), urgent, q, q >= 0.16, y)
 
 
 class QueueStudyTest(unittest.TestCase):

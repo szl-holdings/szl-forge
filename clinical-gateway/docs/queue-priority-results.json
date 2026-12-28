@@ -166,7 +166,7 @@
   ],
   "schema": "szl-oac/queue-priority-study/v1",
   "scope": "synthetic_only",
-  "script_sha256": "2ed5abb87a2f6343292260d40b618beadc94b4a22cb7acf5fa1fb2c8c45f153a",
+  "script_sha256": "fbf123f679a6e4fef37721b60ff5aeee1ef4ecd3893126ebee6a28b60d34292e",
   "seed_start": {
     "calibrate": 282000,
     "fit": 281000,

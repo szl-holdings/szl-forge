@@ -53,6 +53,7 @@ class Row(NamedTuple):
     x: tuple[float, ...]
     urgent: bool
     score: float
+    published_alert: bool
     y: int
 
 
@@ -69,6 +70,18 @@ def seed(split, lane, index):
     return START[split] + 100 * LANES.index(lane) + index
 
 
+def observe(f, kernel, outcome):
+    advisory = kernel.score(f)
+    # Membership is decided before rounding. The displayed score cannot recover it.
+    alert = advisory["operator_attention_required"]
+    if (type(alert) is not bool or any(advisory["authority"].values())
+            or advisory["decision_threshold"] != 0.16):
+        raise ValueError("baseline contract changed")
+    x = (1.0, *reference.normalize_features(f))
+    urgent = any(not f[k] for k in ("listener_running", "configuration_valid", "ledger_integrity_ok"))
+    return Row(x, urgent, advisory["operator_attention_score"], alert, outcome)
+
+
 def simulate(split, lane, index, generator, kernel):
     rng = random.Random(seed(split, lane, index))
     _, shift, change = reference._shift_lanes()[lane]
@@ -77,12 +90,7 @@ def simulate(split, lane, index, generator, kernel):
         f = shift(generator["_generate_features"](rng), rng)
         p = change(f, generator["_synthetic_label_probability"](f))
         label = int(rng.random() < p)
-        advisory = kernel.score(f)
-        if any(advisory["authority"].values()) or advisory["decision_threshold"] != 0.16:
-            raise ValueError("baseline contract changed")
-        x = (1.0, *reference.normalize_features(f))
-        urgent = any(not f[k] for k in ("listener_running", "configuration_valid", "ledger_integrity_ok"))
-        rows.append(Row(x, urgent, advisory["operator_attention_score"], label))
+        rows.append(observe(f, kernel, label))
     return rows
 
 
@@ -191,7 +199,7 @@ def select(groups, w):
     candidates = []
     ideal = tuple(1.0 if k not in ("consecutive_failures", "seconds_since_last_success") else 0.0
                   for k in NAMES)
-    clean = Row((1.0, *ideal), False, 0.0, 0)
+    clean = Row((1.0, *ideal), False, 0.0, False, 0)
     bands = {low: [r for r in groups[SAT] if low <= r.x[QUEUE] < high]
              for low, high in BANDS}
     for knee in (0.10, 0.15, 0.20, 0.225, 0.25, 0.275, 0.30):
@@ -255,7 +263,7 @@ def experiment():
     global_rule = Rule(w, threshold(development, lambda r: dot(w, r.x)))
     candidate, feasible = select(development, w)
     del development
-    policies = {"published": lambda r: r.score >= 0.16,
+    policies = {"published": lambda r: r.published_alert,
                 "threshold_only": lambda r: r.score >= original_cut,
                 "refit_only": lambda r: priority(r, global_rule),
                 "candidate": lambda r: priority(r, candidate)}

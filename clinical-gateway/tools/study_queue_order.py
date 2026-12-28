@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import study_queue_priority as study  # noqa: E402
 
 WEIGHT_SOURCE = study.ROOT / "docs" / "queue-priority-results.json"
-REPORT_DIGEST = "121dd2361a1432fd836de3642017d6aca1ebaef0af81ee32ad180ef986de5176"
+REPORT_DIGEST = "41d3e2526af725c796410882018667a2498107c867f5cc615a6eb8b56cd6bc9e"
 WINDOW = 100
 TRIALS = 200
 FIRST_SEED = 285000
@@ -44,7 +44,9 @@ def order(rows, w, method):
         if (not math.isfinite(row.score) or not 0 <= row.score <= 1
                 or len(row.x) != len(w) or not all(math.isfinite(v) for v in row.x)):
             raise ValueError("Invalid comparison input")
-        if row.score >= 0.16:
+        if type(row.published_alert) is not bool:
+            raise ValueError("Missing original alert decision")
+        if row.published_alert:
             alerts.append(i)
 
     def key(i):
@@ -74,12 +76,7 @@ def batch(lane, index, generator, kernel):
         f = move(generator["_generate_features"](rng), rng)
         p = relabel(f, generator["_synthetic_label_probability"](f))
         outcome = int(rng.random() < p)
-        result = kernel.score(f)
-        if any(result["authority"].values()) or result["decision_threshold"] != 0.16:
-            raise ValueError("Changed authority or cutoff")
-        urgent = any(not f[k] for k in ("listener_running", "configuration_valid", "ledger_integrity_ok"))
-        rows.append(study.Row((1.0, *study.reference.normalize_features(f)), urgent,
-                              result["operator_attention_score"], outcome))
+        rows.append(study.observe(f, kernel, outcome))
     return rows
 
 
@@ -91,7 +88,7 @@ def trial(rows, w):
         raise ValueError("Mandatory priority group lost FIFO order")
     return {
         "alerts": len(baseline),
-        "missed_by_published_rule": sum(r.y for r in rows if r.score < 0.16),
+        "missed_by_published_rule": sum(r.y for r in rows if not r.published_alert),
         "urgent": len(urgent),
         "positive_alerts": sum(rows[i].y for i in baseline),
         "early": {b: {name: sum(rows[i].y for i in ids[:b]) for name, ids in orders.items()}
