@@ -361,7 +361,13 @@ def main(argv=None):
     sources = load_kernel_sources()
     inventory, coverage = collect_inventory(token)
     manifest = build_manifest(inventory, coverage, sources, authenticated=bool(token))
-    with output.open("x", encoding="utf-8") as handle:
+    # Limit access before the first byte is written. Preserve exclusive creation
+    # and the caller's umask. On Windows the enclosing directory must restrict ACLs.
+    mode = 0o600 if token else 0o666
+    with open(
+        output, "x", encoding="utf-8",
+        opener=lambda path, flags: os.open(path, flags, mode),
+    ) as handle:
         json.dump(manifest, handle, indent=1, sort_keys=True)
         handle.write("\n")
     print(json.dumps(manifest["counts"], indent=1))

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import io
 from email.message import Message
 from pathlib import Path
@@ -466,6 +467,25 @@ def test_authenticated_scope_and_private_visibility_retained():
     assert result["rows"][0]["private"] is True
     assert result["policy"]["artifact_equivalence"] == "NOT_CLAIMED"
     assert result["policy"]["reproducible_build"] == "NOT_CLAIMED"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file mode contract")
+def test_authenticated_inventory_is_created_owner_only(tmp_path, monkeypatch):
+    monkeypatch.setenv("SYNTHETIC_INVENTORY_TOKEN", "fixture")
+    monkeypatch.setattr(
+        estate, "collect_inventory",
+        lambda token: ({"model": [item(private=True)]}, coverage()),
+    )
+    output = tmp_path / "restricted.json"
+    previous = os.umask(0o022)
+    try:
+        assert estate.main([
+            "--output", str(output), "--token-env", "SYNTHETIC_INVENTORY_TOKEN",
+        ]) == 0
+    finally:
+        os.umask(previous)
+    assert output.stat().st_mode & 0o777 == 0o600
+    assert json.loads(output.read_text())["collection_scope"] == "TOKEN_VISIBLE"
 
 
 def test_existing_output_is_not_overwritten_or_fetched(tmp_path, monkeypatch):

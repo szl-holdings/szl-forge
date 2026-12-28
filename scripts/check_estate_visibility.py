@@ -17,6 +17,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -344,7 +345,13 @@ def main(argv=None):
             document["collection_scope"] = "UNKNOWN"
         if inventory_state not in ("COMPLETE_OBSERVED_SCOPE", "INCOMPLETE"):
             document["inventory_state"] = "UNKNOWN"
-    with receipt.open("x", encoding="utf-8") as handle:
+    # Limit access before the first byte is written. Preserve exclusive creation
+    # and the caller's umask. On Windows the enclosing directory must restrict ACLs.
+    mode = 0o600 if not args.counts_only else 0o666
+    with open(
+        receipt, "x", encoding="utf-8",
+        opener=lambda path, flags: os.open(path, flags, mode),
+    ) as handle:
         handle.write(json.dumps(document, indent=1, sort_keys=True) + "\n")
     print(json.dumps(document["counts"], indent=1))
     print(f"visibility receipt -> {receipt}")
