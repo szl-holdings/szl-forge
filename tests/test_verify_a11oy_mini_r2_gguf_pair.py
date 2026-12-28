@@ -6,6 +6,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 TOOL_PATH = Path(__file__).resolve().parents[1] / "tools" / "verify_a11oy_mini_r2_gguf_pair.py"
 SPEC = importlib.util.spec_from_file_location("verify_a11oy_mini_r2_gguf_pair", TOOL_PATH)
@@ -249,6 +250,28 @@ class VerifyPairTests(unittest.TestCase):
                 self.put(TOOL.CANONICAL[1], b"projector")
                 self.put(TOOL.AUXILIARY_MODEFILE, data)
                 self.assert_hold(TOOL.verify(self.model, self.gguf), "AUXILIARY_SIZE_UNSUPPORTED")
+
+    def test_partial_enumeration_does_not_qualify_complete_pair(self):
+        self.put(U_MODEL)
+        self.put(U_PROJ)
+        self.put("unexpected.gguf")
+        before = {p.name: (p.read_bytes(), p.stat().st_mtime_ns)
+                  for p in self.gguf.iterdir()}
+        calls = []
+
+        def interrupted(directory):
+            calls.append(directory)
+            yield directory / U_MODEL
+            yield directory / U_PROJ
+            raise PermissionError("synthetic incomplete listing")
+
+        with patch.object(Path, "iterdir", interrupted):
+            result = TOOL.verify(self.model, self.gguf)
+        self.assertEqual(calls, [self.gguf])
+        self.assert_hold(result, "INVALID_DIRECTORY")
+        after = {p.name: (p.read_bytes(), p.stat().st_mtime_ns)
+                 for p in self.gguf.iterdir()}
+        self.assertEqual(after, before)
 
     def test_more_than_256_entries_rejected(self):
         for index in range(TOOL.MAX_ENTRIES + 1):
