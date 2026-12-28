@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "spaces/oac-system-health-lab/**"
+      - "tools/oac_atlas/**"
       - ".github/workflows/oac-health-space.yml"
       - ".gitattributes"
   # Publishing is manual: the parent-atomic writer fails closed when its target
@@ -59,6 +60,8 @@ jobs:
           node-version: "22"
       - name: Run bounded server, source, publication and live-verifier contracts
         run: python -I -B -m unittest discover -s spaces/oac-system-health-lab/tests -p "test_*.py" -v
+      - name: Verify all 1764 synthetic atlas samples without publication
+        run: python -I -B tools/oac_atlas/test_atlas.py
       - name: Verify all three packaged artifacts against immutable Git source
         run: python -I -B spaces/oac-system-health-lab/verify_release.py --repository-root . --output oac-artifact-source-parity.json
 
