@@ -1,0 +1,277 @@
+{
+  "batches_per_scenario": 200,
+  "clinical_use_authorized": false,
+  "first_seed": 285000,
+  "live_decisions_modified": false,
+  "production_promotion_allowed": false,
+  "rows_per_batch": 100,
+  "scenarios": {
+    "concept_tls_weight_tripled": {
+      "alerts": 7370,
+      "missed_by_published_rule": 950,
+      "positive_alerts": 3521,
+      "prefix_comparison": {
+        "10": {
+          "batches_with_fewer_early_positives_than_published_score": 4,
+          "paired_batch_interval_95": [
+            3,
+            28
+          ],
+          "positive_alerts_reviewed": {
+            "arrival": 979,
+            "published_score": 1445,
+            "refit_score": 1461,
+            "urgent_first": 1419
+          },
+          "refit_minus_published_score": 16,
+          "slots_used": 2000
+        },
+        "25": {
+          "batches_with_fewer_early_positives_than_published_score": 21,
+          "paired_batch_interval_95": [
+            178,
+            249
+          ],
+          "positive_alerts_reviewed": {
+            "arrival": 2390,
+            "published_score": 2809,
+            "refit_score": 3023,
+            "urgent_first": 2665
+          },
+          "refit_minus_published_score": 214,
+          "slots_used": 5000
+        },
+        "50": {
+          "batches_with_fewer_early_positives_than_published_score": 0,
+          "paired_batch_interval_95": [
+            0,
+            0
+          ],
+          "positive_alerts_reviewed": {
+            "arrival": 3520,
+            "published_score": 3521,
+            "refit_score": 3521,
+            "urgent_first": 3520
+          },
+          "refit_minus_published_score": 0,
+          "slots_used": 7368
+        }
+      },
+      "urgent": 2298
+    },
+    "covariate_fault_heavy": {
+      "alerts": 11349,
+      "missed_by_published_rule": 514,
+      "positive_alerts": 5784,
+      "prefix_comparison": {
+        "10": {
+          "batches_with_fewer_early_positives_than_published_score": 0,
+          "paired_batch_interval_95": [
+            0,
+            0
+          ],
+          "positive_alerts_reviewed": {
+            "arrival": 1000,
+            "published_score": 1486,
+            "refit_score": 1486,
+            "urgent_first": 1486
+          },
+          "refit_minus_published_score": 0,
+          "slots_used": 2000
+        },
+        "25": {
+          "batches_with_fewer_early_positives_than_published_score": 1,
+          "paired_batch_interval_95": [
+            0,
+            9
+          ],
+          "positive_alerts_reviewed": {
+            "arrival": 2537,
+            "published_score": 3725,
+            "refit_score": 3729,
+            "urgent_first": 3701
+          },
+          "refit_minus_published_score": 4,
+          "slots_used": 5000
+        },
+        "50": {
+          "batches_with_fewer_early_positives_than_published_score": 41,
+          "paired_batch_interval_95": [
+            -20,
+            24
+          ],
+          "positive_alerts_reviewed": {
+            "arrival": 5052,
+            "published_score": 5577,
+            "refit_score": 5580,
+            "urgent_first": 5404
+          },
+          "refit_minus_published_score": 3,
+          "slots_used": 9956
+        }
+      },
+      "urgent": 5731
+    },
+    "covariate_long_outage_tail": {
+      "alerts": 7764,
+      "missed_by_published_rule": 1260,
+      "positive_alerts": 3635,
+      "prefix_comparison": {
+        "10": {
+          "batches_with_fewer_early_positives_than_published_score": 7,
+          "paired_batch_interval_95": [
+            -2,
+            19
+          ],
+          "positive_alerts_reviewed": {
+            "arrival": 929,
+            "published_score": 1560,
+            "refit_score": 1568,
+            "urgent_first": 1529
+          },
+          "refit_minus_published_score": 8,
+          "slots_used": 2000
+        },
+        "25": {
+          "batches_with_fewer_early_positives_than_published_score": 42,
+          "paired_batch_interval_95": [
+            77,
+            150
+          ],
+          "positive_alerts_reviewed": {
+            "arrival": 2377,
+            "published_score": 2927,
+            "refit_score": 3037,
+            "urgent_first": 2746
+          },
+          "refit_minus_published_score": 110,
+          "slots_used": 5000
+        },
+        "50": {
+          "batches_with_fewer_early_positives_than_published_score": 0,
+          "paired_batch_interval_95": [
+            0,
+            0
+          ],
+          "positive_alerts_reviewed": {
+            "arrival": 3633,
+            "published_score": 3635,
+            "refit_score": 3635,
+            "urgent_first": 3634
+          },
+          "refit_minus_published_score": 0,
+          "slots_used": 7759
+        }
+      },
+      "urgent": 2295
+    },
+    "covariate_queue_saturation": {
+      "alerts": 20000,
+      "missed_by_published_rule": 0,
+      "positive_alerts": 9963,
+      "prefix_comparison": {
+        "10": {
+          "batches_with_fewer_early_positives_than_published_score": 5,
+          "paired_batch_interval_95": [
+            -3,
+            13
+          ],
+          "positive_alerts_reviewed": {
+            "arrival": 995,
+            "published_score": 1874,
+            "refit_score": 1879,
+            "urgent_first": 1799
+          },
+          "refit_minus_published_score": 5,
+          "slots_used": 2000
+        },
+        "25": {
+          "batches_with_fewer_early_positives_than_published_score": 64,
+          "paired_batch_interval_95": [
+            -20,
+            46
+          ],
+          "positive_alerts_reviewed": {
+            "arrival": 2510,
+            "published_score": 4136,
+            "refit_score": 4148,
+            "urgent_first": 3331
+          },
+          "refit_minus_published_score": 12,
+          "slots_used": 5000
+        },
+        "50": {
+          "batches_with_fewer_early_positives_than_published_score": 38,
+          "paired_batch_interval_95": [
+            -19,
+            19
+          ],
+          "positive_alerts_reviewed": {
+            "arrival": 4989,
+            "published_score": 6927,
+            "refit_score": 6927,
+            "urgent_first": 5561
+          },
+          "refit_minus_published_score": 0,
+          "slots_used": 10000
+        }
+      },
+      "urgent": 2255
+    },
+    "fresh_seed_in_distribution": {
+      "alerts": 7472,
+      "missed_by_published_rule": 800,
+      "positive_alerts": 2899,
+      "prefix_comparison": {
+        "10": {
+          "batches_with_fewer_early_positives_than_published_score": 5,
+          "paired_batch_interval_95": [
+            -4,
+            13
+          ],
+          "positive_alerts_reviewed": {
+            "arrival": 751,
+            "published_score": 1418,
+            "refit_score": 1422,
+            "urgent_first": 1387
+          },
+          "refit_minus_published_score": 4,
+          "slots_used": 2000
+        },
+        "25": {
+          "batches_with_fewer_early_positives_than_published_score": 47,
+          "paired_batch_interval_95": [
+            -17,
+            34
+          ],
+          "positive_alerts_reviewed": {
+            "arrival": 1944,
+            "published_score": 2496,
+            "refit_score": 2504,
+            "urgent_first": 2294
+          },
+          "refit_minus_published_score": 8,
+          "slots_used": 5000
+        },
+        "50": {
+          "batches_with_fewer_early_positives_than_published_score": 0,
+          "paired_batch_interval_95": [
+            0,
+            0
+          ],
+          "positive_alerts_reviewed": {
+            "arrival": 2899,
+            "published_score": 2899,
+            "refit_score": 2899,
+            "urgent_first": 2899
+          },
+          "refit_minus_published_score": 0,
+          "slots_used": 7472
+        }
+      },
+      "urgent": 2336
+    }
+  },
+  "schema": "szl-oac/synthetic-alert-order/v1",
+  "source_sha256": "121dd2361a1432fd836de3642017d6aca1ebaef0af81ee32ad180ef986de5176"
+}

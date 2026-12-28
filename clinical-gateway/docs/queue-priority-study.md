@@ -20,6 +20,20 @@ These are experimental screening limits chosen for this study. No operational li
 
 From the clinical-gateway directory with a new output path, run `python -I -B tools/study_queue_priority.py --output queue-study.json`. The script verifies source digests, accepts no user records, makes no network calls, and writes one research report. The normal service and release tooling do not import it.
 
+## Measured outcomes
+
+The bounded priority rule removed the all-positive decision in each saturated queue band. It would also leave 1,317 simulated positives outside the priority set under saturation. **Keep it offline.** Its exploratory pass describes the limits fixed above. It provides no authority to change service behavior. The threshold-only and ordinary refit controls still marked every saturated example.
+
+| Scenario, 20,000 rows each | Published misses | Candidate misses | Published false positives | Candidate false positives | Candidate priority share |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original distribution | 802 | 623 | 4,600 | 6,990 | 50.80% |
+| Frequent faults | 579 | 394 | 5,507 | 7,844 | 69.27% |
+| Longer outages | 1,351 | 453 | 4,134 | 9,079 | 67.71% |
+| Queue saturation | 0 | 1,317 | 10,124 | 7,667 | 81.13% |
+| Higher TLS fault weight | 1,012 | 624 | 3,833 | 6,167 | 50.52% |
+
+At exactly full utilization, the candidate marked 1,067 of 1,255 examples and missed 117 of 912 positives. During longer outages the candidate issued 4,945 additional false positives. A site must determine what workload and missed-alert rates it can accept before an independent evaluation. The simulator cannot provide those limits.
+
 ## Separate ranking comparison
 
 The candidate passed the exploratory screen but is unsuitable as a replacement. On 20,000 saturation cases it would have missed 1,317 positives. During longer outages its false positives rose from 4,134 to 9,079. The [full first experiment](queue-priority-results.json) is fixed before the following comparison.
@@ -27,3 +41,7 @@ The candidate passed the exploratory screen but is unsuitable as a replacement. 
 A second experiment uses only the fitted weights to order already flagged rows. It leaves every original decision in place. Each of five scenarios uses 200 independently simulated, already available batches of 100 rows from fresh seeds starting at 285000. Review budgets of 10, 25 and 50 mean the first positions inspected, never a truncation. Compare arrival order, urgent cases first with stable arrival order, then two rankings for the remaining cases using the published score and refitted score respectively. Both rankings keep the urgent group first in original order.
 
 The main descriptive outcome is the number of simulated positives among the first 25 reviewed per batch under saturation. Compare the refitted ranking directly with the published score ranking under the same urgent-first rule. Include paired batch bootstrap intervals and counts of batches that got worse. The experiment models no service time, operator behavior, wall-clock delay or site distribution. Run `python -I -B tools/study_queue_order.py --output queue-order.json` from the same directory. The resulting order is never connected to the gateway.
+
+In the [second study](queue-order-results.json), the saturated batches contained 20,000 original alerts, with 9,963 simulated positives. Each ordering retained every alert. Across the first 25 positions of each batch, arrival order put 2,510 positives in the 5,000 review slots. Urgent-first ordering yielded 3,331. Sorting the remainder by published score yielded 4,136 and by refitted score 4,148. The paired interval for the 12 additional cases was −20 to +46, and 64 of 200 batches had fewer early positives with the refit. This comparison provides no clear advantage for retraining under saturation. It measures ordering only. The backlog and original alert count are unchanged.
+
+Neither approach is ready for live use. The next evaluation needs independent, permissioned telemetry with verified outcomes, sequence and arrival times, staffing capacity, service deadlines, and site-specific acceptance and rollback criteria.
