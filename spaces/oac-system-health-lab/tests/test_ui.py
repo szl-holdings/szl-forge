@@ -88,6 +88,7 @@ class BrowserScriptTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         report = json.loads(result.stdout)
         self.assertTrue(report["complete"])
+        self.assertEqual(report["cancelled_bodies"], 4)
         self.assertEqual(report["actual_backend_fixtures"], 2)
         self.assertGreaterEqual(report["malformed_contracts_rejected"], 85)
         self.assertGreaterEqual(report["interaction_checks"], 15)

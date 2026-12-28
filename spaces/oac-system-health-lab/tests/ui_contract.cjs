@@ -159,6 +159,45 @@ async function main() {
   rejectScore("missing contribution", value => {delete value.advisory.normalized_feature_contributions.queue_utilization;});
   rejectScore("extra contribution", value => {value.advisory.normalized_feature_contributions.patient = 0;});
 
+  // Keep the body open after each invalid prefix. A reader lock leak or a
+  // stalled cancel would otherwise retain the response beyond the refusal.
+  let cancelledBodies = 0;
+  for (const [status, type, parts, expected] of [
+    [503, "application/json", [], /unavailable/],
+    [200, "text/html", [], /invalid response/],
+    [200, "application/json", [new Uint8Array([255])], /encoded data|utf-8/i],
+    [200, "application/json", [new Uint8Array(65536), new Uint8Array(1)], /exceeded the preview limit/]
+  ]) {
+    let cancellations = 0;
+    const stream = new ReadableStream({
+      start(controller) {for (const bytes of parts) controller.enqueue(bytes);},
+      cancel() {cancellations += 1; return new Promise(() => {});}
+    });
+    queuedBody = stream;
+    queuedStatus = status;
+    queuedContentType = type;
+    const before = requests.length;
+    let timeout;
+    try {
+      await assert.rejects(Promise.race([
+        run('requestJSON("/api/v1/identity")'),
+        new Promise((_, reject) => {
+          timeout = setTimeout(() => reject(new Error("hung waiting for cancellation")), 2000);
+        })
+      ]), expected);
+      assert.equal(requests.length, before + 1, "one attempt only");
+      assert.equal(cancellations, 1, "exactly one cancellation");
+      assert.equal(stream.locked, false, "no reader retained");
+      assert.equal(requests.at(-1).options.signal.aborted, true, "fetch released");
+      cancelledBodies += 1;
+    } finally {
+      clearTimeout(timeout);
+      queuedBody = null;
+      queuedStatus = 200;
+      queuedContentType = "application/json";
+    }
+  }
+
   let interactions = 0;
   function check(actual, expected, label) {assert.equal(actual, expected, label); interactions += 1;}
   for (const name of ["healthy", "degraded"]) {
@@ -295,7 +334,17 @@ async function main() {
 
   await elements.get("preset-healthy").listeners.click();
   queuedResponse = fixtures.v2_healthy;
-  await elements.get("v2-score").listeners.click();
+  const callsBeforeV2 = requests.length;
+  const v2Pending = elements.get("v2-score").listeners.click();
+  // Dispatch handlers directly, before fetch resolves, so this exercises the
+  // guards independently of the browser's disabled-button behavior.
+  const overlappingScore = elements.get("score-form").listeners.submit({preventDefault() {}});
+  const overlappingRefresh = elements.get("refresh-identity").listeners.click();
+  elements.get("preset-degraded").listeners.click();
+  checkV2(requests.length, callsBeforeV2 + 1, "v2 blocks concurrent v1 requests");
+  checkV2(elements.get("queue_utilization").value, "0.08", "pending v2 protects inputs");
+  await Promise.all([v2Pending, overlappingScore, overlappingRefresh]);
+  checkV2(requests.at(-1).options.signal.aborted, false, "successful request untouched");
   checkV2(requests.at(-1).path, "/api/v2/score", "v2 uses its distinct score route");
   checkV2(requests.at(-1).options.headers["X-SZL-Preview"], "1", "v2 request stays preview-only");
   assert.deepEqual(JSON.parse(requests.at(-1).options.body), {features:fixtures.healthy_features});
@@ -327,6 +376,6 @@ async function main() {
   await elements.get("v2-score").listeners.click();
   checkV2(elements.get("v2-score").disabled, true, "non-JSON v2 response disables scoring");
   checkV2(elements.get("score-button").disabled, false, "v1 remains available after v2 transport refusal");
-  console.log(JSON.stringify({complete:true, actual_backend_fixtures:2, malformed_contracts_rejected:rejected, interaction_checks:interactions, actual_v2_backend_fixtures:3, v2_malformed_contracts_rejected:v2Rejected, v2_interaction_checks:v2Interactions, scope:"LOCAL_SCRIPT_CONTRACT_ONLY"}));
+  console.log(JSON.stringify({complete:true, cancelled_bodies:cancelledBodies, actual_backend_fixtures:2, malformed_contracts_rejected:rejected, interaction_checks:interactions, actual_v2_backend_fixtures:3, v2_malformed_contracts_rejected:v2Rejected, v2_interaction_checks:v2Interactions, scope:"LOCAL_SCRIPT_CONTRACT_ONLY"}));
 }
 main().catch(error => {console.error(error.stack); process.exitCode = 1;});
