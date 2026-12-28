@@ -87,6 +87,28 @@ class HandlerBoundaryTests(unittest.TestCase):
         for key, value in self.original.items():
             setattr(api.OACStackHandler, key, value)
 
+    def test_stop_replies_conflict_until_transport_drains(self) -> None:
+        from oac_live_transport_bridge import TransportDrainPending
+
+        kernel = ClinicalKernel(self.state, data_root=self.root)
+        runtime = mock.Mock()
+        runtime.stop.side_effect = [TransportDrainPending("pending"), _Status(), None]
+        with mock.patch.object(kernel, "_transport_runtime", return_value=runtime):
+            for expected, code in ((409, "TRANSPORT_DRAIN_PENDING"), (200, None), (404, "TRANSPORT_NOT_FOUND")):
+                encoded = json.dumps({"transport_id": "test-transport"}).encode()
+                handler, _, statuses = _bare_handler("/api/transport/stop")
+                handler.headers = {
+                    "Authorization": "Bearer correct-secret",
+                    "Content-Length": str(len(encoded)),
+                }
+                handler.rfile = BytesIO(encoded)
+                with mock.patch.object(handler, "kernel", return_value=kernel):
+                    handler.do_POST()
+                payload = json.loads(handler.wfile.getvalue())
+                self.assertEqual(statuses, [expected])
+                self.assertEqual(payload.get("code"), code)
+                self.assertIs(payload["ok"], expected == 200)
+
     def test_bearer_authentication_is_constant_time_admission_boundary(self) -> None:
         handler, _headers, _statuses = _bare_handler()
         self.assertFalse(handler._authorized())
@@ -489,6 +511,22 @@ class IntegrationNormalizationTests(unittest.TestCase):
         self.assertIn("Server configured (locked)", html)
         self.assertNotIn("state_dir", html)
         self.assertNotIn("stateQuery", html)
+
+    def test_model_panel_verifies_answers_before_display(self) -> None:
+        artifacts = FRONTEND.parent / "operational-model" / "artifacts"
+        kernel = OperationalHealthKernel(artifacts / "model.json", artifacts / "model-receipt.json")
+        features = dict(
+            listener_running=True, tls_enabled=True, peer_allowlist_configured=True,
+            queue_utilization=0.0, consecutive_failures=0, seconds_since_last_success=0,
+            ledger_integrity_ok=True, configuration_valid=True,
+        )
+        healthy = kernel.score(features)
+        attention = kernel.score(dict(features, listener_running=False, queue_utilization=1.0,
+                                      consecutive_failures=20, seconds_since_last_success=86400))
+        subprocess.run(
+            ["node", str(Path(__file__).with_name("gateway_advisory.cjs"))],
+            input=json.dumps([healthy, attention]), text=True, check=True, timeout=15,
+        )
 
     def test_packaged_ui_wires_only_typed_operational_model_inputs(self) -> None:
         html = (

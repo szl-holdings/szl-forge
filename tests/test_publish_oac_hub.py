@@ -529,6 +529,18 @@ def test_expected_delta_refuses_a_hub_that_drifted_from_the_base() -> None:
     assert report["expected_delta_since"]["hub_drift"] == ["README.md"]
 
 
+def test_v2_owner_classification_is_metadata_and_disclosures_remain_visible():
+    card = (ROOT / V2_MODEL.staged_dir / "README.md").read_text(encoding="utf-8")
+    _, header, body = card.split("---\n", 2)
+    tags = yaml.safe_load(header)["tags"]
+    assert tags.count("szl-kind:card-only") == 1
+    assert tags.count("szl-audit:2026-12-21") == 1
+    # These lines must appear in the visible body before any HTML comments.
+    visible = body.split("<!-- SZL-NATIVE-PRESENTATION", 1)[0].splitlines()
+    assert sum(line.startswith("> **What this repository is (audited 2026-12-21).**") for line in visible) == 1
+    assert sum(line.startswith("> DISCLAIMER (LAP282, estate policy):") for line in visible) == 1
+
+
 def v2_transition(*, remove_notice=False, alter_artifact=False):
     notice = b"> DISCLAIMER (LAP282, estate policy): Keep this."
     prior = package(V2_MODEL, **{"README.md": NEW_CARD})

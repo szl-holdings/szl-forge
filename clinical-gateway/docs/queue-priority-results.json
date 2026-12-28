@@ -1,0 +1,694 @@
+{
+  "candidate": {
+    "age_floor": 0.1,
+    "cutoff": -2.7110672536618656,
+    "queue_knee": 0.2,
+    "weights": [
+      9.958151439981691,
+      -3.091029905265853,
+      -1.66592576104369,
+      -1.1967702374629963,
+      4.044084824229556,
+      2.661186913846786,
+      2.0215889489100025,
+      -4.146353665128309,
+      -3.384812328012795
+    ]
+  },
+  "clinical_use_authorized": false,
+  "coefficient_order": [
+    "intercept",
+    "listener_running",
+    "tls_enabled",
+    "peer_allowlist_configured",
+    "queue_utilization",
+    "consecutive_failures",
+    "seconds_since_last_success",
+    "ledger_integrity_ok",
+    "configuration_valid"
+  ],
+  "feasible_candidates": 21,
+  "input_sha256": {
+    "operational-model/artifacts/model-receipt.json": "d38d16799ec65ef9fa1d55535e92577b0d38aade83ffb257522a032404cb7026",
+    "operational-model/artifacts/model.json": "f111b7fc65db561c80763b25e538366a19bed18526ca881915777487935d9557",
+    "src/oac_operational_health.py": "5e06ddffce9615a12c351e9926e24fefa142c920017b9dc844c584c58517202e",
+    "tools/evaluate_operational_health_model.py": "298cb0ac4cab577e49d31c7230e52fcef0cedcededfeea770f1cbc9cb2de45aa",
+    "tools/train_operational_health_model.py": "b58db16cfae3b338d3cb22ecdc4d61db15e7b6f738651f9bae4ac31f5dccb0b1"
+  },
+  "live_decisions_modified": false,
+  "production_promotion_allowed": false,
+  "refit_only": {
+    "age_floor": 1.0,
+    "cutoff": -2.080757340591476,
+    "queue_knee": 1.0,
+    "weights": [
+      9.958151439981691,
+      -3.091029905265853,
+      -1.66592576104369,
+      -1.1967702374629963,
+      4.044084824229556,
+      2.661186913846786,
+      2.0215889489100025,
+      -4.146353665128309,
+      -3.384812328012795
+    ]
+  },
+  "rows_per_seed": 1000,
+  "saturation_by_utilization": [
+    {
+      "false_positive_rate": 0.7456302966101694,
+      "lower": 0.5,
+      "miss_rate": 0.13219457853694763,
+      "priority_rate": 0.7964909568712321,
+      "seed_interval_95": {
+        "false_positive_rate": [
+          0.7355130249867092,
+          0.7552550542241264
+        ],
+        "miss_rate": [
+          0.12180563327737362,
+          0.14185054700537733
+        ],
+        "priority_rate": [
+          0.7875279771552057,
+          0.8048097128181182
+        ]
+      },
+      "tp_fp_tn_fn": [
+        4674,
+        5631,
+        1921,
+        712
+      ],
+      "upper_exclusive": 0.75
+    },
+    {
+      "false_positive_rate": 0.7878787878787878,
+      "lower": 0.75,
+      "miss_rate": 0.14296784192173576,
+      "priority_rate": 0.8287875315150126,
+      "seed_interval_95": {
+        "false_positive_rate": [
+          0.7713029136888401,
+          0.802019068984857
+        ],
+        "miss_rate": [
+          0.1267605633802817,
+          0.15943142527852477
+        ],
+        "priority_rate": [
+          0.8158803222094362,
+          0.8396182495344506
+        ]
+      },
+      "tp_fp_tn_fn": [
+        2212,
+        1404,
+        378,
+        369
+      ],
+      "upper_exclusive": 0.9
+    },
+    {
+      "false_positive_rate": 0.8053691275167785,
+      "lower": 0.9,
+      "miss_rate": 0.119358074222668,
+      "priority_rate": 0.8573407202216067,
+      "seed_interval_95": {
+        "false_positive_rate": [
+          0.7777777777777778,
+          0.8310502283105022
+        ],
+        "miss_rate": [
+          0.10181451612903226,
+          0.13686313686313686
+        ],
+        "priority_rate": [
+          0.8419928825622776,
+          0.8722653493295696
+        ]
+      },
+      "tp_fp_tn_fn": [
+        878,
+        360,
+        87,
+        119
+      ],
+      "upper_exclusive": 1.0
+    },
+    {
+      "false_positive_rate": 0.793002915451895,
+      "lower": 1.0,
+      "miss_rate": 0.12828947368421054,
+      "priority_rate": 0.850199203187251,
+      "seed_interval_95": {
+        "false_positive_rate": [
+          0.7611940298507462,
+          0.8237082066869301
+        ],
+        "miss_rate": [
+          0.11391018619934283,
+          0.1406761177753544
+        ],
+        "priority_rate": [
+          0.8388185654008439,
+          0.8615263571990559
+        ]
+      },
+      "tp_fp_tn_fn": [
+        795,
+        272,
+        71,
+        117
+      ],
+      "upper_exclusive": 1.01
+    }
+  ],
+  "schema": "szl-oac/queue-priority-study/v1",
+  "scope": "synthetic_only",
+  "script_sha256": "fbf123f679a6e4fef37721b60ff5aeee1ef4ecd3893126ebee6a28b60d34292e",
+  "seed_start": {
+    "calibrate": 282000,
+    "fit": 281000,
+    "test": 283000
+  },
+  "seeds_per_scenario": {
+    "calibrate": 8,
+    "fit": 6,
+    "test": 20
+  },
+  "synthetic_screen_passed": true,
+  "test": {
+    "concept_tls_weight_tripled": {
+      "candidate": {
+        "false_positive_rate": 0.3994429691042166,
+        "miss_rate": 0.13681210260907695,
+        "priority_rate": 0.5052,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.39102104645859126,
+            0.4077982241667739
+          ],
+          "miss_rate": [
+            0.1278114186851211,
+            0.14525757240769402
+          ],
+          "priority_rate": [
+            0.49825,
+            0.51235
+          ]
+        },
+        "tp_fp_tn_fn": [
+          3937,
+          6167,
+          9272,
+          624
+        ]
+      },
+      "published": {
+        "false_positive_rate": 0.24826737482997605,
+        "miss_rate": 0.2218811664108748,
+        "priority_rate": 0.3691,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.24401604347263553,
+            0.2524021409685948
+          ],
+          "miss_rate": [
+            0.21204819277108433,
+            0.23166447079490557
+          ],
+          "priority_rate": [
+            0.3642,
+            0.3735
+          ]
+        },
+        "tp_fp_tn_fn": [
+          3549,
+          3833,
+          11606,
+          1012
+        ]
+      },
+      "refit_only": {
+        "false_positive_rate": 0.29982511820713775,
+        "miss_rate": 0.14821311115983338,
+        "priority_rate": 0.4257,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.2950039133837725,
+            0.30475513632252227
+          ],
+          "miss_rate": [
+            0.1407745865970409,
+            0.15546858012611436
+          ],
+          "priority_rate": [
+            0.4205,
+            0.43055
+          ]
+        },
+        "tp_fp_tn_fn": [
+          3885,
+          4629,
+          10810,
+          676
+        ]
+      },
+      "threshold_only": {
+        "false_positive_rate": 0.35313167951292185,
+        "miss_rate": 0.1409778557333918,
+        "priority_rate": 0.4685,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.3470021344026906,
+            0.359104847654466
+          ],
+          "miss_rate": [
+            0.13228987993138935,
+            0.14953683281870314
+          ],
+          "priority_rate": [
+            0.46195,
+            0.47445
+          ]
+        },
+        "tp_fp_tn_fn": [
+          3918,
+          5452,
+          9987,
+          643
+        ]
+      }
+    },
+    "covariate_fault_heavy": {
+      "candidate": {
+        "false_positive_rate": 0.5768919614620872,
+        "miss_rate": 0.06153365609870373,
+        "priority_rate": 0.69265,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.5674384417493569,
+            0.5859820700896495
+          ],
+          "miss_rate": [
+            0.05668210122944276,
+            0.06632975363234365
+          ],
+          "priority_rate": [
+            0.68515,
+            0.70055
+          ]
+        },
+        "tp_fp_tn_fn": [
+          6009,
+          7844,
+          5753,
+          394
+        ]
+      },
+      "published": {
+        "false_positive_rate": 0.4050158123115393,
+        "miss_rate": 0.09042636264251132,
+        "priority_rate": 0.56655,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.3971256782519431,
+            0.41285483159288133
+          ],
+          "miss_rate": [
+            0.08558417085427136,
+            0.09479931282211464
+          ],
+          "priority_rate": [
+            0.55975,
+            0.57315
+          ]
+        },
+        "tp_fp_tn_fn": [
+          5824,
+          5507,
+          8090,
+          579
+        ]
+      },
+      "refit_only": {
+        "false_positive_rate": 0.44274472310068397,
+        "miss_rate": 0.07840074964860222,
+        "priority_rate": 0.59605,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.43444616405040903,
+            0.45193434935521687
+          ],
+          "miss_rate": [
+            0.07379612257661038,
+            0.08293213231868303
+          ],
+          "priority_rate": [
+            0.58915,
+            0.6034
+          ]
+        },
+        "tp_fp_tn_fn": [
+          5901,
+          6020,
+          7577,
+          502
+        ]
+      },
+      "threshold_only": {
+        "false_positive_rate": 0.5193057292049716,
+        "miss_rate": 0.06309542401999063,
+        "priority_rate": 0.653,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.5091975082447783,
+            0.5295595625184747
+          ],
+          "miss_rate": [
+            0.05817610062893082,
+            0.06774295663184553
+          ],
+          "priority_rate": [
+            0.6451,
+            0.6612
+          ]
+        },
+        "tp_fp_tn_fn": [
+          5999,
+          7061,
+          6536,
+          404
+        ]
+      }
+    },
+    "covariate_long_outage_tail": {
+      "candidate": {
+        "false_positive_rate": 0.6018960487934235,
+        "miss_rate": 0.09214808787632221,
+        "priority_rate": 0.6771,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.5948806137972088,
+            0.6091060152874709
+          ],
+          "miss_rate": [
+            0.08182549256131885,
+            0.10186513629842181
+          ],
+          "priority_rate": [
+            0.67105,
+            0.68375
+          ]
+        },
+        "tp_fp_tn_fn": [
+          4463,
+          9079,
+          6005,
+          453
+        ]
+      },
+      "published": {
+        "false_positive_rate": 0.2740652346857597,
+        "miss_rate": 0.2748169243287225,
+        "priority_rate": 0.38495,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.2653142402545744,
+            0.2825741525423729
+          ],
+          "miss_rate": [
+            0.26241569589209074,
+            0.2863372093023256
+          ],
+          "priority_rate": [
+            0.377,
+            0.39235
+          ]
+        },
+        "tp_fp_tn_fn": [
+          3565,
+          4134,
+          10950,
+          1351
+        ]
+      },
+      "refit_only": {
+        "false_positive_rate": 0.49854150092813576,
+        "miss_rate": 0.11574450772986168,
+        "priority_rate": 0.59335,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.4911254404041747,
+            0.5058831350129629
+          ],
+          "miss_rate": [
+            0.10686095931997572,
+            0.12547834843907352
+          ],
+          "priority_rate": [
+            0.5874,
+            0.60025
+          ]
+        },
+        "tp_fp_tn_fn": [
+          4347,
+          7520,
+          7564,
+          569
+        ]
+      },
+      "threshold_only": {
+        "false_positive_rate": 0.3939936356404137,
+        "miss_rate": 0.1922294548413344,
+        "priority_rate": 0.4957,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.38549820883640706,
+            0.40221279978799523
+          ],
+          "miss_rate": [
+            0.1835030549898167,
+            0.20170691090757703
+          ],
+          "priority_rate": [
+            0.4896,
+            0.5016
+          ]
+        },
+        "tp_fp_tn_fn": [
+          3971,
+          5943,
+          9141,
+          945
+        ]
+      }
+    },
+    "covariate_queue_saturation": {
+      "candidate": {
+        "false_positive_rate": 0.7573093638877914,
+        "miss_rate": 0.1333535844471446,
+        "priority_rate": 0.8113,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.7491046557898926,
+            0.7651500294175329
+          ],
+          "miss_rate": [
+            0.1279539486972329,
+            0.13856342333163527
+          ],
+          "priority_rate": [
+            0.80645,
+            0.81635
+          ]
+        },
+        "tp_fp_tn_fn": [
+          8559,
+          7667,
+          2457,
+          1317
+        ]
+      },
+      "published": {
+        "false_positive_rate": 1.0,
+        "miss_rate": 0.0,
+        "priority_rate": 1.0,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            1.0,
+            1.0
+          ],
+          "miss_rate": [
+            0.0,
+            0.0
+          ],
+          "priority_rate": [
+            1.0,
+            1.0
+          ]
+        },
+        "tp_fp_tn_fn": [
+          9876,
+          10124,
+          0,
+          0
+        ]
+      },
+      "refit_only": {
+        "false_positive_rate": 1.0,
+        "miss_rate": 0.0,
+        "priority_rate": 1.0,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            1.0,
+            1.0
+          ],
+          "miss_rate": [
+            0.0,
+            0.0
+          ],
+          "priority_rate": [
+            1.0,
+            1.0
+          ]
+        },
+        "tp_fp_tn_fn": [
+          9876,
+          10124,
+          0,
+          0
+        ]
+      },
+      "threshold_only": {
+        "false_positive_rate": 1.0,
+        "miss_rate": 0.0,
+        "priority_rate": 1.0,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            1.0,
+            1.0
+          ],
+          "miss_rate": [
+            0.0,
+            0.0
+          ],
+          "priority_rate": [
+            1.0,
+            1.0
+          ]
+        },
+        "tp_fp_tn_fn": [
+          9876,
+          10124,
+          0,
+          0
+        ]
+      }
+    },
+    "fresh_seed_in_distribution": {
+      "candidate": {
+        "false_positive_rate": 0.4312951193928549,
+        "miss_rate": 0.1642499340891115,
+        "priority_rate": 0.508,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.4236076885165106,
+            0.43927585148818654
+          ],
+          "miss_rate": [
+            0.15446500402252614,
+            0.1733681462140992
+          ],
+          "priority_rate": [
+            0.50205,
+            0.51445
+          ]
+        },
+        "tp_fp_tn_fn": [
+          3170,
+          6990,
+          9217,
+          623
+        ]
+      },
+      "published": {
+        "false_positive_rate": 0.2838279755661134,
+        "miss_rate": 0.21144213023991562,
+        "priority_rate": 0.37955,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.27829634666501823,
+            0.28913056911573876
+          ],
+          "miss_rate": [
+            0.20266311584553928,
+            0.22058033315421816
+          ],
+          "priority_rate": [
+            0.3747,
+            0.38465
+          ]
+        },
+        "tp_fp_tn_fn": [
+          2991,
+          4600,
+          11607,
+          802
+        ]
+      },
+      "refit_only": {
+        "false_positive_rate": 0.3476275683346702,
+        "miss_rate": 0.17664118112312155,
+        "priority_rate": 0.43785,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.3390836579484326,
+            0.3556457065584855
+          ],
+          "miss_rate": [
+            0.1667112657211667,
+            0.18674232654114006
+          ],
+          "priority_rate": [
+            0.43145,
+            0.44405
+          ]
+        },
+        "tp_fp_tn_fn": [
+          3123,
+          5634,
+          10573,
+          670
+        ]
+      },
+      "threshold_only": {
+        "false_positive_rate": 0.39822299006602085,
+        "miss_rate": 0.1479040337463749,
+        "priority_rate": 0.4843,
+        "seed_interval_95": {
+          "false_positive_rate": [
+            0.3906336768063183,
+            0.4058675195276462
+          ],
+          "miss_rate": [
+            0.1393312101910828,
+            0.15716162943495401
+          ],
+          "priority_rate": [
+            0.47865,
+            0.4901
+          ]
+        },
+        "tp_fp_tn_fn": [
+          3232,
+          6454,
+          9753,
+          561
+        ]
+      }
+    }
+  },
+  "threshold_only": 0.149307763117
+}
