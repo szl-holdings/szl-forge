@@ -19,3 +19,11 @@ These are experimental screening limits chosen for this study. No operational li
 ## Reproduce
 
 From the clinical-gateway directory with a new output path, run `python -I -B tools/study_queue_priority.py --output queue-study.json`. The script verifies source digests, accepts no user records, makes no network calls, and writes one research report. The normal service and release tooling do not import it.
+
+## Separate ranking comparison
+
+The candidate passed the exploratory screen but is unsuitable as a replacement. On 20,000 saturation cases it would have missed 1,317 positives. During longer outages its false positives rose from 4,134 to 9,079. The [full first experiment](queue-priority-results.json) is fixed before the following comparison.
+
+A second experiment uses only the fitted weights to order already flagged rows. It leaves every original decision in place. Each of five scenarios uses 200 independently simulated, already available batches of 100 rows from fresh seeds starting at 285000. Review budgets of 10, 25 and 50 mean the first positions inspected, never a truncation. Compare arrival order, urgent cases first with stable arrival order, then two rankings for the remaining cases using the published score and refitted score respectively. Both rankings keep the urgent group first in original order.
+
+The main descriptive outcome is the number of simulated positives among the first 25 reviewed per batch under saturation. Compare the refitted ranking directly with the published score ranking under the same urgent-first rule. Include paired batch bootstrap intervals and counts of batches that got worse. The experiment models no service time, operator behavior, wall-clock delay or site distribution. Run `python -I -B tools/study_queue_order.py --output queue-order.json` from the same directory. The resulting order is never connected to the gateway.
