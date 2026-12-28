@@ -2,14 +2,14 @@
   "schema": "szl.oac-v2-reviewed-card-parent/v1",
   "profile": "oac-v2-model",
   "target": "SZLHOLDINGS/oac-ops-health-v2",
-  "observed_at": "2026-12-20T23:27:30Z",
-  "reviewed_parent": "8df75670335f0dbc58e5926560f7404af7aff1b9",
-  "previous_expected_parent": "01928dbd94c8d79ea603b4c403425e692a66aaa9",
+  "observed_at": "2026-12-27T00:09:19Z",
+  "reviewed_parent": "bfd93a124bf0772d51a2dd39c217fc05fba0dda9",
+  "previous_expected_parent": "7a5a943a81fbcf88a271379e696d17ded04c0ea6",
   "permitted_delta": [
     "README.md"
   ],
-  "source_revision": "b1baf976f40f0fda7232a782b0bf5f926e787ae8",
-  "note": "Read-only HF tree inspection at the observed parent shows the complete seven-file package matching the protected-main v2 staged bytes. This record binds the current parent and source bytes for the guarded dry-run. No Hub write, visibility change, model-byte change, or receipt-byte change is authorized by this record.",
+  "source_revision": "d60ee483275f873d16f36b9f53d01d6c88464b5a",
+  "note": "Observed Hub and protected-main packages differ only at README.md. This proposed evidence requires review before use. It grants no publication, visibility change or operational authority.",
   "live_inventory": [
     ".gitattributes",
     "LICENSE",
@@ -22,84 +22,84 @@
   "files": [
     {
       "kind": "live",
-      "revision": "8df75670335f0dbc58e5926560f7404af7aff1b9",
+      "revision": "bfd93a124bf0772d51a2dd39c217fc05fba0dda9",
       "path": "LICENSE",
       "bytes": 11346,
       "sha256": "145a78cf10c6cfd87e99b94dd7ede2839a9103ba2293e287ed5fdc1674f81ac6"
     },
     {
       "kind": "live",
-      "revision": "8df75670335f0dbc58e5926560f7404af7aff1b9",
+      "revision": "bfd93a124bf0772d51a2dd39c217fc05fba0dda9",
       "path": "README.md",
-      "bytes": 24884,
-      "sha256": "6ae25e7b17db25cb0fc8121a5c0c232ac25bacaf53c3388ec08ac2b45a88efd3"
+      "bytes": 26364,
+      "sha256": "c4df7e9e60e4e2e5d6891cdce371f2f8c5c253f0af36c380ae6e1af549ac1b38"
     },
     {
       "kind": "live",
-      "revision": "8df75670335f0dbc58e5926560f7404af7aff1b9",
+      "revision": "bfd93a124bf0772d51a2dd39c217fc05fba0dda9",
       "path": "artifact_receipt.json",
       "bytes": 1715,
       "sha256": "442486a3b451f0ad765aac253830cdc5455bad3a34186b4cf73388cf207056f2"
     },
     {
       "kind": "live",
-      "revision": "8df75670335f0dbc58e5926560f7404af7aff1b9",
+      "revision": "bfd93a124bf0772d51a2dd39c217fc05fba0dda9",
       "path": "example_input.json",
       "bytes": 270,
       "sha256": "afa7c8e5081c682877ad489259592951f854ba2558d409fdcf071ba845d4fb63"
     },
     {
       "kind": "live",
-      "revision": "8df75670335f0dbc58e5926560f7404af7aff1b9",
+      "revision": "bfd93a124bf0772d51a2dd39c217fc05fba0dda9",
       "path": "model.json",
       "bytes": 3572,
       "sha256": "b830a5edca271d667ab09b378dd5d3ab505d71a7e3451de8d9ca2bacfeed977c"
     },
     {
       "kind": "live",
-      "revision": "8df75670335f0dbc58e5926560f7404af7aff1b9",
+      "revision": "bfd93a124bf0772d51a2dd39c217fc05fba0dda9",
       "path": "ops_health.py",
       "bytes": 37428,
       "sha256": "b0a64ff3f26ea284b0588de351ed7795a6089203b35fded0e7d82cbd4871aed9"
     },
     {
       "kind": "source",
-      "revision": "b1baf976f40f0fda7232a782b0bf5f926e787ae8",
+      "revision": "d60ee483275f873d16f36b9f53d01d6c88464b5a",
       "path": "LICENSE",
       "bytes": 11346,
       "sha256": "145a78cf10c6cfd87e99b94dd7ede2839a9103ba2293e287ed5fdc1674f81ac6"
     },
     {
       "kind": "source",
-      "revision": "b1baf976f40f0fda7232a782b0bf5f926e787ae8",
+      "revision": "d60ee483275f873d16f36b9f53d01d6c88464b5a",
       "path": "README.md",
       "bytes": 24884,
       "sha256": "6ae25e7b17db25cb0fc8121a5c0c232ac25bacaf53c3388ec08ac2b45a88efd3"
     },
     {
       "kind": "source",
-      "revision": "b1baf976f40f0fda7232a782b0bf5f926e787ae8",
+      "revision": "d60ee483275f873d16f36b9f53d01d6c88464b5a",
       "path": "artifact_receipt.json",
       "bytes": 1715,
       "sha256": "442486a3b451f0ad765aac253830cdc5455bad3a34186b4cf73388cf207056f2"
     },
     {
       "kind": "source",
-      "revision": "b1baf976f40f0fda7232a782b0bf5f926e787ae8",
+      "revision": "d60ee483275f873d16f36b9f53d01d6c88464b5a",
       "path": "example_input.json",
       "bytes": 270,
       "sha256": "afa7c8e5081c682877ad489259592951f854ba2558d409fdcf071ba845d4fb63"
     },
     {
       "kind": "source",
-      "revision": "b1baf976f40f0fda7232a782b0bf5f926e787ae8",
+      "revision": "d60ee483275f873d16f36b9f53d01d6c88464b5a",
       "path": "model.json",
       "bytes": 3572,
       "sha256": "b830a5edca271d667ab09b378dd5d3ab505d71a7e3451de8d9ca2bacfeed977c"
     },
     {
       "kind": "source",
-      "revision": "b1baf976f40f0fda7232a782b0bf5f926e787ae8",
+      "revision": "d60ee483275f873d16f36b9f53d01d6c88464b5a",
       "path": "ops_health.py",
       "bytes": 37428,
       "sha256": "b0a64ff3f26ea284b0588de351ed7795a6089203b35fded0e7d82cbd4871aed9"
