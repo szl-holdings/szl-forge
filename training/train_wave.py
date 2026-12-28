@@ -13,6 +13,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -64,7 +65,13 @@ def _checkpoint_manifests():
     return module
 
 
-def _select_resume_checkpoint(out: Path, resume_from_checkpoint) -> Path | None:
+def _select_resume_checkpoint(
+    out: Path,
+    resume_from_checkpoint,
+    *,
+    job_id: str | None = None,
+    recipe_sha256: str | None = None,
+) -> Path | None:
     """Resume only from the committed, hash-verified checkpoint pointer.
 
     The numerically greatest directory name is not a resume identity. A
@@ -72,13 +79,49 @@ def _select_resume_checkpoint(out: Path, resume_from_checkpoint) -> Path | None:
     """
     if not resume_from_checkpoint:
         return None
-    selected, reason = _checkpoint_manifests().select_verified_resume(Path(out))
+    selected, reason = _checkpoint_manifests().select_verified_resume(
+        Path(out), job_id=job_id, recipe_sha256=recipe_sha256
+    )
     if selected is not None:
         return selected
     if reason == "NO_CHECKPOINT" and resume_from_checkpoint == "best-effort":
         print("resume best-effort: no checkpoint-*; starting a separate fresh run")
         return None
     fail_closed(f"RESUME_CHECKPOINT_UNVERIFIED: {reason}")
+
+
+def _configure_checkpointing(trainer, args: dict, config: dict) -> Path | None:
+    """Use one launch identity for both checkpoint saves and resume verification."""
+    from transformers import TrainerCallback
+
+    out = Path(args["out"])
+    job_id = out.name
+    recipe_sha256 = hashlib.sha256(
+        json.dumps(config, sort_keys=True, default=str).encode()
+    ).hexdigest()
+
+    class _CheckpointManifestCallback(TrainerCallback):
+        def on_save(self, args_, state, control, **kwargs):
+            checkpoint = Path(args_.output_dir) / f"checkpoint-{state.global_step}"
+            if checkpoint.is_dir() and not checkpoint.is_symlink():
+                _checkpoint_manifests().commit_manifest(
+                    checkpoint,
+                    {
+                        "step": int(state.global_step),
+                        "job_id": job_id,
+                        "recipe_sha256": recipe_sha256,
+                    },
+                )
+            return control
+
+    trainer.add_callback(_CheckpointManifestCallback())
+
+    return _select_resume_checkpoint(
+        out,
+        args["resume_from_checkpoint"],
+        job_id=job_id,
+        recipe_sha256=recipe_sha256,
+    )
 
 
 def _select_resume_checkpoint_by_directory_name(out: Path, resume_from_checkpoint) -> Path | None:
@@ -456,30 +499,7 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
     if args["log_repo_id"]:
         threading.Thread(target=_forward_logs, daemon=True).start()
 
-    # FORGE-02: commit a hash manifest whenever the trainer finishes saving a checkpoint.
-    import hashlib as _hashlib
-    from transformers import TrainerCallback
-
-    _recipe = _hashlib.sha256(
-        json.dumps(decision.get("config"), sort_keys=True, default=str).encode()
-    ).hexdigest()
-    _job = Path(args["out"]).name
-
-    class _CheckpointManifestCallback(TrainerCallback):
-        def on_save(self, args_, state, control, **kwargs):
-            checkpoint = Path(args_.output_dir) / f"checkpoint-{state.global_step}"
-            if checkpoint.is_dir() and not checkpoint.is_symlink():
-                _checkpoint_manifests().commit_manifest(
-                    checkpoint,
-                    {"step": int(state.global_step), "job_id": _job, "recipe_sha256": _recipe},
-                )
-            return control
-
-    trainer.add_callback(_CheckpointManifestCallback())
-
-    resume_checkpoint = _select_resume_checkpoint(
-        Path(args["out"]), args["resume_from_checkpoint"]
-    )
+    resume_checkpoint = _configure_checkpointing(trainer, args, decision["config"])
     if resume_checkpoint is not None:
         print(f"resuming from {resume_checkpoint}")
 
