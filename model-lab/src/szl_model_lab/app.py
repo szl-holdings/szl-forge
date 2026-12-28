@@ -13,7 +13,6 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .artifacts import load_candidate
 from .catalog import TRACKS, catalog, track_for
 from .probes import inspect_node, node_config
 from .pool_view import load_pool_snapshot, unavailable_pool
@@ -152,6 +151,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     loaded = {}
     failures = set()
     for slug, root in settings.artifacts.items():
+        # Only configured candidates need the tensor runtime at startup.
+        from .artifacts import load_candidate
+
         try:
             model, config, digest = load_candidate(root)
             if model.track.slug != slug or config["state"] != "TRAINED_UNQUALIFIED":
