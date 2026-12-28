@@ -249,6 +249,10 @@ class TransportFailure(RuntimeError):
     pass
 
 
+class TransportDrainPending(TransportFailure):
+    """A stopped receiver still owns in-flight work or peer connections."""
+
+
 class IngestRejected(TransportFailure):
     def __init__(self, code: str) -> None:
         self.code = _safe_code(code, "INGEST_REJECTED")
@@ -352,6 +356,7 @@ class BaseTransport:
         self._last_error: str | None = None
         self._last_seen: str | None = None
         self._metrics_lock = threading.Lock()
+        self._launch_lock = threading.Lock()
         self._startup_event = threading.Event()
         self._startup_error: str | None = None
         self._inbound_queue: queue.Queue[_WorkItem] = queue.Queue(maxsize=self._queue_capacity)
@@ -385,15 +390,20 @@ class BaseTransport:
             self._last_error = _safe_code(code, "TRANSPORT_REJECTED")
 
     def start(self) -> None:
-        if self._thread is not None and self._thread.is_alive():
-            return
-        self._worker.start()
-        self._thread = threading.Thread(
-            target=self._run_guarded,
-            name=f"oac-transport-{_redacted_token(self.transport_id, 10)}",
-            daemon=True,
-        )
-        self._thread.start()
+        # Serialize only thread creation with cancellation. Do not hold the
+        # runtime registry lock while binding a listener or joining threads.
+        with self._launch_lock:
+            if self._stop_event.is_set():
+                raise TransportFailure("transport is stopping")
+            if self._thread is not None and self._thread.is_alive():
+                return
+            self._worker.start()
+            self._thread = threading.Thread(
+                target=self._run_guarded,
+                name=f"oac-transport-{_redacted_token(self.transport_id, 10)}",
+                daemon=True,
+            )
+            self._thread.start()
         if not self._startup_event.wait(self._startup_timeout):
             self.stop()
             raise TransportFailure("transport startup timed out")
@@ -414,11 +424,16 @@ class BaseTransport:
         return
 
     def stop(self) -> None:
-        self._stop_event.set()
+        with self._launch_lock:
+            self._stop_event.set()
         self._request_stop()
-        if self._thread is not None:
+        if self._thread is not None and self._thread.is_alive():
             self._thread.join(timeout=max(5.0, self._startup_timeout))
-        self._worker.join(timeout=5.0)
+        if self._worker.is_alive():
+            self._worker.join(timeout=5.0)
+
+    def has_live_threads(self) -> bool:
+        return self.running or self._worker.is_alive()
 
     @property
     def running(self) -> bool:
@@ -941,6 +956,12 @@ class MLLPListenerTransport(MLLPReceiverBase):
             with self._connection_lock:
                 self._connection_threads.discard(threading.current_thread())
 
+    def has_live_threads(self) -> bool:
+        if super().has_live_threads():
+            return True
+        with self._connection_lock:
+            return any(peer.is_alive() for peer in self._connection_threads)
+
     def _build_tls_context(self) -> ssl.SSLContext | None:
         if not self.tls_enabled:
             return None
@@ -1388,26 +1409,38 @@ class LiveTransportRuntime:
             self._transports[transport_id] = transport
         try:
             transport.start()
+            if transport._stop_event.is_set():
+                raise TransportFailure("transport stopped during startup")
         except Exception:
-            with self._lock:
-                self._transports.pop(transport_id, None)
-                self._stop_signals.pop(transport_id, None)
+            if not transport._stop_event.is_set():
+                transport.stop()
+            self._release_if_drained(transport_id, transport)
             raise
         return transport.status()
+
+    def _release_if_drained(self, transport_id: str, transport: BaseTransport) -> bool:
+        if transport.has_live_threads():
+            transport._set_error("TRANSPORT_DRAIN_PENDING")
+            return False
+        with self._lock:
+            # A concurrent stop may already have released the old generation.
+            if self._transports.get(transport_id) is transport:
+                self._transports.pop(transport_id)
+                self._stop_signals.pop(transport_id, None)
+        return True
 
     def stop(self, transport_id: str) -> TransportStatus | None:
         with self._lock:
             transport = self._transports.get(transport_id)
             if transport is None:
                 return None
-            event = self._stop_signals.pop(transport_id, None)
+            event = self._stop_signals.get(transport_id)
             if event is not None:
                 event.set()
         transport.stop()
-        status = transport.status()
-        with self._lock:
-            self._transports.pop(transport_id, None)
-        return status
+        if not self._release_if_drained(transport_id, transport):
+            raise TransportDrainPending("TRANSPORT_DRAIN_PENDING")
+        return transport.status()
 
     def status(self, transport_id: str | None = None) -> list[TransportStatus] | TransportStatus | None:
         with self._lock:

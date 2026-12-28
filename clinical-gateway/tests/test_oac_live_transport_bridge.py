@@ -33,6 +33,7 @@ from oac_live_transport_bridge import (
     MLLPListenerTransport,
     NoRedirectHandler,
     RestPollingTransport,
+    TransportDrainPending,
     TransportFailure,
     binding_lookup_token,
     build_mllp_ack,
@@ -500,6 +501,58 @@ class TransportBackpressureTests(unittest.TestCase):
         self.assertEqual(seen, [b"admitted"])
         self.assertEqual(transport.status().queue_depth, 0)
         self.assertFalse(transport._worker.is_alive())
+
+    def test_runtime_reserves_id_through_real_worker_timeout(self) -> None:
+        entered, release = threading.Event(), threading.Event()
+
+        def ingest(raw, metadata):
+            entered.set()
+            release.wait(20)
+            return {"ok": True}
+
+        transport = self._poller(ingest, threading.Event(), b'["slow"]')
+        with tempfile.TemporaryDirectory() as root:
+            runtime = LiveTransportRuntime(Mock(), state_dir=Path(root))
+            args = (transport.transport_id, "rest-poll", {"binding_dir": root}, "synthetic")
+            with patch.object(runtime, "_create_transport", return_value=transport):
+                runtime.start(*args)
+            try:
+                self.assertTrue(entered.wait(3))
+                with self.assertRaises(TransportDrainPending):
+                    runtime.stop(transport.transport_id)
+                self.assertEqual(runtime.status(transport.transport_id).last_error, "TRANSPORT_DRAIN_PENDING")
+                with self.assertRaisesRegex(TransportFailure, "already running"):
+                    runtime.start(*args)
+            finally:
+                release.set()
+                stopped = runtime.stop(transport.transport_id)
+            self.assertFalse(stopped.running)
+            self.assertEqual(stopped.messages_succeeded, 1)
+            self.assertIsNone(runtime.status(transport.transport_id))
+            replacement = self._poller(ingest, threading.Event(), b'[]')
+            with patch.object(runtime, "_create_transport", return_value=replacement):
+                runtime.start(*args)
+            try:
+                self.assertTrue(runtime._release_if_drained(transport.transport_id, transport))
+                self.assertTrue(runtime.status(transport.transport_id).running)
+            finally:
+                runtime.stop(transport.transport_id)
+
+    def test_listener_reservation_includes_remaining_peer(self) -> None:
+        transport = MLLPListenerTransport(
+            "peer-drain", {"bind_host": "127.0.0.1", "bind_port": 0},
+            lambda *_: {"ok": True}, stop_event=threading.Event(),
+        )
+        release = threading.Event()
+        peer = threading.Thread(target=release.wait, args=(10.0,))
+        transport._connection_threads.add(peer)
+        peer.start()
+        try:
+            self.assertTrue(transport.has_live_threads())
+        finally:
+            release.set()
+            peer.join(2)
+        self.assertFalse(transport.has_live_threads())
 
     def test_real_listener_saturation_and_recovery(self) -> None:
         entered, release = threading.Event(), threading.Event()
