@@ -69,7 +69,9 @@ def test_q5_heldout_bytes_match_the_manifest() -> None:
     lane = load_lane("Q5")
     assert lane["heldout"]["eval_only"] is True
     for row in lane["datasets"]:
-        digest = hashlib.sha256((ROOT / row["source"]).read_bytes()).hexdigest()
+        data = (ROOT / row["source"]).read_bytes()
+        assert len(data.splitlines()) == row["rows"]
+        digest = hashlib.sha256(data).hexdigest()
         assert digest == row["sha256"]
         if row["eval_only"]:
             assert row["training_eligible"] is False
@@ -301,3 +303,111 @@ def test_readiness_rows_do_not_authorize_launch() -> None:
     assert rows[0]["base"].startswith("Qwen/Qwen3.5-0.8B@2fc06364715b967f1860aea9cf38778875588b17")
     assert all(row["launch_authorized"] is False for row in rows)
     assert all(row["blocker"] for row in rows)
+
+
+@pytest.mark.parametrize("lane_id", ["Q7", "Q8"])
+@pytest.mark.parametrize("mutation", ["drop", "replace", "duplicate", "blank_reason"])
+def test_required_refusals_remain_in_force(lane_id, mutation):
+    doc = load_lane(lane_id)
+    rows = doc["refused_corpora"]
+    if mutation == "drop":
+        rows.clear()
+    elif mutation == "replace":
+        rows[0]["hub_repo"] = "Example/elsewhere"
+    elif mutation == "duplicate":
+        rows.append(dict(rows[0], hub_repo=rows[0]["hub_repo"].swapcase()))
+    else:
+        rows[0]["reason"] = " "
+    with pytest.raises(LaneError, match="REFUSED_CORPORA"):
+        validate_lane(doc, load_evidence())
+
+
+@pytest.mark.parametrize("field", ["hub_revision", "evidence_id"])
+@pytest.mark.parametrize("mutation", ["drop", "change"])
+def test_refusal_requires_the_specific_q7_observation(field, mutation):
+    doc = load_lane("Q7")
+    row = doc["refused_corpora"][0]
+    if mutation == "drop":
+        del row[field]
+    else:
+        row[field] = "a" * 40 if field == "hub_revision" else "szl-estate-graph"
+    with pytest.raises(LaneError, match="REFUSED_CORPORA"):
+        validate_lane(doc, load_evidence())
+
+
+@pytest.mark.parametrize("row", [None, {}, {"hub_repo": " ", "reason": "held"},
+                                  {"hub_repo": "Example/foo", "reason": True}])
+def test_invalid_extra_refusal_cannot_be_ignored(row):
+    doc = load_lane("Q6")
+    doc["refused_corpora"].append(row)
+    with pytest.raises(LaneError, match="REFUSED_CORPORA"):
+        validate_lane(doc, load_evidence())
+
+
+@pytest.mark.parametrize("lane_id,upstream", [
+    ("Q6", False), ("Q6", True), ("Q7", False), ("Q7", True), ("Q8", False),
+])
+def test_a_refusal_blocks_the_training_source_and_its_inputs(lane_id, upstream):
+    doc = load_lane(lane_id)
+    train = next(row for row in doc["datasets"] if row["role"] == "train")
+    repo = train["hub_repo"]
+    if upstream:
+        parent = train["built_from"] if lane_id == "Q6" else train["sources"][-1]
+        repo = parent["repo"]
+    doc["refused_corpora"].append({"hub_repo": repo.swapcase(), "reason": "held"})
+    with pytest.raises(LaneError, match="REFUSED_DATASET"):
+        validate_lane(doc, load_evidence())
+
+
+def test_additional_unrelated_refusal_is_allowed():
+    doc = load_lane("Q7")
+    doc["refused_corpora"].append({"hub_repo": "Example/unrelated", "reason": "held"})
+    assert validate_lane(doc, load_evidence())["launch_authorized"] is False
+
+
+def test_q5_refused_hub_source_cannot_replace_local_training_input():
+    doc = load_lane("Q5")
+    doc["refused_corpora"] = [{"hub_repo": "Example/denied", "reason": "held"}]
+    train = next(row for row in doc["datasets"] if row["role"] == "train")
+    train["hub_repo"] = "example/DENIED"
+    with pytest.raises(LaneError, match="REFUSED_DATASET"):
+        validate_lane(doc, load_evidence())
+
+
+@pytest.mark.parametrize("mutation", ["remove", "duplicate", "wrong_role", "swap_sources",
+                                      "trainable_dev", "digest_overlap", "wrong_digest",
+                                      "change_rows", "change_origin", "hidden_hub"])
+def test_q5_ready_requires_the_reviewed_local_split(mutation):
+    doc = load_lane("Q5")
+    rows = doc["datasets"]
+    train, dev, heldout = rows
+    if mutation == "remove":
+        rows.remove(train)
+    elif mutation == "duplicate":
+        rows.append(dict(train))
+    elif mutation == "wrong_role":
+        train["role"] = "other"
+    elif mutation == "swap_sources":
+        train["source"], dev["source"] = dev["source"], train["source"]
+    elif mutation == "trainable_dev":
+        dev.update(training_eligible=True, eval_only=False)
+    elif mutation == "digest_overlap":
+        train["sha256"] = heldout["sha256"]
+    elif mutation == "wrong_digest":
+        train["sha256"] = "0" * 64
+    elif mutation == "change_rows":
+        train["rows"] += 1
+    elif mutation == "change_origin":
+        train["origin"] = "UNREVIEWED"
+    else:
+        train["hub_repo"] = "Example/other"
+    with pytest.raises(LaneError, match="Q5_SPLIT"):
+        validate_lane(doc, load_evidence())
+
+
+def test_q5_missing_heldout_can_still_report_blocked():
+    doc = load_lane("Q5")
+    doc.update(status="BLOCKED", blocker="Missing heldout")
+    doc["datasets"] = [row for row in doc["datasets"] if row["role"] != "heldout"]
+    doc["heldout"].update(status="ABSENT", source=None, eval_only=None)
+    assert validate_lane(doc, load_evidence())["status"] == "BLOCKED"
