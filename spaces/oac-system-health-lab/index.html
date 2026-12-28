@@ -261,11 +261,32 @@
       }
       return value;
     }
+    // The two pinned kernels decide before rounding their displayed scores to 12 places.
+    // At a rounded boundary either side can be genuine. Preserve the kernel's decision.
+    const v1Threshold = 0.16;
+    const v2Threshold = 0.2;
+    const v2Quantiles = [0.223684755436, 0.911152623366];
+    function compatibleAtLeast(score, boundary, decision) {
+      return typeof decision === "boolean" && (
+        Math.abs(score - boundary) <= 0.5e-12 + Number.EPSILON ||
+        decision === (score >= boundary)
+      );
+    }
+    function validScore(score) {
+      return isFiniteNumber(score) && score >= 0 && score <= 1 && Number(score.toFixed(12)) === score;
+    }
+    function compatibleV2Decisions(advisory, set) {
+      const score = advisory.operator_attention_score;
+      return advisory.decision_threshold === v2Threshold && validScore(score) &&
+        compatibleAtLeast(score, v2Threshold, advisory.threshold_decision) &&
+        compatibleAtLeast(v2Quantiles[0], score, set.includes(0)) &&
+        compatibleAtLeast(v2Quantiles[1], 1 - score, set.includes(1));
+    }
     function validateScore(value) {
       if (!exactKeys(value, scoreKeys) || value.ok !== true || value.receipt_minted !== false || !exactKeys(value.advisory, advisoryKeys) || !digestPattern(value.input_sha256) || !digestPattern(value.output_sha256)) throw new Error("The service did not return a valid advisory.");
       validateIdentity(value.identity);
       const advisory = value.advisory;
-      if (advisory.schema !== "szl-oac/transport-health-advisory/v1" || advisory.score_semantics !== "synthetic_attention_score_not_production_calibrated" || advisory.purpose !== "synthetic_operational_transport_attention_only" || !isFiniteNumber(advisory.operator_attention_score) || advisory.operator_attention_score < 0 || advisory.operator_attention_score > 1 || !isFiniteNumber(advisory.decision_threshold) || advisory.decision_threshold < 0 || advisory.decision_threshold > 1 || typeof advisory.operator_attention_required !== "boolean" || advisory.operator_attention_required !== (advisory.operator_attention_score >= advisory.decision_threshold) || !exactKeys(advisory.authority, authorityNames) || !Object.values(advisory.authority).every((flag) => flag === false) || !exactKeys(advisory.normalized_feature_contributions, featureNames) || !Object.values(advisory.normalized_feature_contributions).every(isFiniteNumber)) {
+      if (advisory.schema !== "szl-oac/transport-health-advisory/v1" || advisory.score_semantics !== "synthetic_attention_score_not_production_calibrated" || advisory.purpose !== "synthetic_operational_transport_attention_only" || !validScore(advisory.operator_attention_score) || advisory.decision_threshold !== v1Threshold || !compatibleAtLeast(advisory.operator_attention_score, v1Threshold, advisory.operator_attention_required) || !exactKeys(advisory.authority, authorityNames) || !Object.values(advisory.authority).every((flag) => flag === false) || !exactKeys(advisory.normalized_feature_contributions, featureNames) || !Object.values(advisory.normalized_feature_contributions).every(isFiniteNumber)) {
         throw new Error("The advisory failed score, feature, or authority checks. No result is displayed.");
       }
       return advisory;
@@ -289,7 +310,7 @@
       const advisory = value.advisory;
       const set = advisory && advisory.prediction_set;
       const outcomeMatchesSet = Array.isArray(set) && ((advisory.advisory === "NO_ALERT" && advisory.abstain_reason === null && set.length === 1 && set[0] === 0) || (advisory.advisory === "ALERT" && advisory.abstain_reason === null && set.length === 1 && set[0] === 1) || (advisory.advisory === "ABSTAIN" && advisory.abstain_reason === "BOTH" && set.length === 2 && set[0] === 0 && set[1] === 1) || (advisory.advisory === "ABSTAIN" && advisory.abstain_reason === "EMPTY" && set.length === 0));
-      if (!exactKeys(advisory, v2AdvisoryKeys) || advisory.schema !== "szl-oac/ops-health-advisory/v2" || !outcomeMatchesSet || !isFiniteNumber(advisory.operator_attention_score) || advisory.operator_attention_score < 0 || advisory.operator_attention_score > 1 || typeof advisory.threshold_decision !== "boolean" || !isFiniteNumber(advisory.decision_threshold) || advisory.decision_threshold < 0 || advisory.decision_threshold > 1 || advisory.score_semantics !== "synthetic_attention_probability_estimate_not_production_calibrated" || advisory.purpose !== "synthetic_operational_transport_attention_only" || !exactKeys(advisory.authority, authorityNames) || !Object.values(advisory.authority).every((flag) => flag === false) || !exactKeys(advisory.normalized_feature_contributions, featureNames) || !Object.values(advisory.normalized_feature_contributions).every(isFiniteNumber) || typeof advisory.coverage_statement !== "string" || !advisory.coverage_statement.includes("SYNTHETIC.") || advisory.coverage_statement.length > 512) throw new Error("The v2 advisory failed its synthetic-only contract.");
+      if (!exactKeys(advisory, v2AdvisoryKeys) || advisory.schema !== "szl-oac/ops-health-advisory/v2" || !outcomeMatchesSet || !compatibleV2Decisions(advisory, set) || advisory.score_semantics !== "synthetic_attention_probability_estimate_not_production_calibrated" || advisory.purpose !== "synthetic_operational_transport_attention_only" || !exactKeys(advisory.authority, authorityNames) || !Object.values(advisory.authority).every((flag) => flag === false) || !exactKeys(advisory.normalized_feature_contributions, featureNames) || !Object.values(advisory.normalized_feature_contributions).every(isFiniteNumber) || typeof advisory.coverage_statement !== "string" || !advisory.coverage_statement.includes("SYNTHETIC.") || advisory.coverage_statement.length > 512) throw new Error("The v2 advisory failed its synthetic-only contract.");
       return advisory;
     }
     async function requestJSON(path, options = {}) {

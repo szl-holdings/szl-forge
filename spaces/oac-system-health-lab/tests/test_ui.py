@@ -61,7 +61,12 @@ class BrowserScriptTests(unittest.TestCase):
             "ledger_integrity_ok": True,
             "configuration_valid": True,
         }
+        v1 = json.loads((ROOT / "artifacts/model.json").read_text(encoding="utf-8"))
+        v2 = json.loads((ROOT / "artifacts/v2/model.json").read_text(encoding="utf-8"))
         fixtures = {
+            "v1_threshold": v1["decision_threshold"],
+            "v2_threshold": v2["decision_threshold"],
+            "quantiles": [v2["conformal"]["q_hat"][key] for key in ("0", "1")],
             "identity": application.identity(),
             "healthy": application.score(app.canonical({"features": healthy})),
             "degraded": application.score(app.canonical({"features": degraded})),
@@ -84,10 +89,10 @@ class BrowserScriptTests(unittest.TestCase):
         report = json.loads(result.stdout)
         self.assertTrue(report["complete"])
         self.assertEqual(report["actual_backend_fixtures"], 2)
-        self.assertGreaterEqual(report["malformed_contracts_rejected"], 81)
+        self.assertGreaterEqual(report["malformed_contracts_rejected"], 85)
         self.assertGreaterEqual(report["interaction_checks"], 15)
         self.assertEqual(report["actual_v2_backend_fixtures"], 3)
-        self.assertGreaterEqual(report["v2_malformed_contracts_rejected"], 8)
+        self.assertGreaterEqual(report["v2_malformed_contracts_rejected"], 35)
         self.assertGreaterEqual(report["v2_interaction_checks"], 20)
         self.assertEqual(report["scope"], "LOCAL_SCRIPT_CONTRACT_ONLY")
         print("OAC UI contract: " + result.stdout.strip())
