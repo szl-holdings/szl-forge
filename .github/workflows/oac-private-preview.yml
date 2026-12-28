@@ -7,6 +7,7 @@ on:
       - "tools/verify_oac_private_space.py"
       - "tools/publish_hf_space.py"
       - "tests/test_oac_private_space.py"
+      - "tests/oac_private_space_integration.py"
       - "spaces/oac-system-health-lab/**"
   workflow_dispatch:
     inputs:
@@ -27,6 +28,10 @@ jobs:
     name: Offline private preview contracts
     runs-on: ubuntu-24.04
     timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
     steps:
       - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
         with:
@@ -37,8 +42,10 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
-          python-version: '3.12'
+          python-version: ${{ matrix.python }}
       - run: python -I -B tests/test_oac_private_space.py -v
+      - name: Check both historical scorers through the real loopback app
+        run: python -I -B tests/oac_private_space_integration.py -v
       - name: Require the inspected protected source on manual runs
         if: github.event_name == 'workflow_dispatch'
         env:

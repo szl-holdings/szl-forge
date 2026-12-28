@@ -39,3 +39,12 @@ Only aggregate counts are printed. No raw responses or private inventories
 are uploaded by this observer. The result is a point-in-time synthetic
 observation. It grants no publication, visibility change, device control,
 clinical or production authority.
+
+## Offline checks
+
+Run `python -I -B tests/test_oac_private_space.py -v` in any checkout.
+Run `python -I -B tests/oac_private_space_integration.py -v` in a full
+checkout containing both pinned artifact revisions. The dedicated workflow
+requires both commands on Python 3.11 and 3.12. The integration test uses
+the actual HTTP application on loopback with a simulated private edge and
+fixture reader. Missing historical evidence fails verification.
