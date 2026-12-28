@@ -348,6 +348,7 @@ class BaseTransport:
         self._messages_succeeded = 0
         self._messages_failed = 0
         self._queue_rejected = 0
+        self._admissions_in_progress = 0
         self._last_error: str | None = None
         self._last_seen: str | None = None
         self._metrics_lock = threading.Lock()
@@ -425,8 +426,11 @@ class BaseTransport:
 
     def _worker_loop(self) -> None:
         while True:
-            if self._stop_event.is_set() and self._inbound_queue.empty():
-                break
+            if self._stop_event.is_set():
+                # An admitted producer may still be waiting in Queue.put().
+                with self._metrics_lock:
+                    if not self._admissions_in_progress and self._inbound_queue.empty():
+                        break
             try:
                 item = self._inbound_queue.get(timeout=0.1)
             except queue.Empty:
@@ -461,9 +465,11 @@ class BaseTransport:
         raw: bytes,
         metadata: Mapping[str, Any],
     ) -> _WorkItem | IngestOutcome:
-        if self._stop_event.is_set():
-            return IngestOutcome(False, "TRANSPORT_STOPPING")
         item = _WorkItem(bytes(raw), dict(metadata), threading.Event())
+        with self._metrics_lock:
+            if self._stop_event.is_set():
+                return IngestOutcome(False, "TRANSPORT_STOPPING")
+            self._admissions_in_progress += 1
         try:
             self._inbound_queue.put(item, timeout=self._queue_put_timeout)
         except queue.Full:
@@ -473,6 +479,9 @@ class BaseTransport:
                 self._queue_rejected += 1
                 self._last_error = "INGEST_QUEUE_FULL"
             return IngestOutcome(False, "INGEST_QUEUE_FULL")
+        finally:
+            with self._metrics_lock:
+                self._admissions_in_progress -= 1
         return item
 
     def _submit(
@@ -1096,6 +1105,38 @@ class RestPollingTransport(BaseTransport):
     def transport_security(self) -> str:
         return "https" if self._endpoint_scheme == "https" else "http"
 
+    def _consume_batch(self, raw: bytes, status: int) -> None:
+        # This poller owns a single serial worker. Pace the only producer on
+        # completion, including the final item before another GET. Never replay
+        # a slow or failed ingest. Only the worker counts submitted outcomes.
+        messages = _extract_messages_from_response(_safe_decode(raw))
+        remaining = len(messages)
+        for message, extra in messages:
+            metadata = {
+                "kind": self.transport_kind,
+                "endpoint_token": self._endpoint_token,
+                "http_status": status,
+                **extra,
+            }
+            item = self._enqueue(message, metadata)
+            if isinstance(item, IngestOutcome):
+                if item.code == "TRANSPORT_STOPPING":
+                    break
+                # Queue rejection is already counted by _enqueue.
+                remaining -= 1
+                break
+            remaining -= 1
+            while not item.completion.wait(0.1):
+                if self._stop_event.is_set():
+                    break
+            if self._stop_event.is_set():
+                break
+        if remaining:
+            with self._metrics_lock:
+                self._messages_total += remaining
+                self._messages_failed += remaining
+                self._last_error = "REST_BATCH_INTERRUPTED"
+
     def run_loop(self) -> None:
         self._mark_ready()
         headers = {
@@ -1109,17 +1150,11 @@ class RestPollingTransport(BaseTransport):
             try:
                 with self._opener.open(request, timeout=10) as response:
                     raw = response.read(self.max_response_bytes + 1)
-                    if len(raw) > self.max_response_bytes:
-                        self._record_rejection("HTTP_RESPONSE_TOO_LARGE")
-                    else:
-                        for message, extra in _extract_messages_from_response(_safe_decode(raw)):
-                            metadata = {
-                                "kind": self.transport_kind,
-                                "endpoint_token": self._endpoint_token,
-                                "http_status": int(getattr(response, "status", 200)),
-                            }
-                            metadata.update(extra)
-                            self._submit(message, metadata, wait=False)
+                    status = int(getattr(response, "status", 200))
+                if len(raw) > self.max_response_bytes:
+                    self._record_rejection("HTTP_RESPONSE_TOO_LARGE")
+                else:
+                    self._consume_batch(raw, status)
             except (urllib.error.URLError, OSError, socket.timeout) as exc:
                 self._set_error("REST_POLL_FAILED", exc)
             self._stop_event.wait(self._poll_interval)

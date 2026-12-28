@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
 import ipaddress
+import json
 from pathlib import Path
 import socket
 import ssl
@@ -394,6 +396,170 @@ class ListenerTests(unittest.TestCase):
         self.assertIn(b"MSA|AE|CONTROL-QUEUE|INGEST_QUEUE_FULL", response)
         self.assertIn(b"ERR|||INGEST_QUEUE_FULL^OAC^99OAC|E", response)
         self.assertNotIn(b"MSA|AR|", response)
+
+
+class TransportBackpressureTests(unittest.TestCase):
+    def _poller(self, ingest, stop: threading.Event, response: bytes) -> RestPollingTransport:
+        transport = RestPollingTransport(
+            "synthetic-poll",
+            {"endpoint": "https://example.invalid/synthetic", "queue_capacity": 1,
+             "queue_put_timeout": 0, "poll_interval": 0.05},
+            ingest, stop_event=stop,
+        )
+        def open_response(*args, **kwargs):
+            return BytesIO(response)
+
+        transport._opener.open = Mock(side_effect=open_response)
+        return transport
+
+    def test_slow_poll_ingest_preserves_burst_order_and_failure(self) -> None:
+        entered, release, stop = threading.Event(), threading.Event(), threading.Event()
+        received = []
+        messages = [f"synthetic-{i}" for i in range(64)]
+
+        def ingest(raw, metadata):
+            received.append((raw, metadata["item_index"]))
+            if len(received) == 1:
+                entered.set()
+                release.wait(10)
+            if len(received) == len(messages):
+                stop.set()
+            return {"ok": metadata["item_index"] != 23, "code": "SYNTHETIC_REJECTION"}
+
+        transport = self._poller(ingest, stop, json.dumps(messages).encode())
+        transport.start()
+        try:
+            self.assertTrue(entered.wait(3))
+            self.assertFalse(stop.wait(0.2))
+            self.assertEqual(transport.status().queue_depth, 0)
+            self.assertEqual(transport._opener.open.call_count, 1)
+            release.set()
+            self.assertTrue(stop.wait(5))
+        finally:
+            release.set()
+            transport.stop()
+        self.assertEqual(received, [(v.encode(), i) for i, v in enumerate(messages)])
+        self.assertEqual(transport._opener.open.call_count, 1)
+        status = transport.status()
+        self.assertEqual((status.messages_total, status.messages_succeeded, status.messages_failed), (64, 63, 1))
+        self.assertEqual(status.queue_rejected, 0)
+        self.assertEqual(status.last_error, "SYNTHETIC_REJECTION")
+
+    def test_poll_stop_accounts_for_unsubmitted_remainder(self) -> None:
+        entered, release, stop = threading.Event(), threading.Event(), threading.Event()
+        seen = []
+
+        def ingest(raw, metadata):
+            seen.append(raw)
+            entered.set()
+            release.wait(10)
+            return {"ok": True}
+
+        transport = self._poller(ingest, stop, b'["first","second","third"]')
+        transport.start()
+        try:
+            self.assertTrue(entered.wait(3))
+            stop.set()
+            self.assertTrue(wait_for(lambda: not transport.running, timeout=3))
+            self.assertEqual(transport.status().messages_failed, 2)
+        finally:
+            release.set()
+            transport.stop()
+        self.assertEqual(seen, [b"first"])
+        status = transport.status()
+        self.assertEqual((status.messages_total, status.messages_succeeded, status.messages_failed), (3, 1, 2))
+        self.assertEqual(status.last_error, "REST_BATCH_INTERRUPTED")
+
+    def test_worker_stays_until_in_progress_admission_finishes(self) -> None:
+        putting, release, stop = threading.Event(), threading.Event(), threading.Event()
+        seen = []
+
+        def ingest(raw, metadata):
+            seen.append(raw)
+            return {"ok": True}
+
+        transport = self._poller(ingest, stop, b'["admitted"]')
+        put = transport._inbound_queue.put
+
+        def gated_put(*args, **kwargs):
+            putting.set()
+            release.wait(10)
+            return put(*args, **kwargs)
+
+        with patch.object(transport._inbound_queue, "put", gated_put):
+            transport.start()
+            try:
+                self.assertTrue(putting.wait(3))
+                stop.set()
+                transport._worker.join(0.3)
+                self.assertTrue(transport._worker.is_alive())
+                self.assertEqual(transport._enqueue(b"late", {}), IngestOutcome(False, "TRANSPORT_STOPPING"))
+            finally:
+                release.set()
+                transport.stop()
+        self.assertEqual(seen, [b"admitted"])
+        self.assertEqual(transport.status().queue_depth, 0)
+        self.assertFalse(transport._worker.is_alive())
+
+    def test_real_listener_saturation_and_recovery(self) -> None:
+        entered, release = threading.Event(), threading.Event()
+        seen = []
+
+        def ingest(raw, metadata):
+            seen.append(raw)
+            if len(seen) == 1:
+                entered.set()
+                release.wait(15)
+            return {"ok": True}
+
+        transport = MLLPListenerTransport(
+            "loopback-load", {"bind_host": "127.0.0.1", "bind_port": 0, "max_connections": 4,
+                              "queue_capacity": 1, "queue_put_timeout": 0, "ingest_timeout": 12,
+                              "socket_timeout": 0.2, "single_message_per_connection": True},
+            ingest, stop_event=threading.Event(),
+        )
+        clients = []
+
+        def send(control):
+            client = socket.create_connection(("127.0.0.1", int(transport.bound_port)), timeout=4)
+            clients.append(client)
+            client.sendall(hl7_frame(control_id=control))
+            return client
+
+        def ack(client):
+            reply = b""
+            while not reply.endswith(b"\x1c\r"):
+                part = client.recv(4096)
+                self.assertTrue(part)
+                reply += part
+                self.assertLess(len(reply), 8192)
+            return reply
+
+        transport.start()
+        try:
+            first = send("WORKING")
+            self.assertTrue(entered.wait(3))
+            queued = send("QUEUED")
+            self.assertTrue(wait_for(lambda: transport.status().queue_depth == 1, timeout=3))
+            rejected = ack(send("FULL"))
+            self.assertIn(b"MSA|AE|FULL|INGEST_QUEUE_FULL", rejected)
+            self.assertNotIn(b"MSA|AA|", rejected)
+            self.assertEqual(transport.status().messages_succeeded, 0)
+            release.set()
+            self.assertIn(b"MSA|AA|WORKING|INGESTED", ack(first))
+            self.assertIn(b"MSA|AA|QUEUED|INGESTED", ack(queued))
+            self.assertIn(b"MSA|AA|RESUMED|INGESTED", ack(send("RESUMED")))
+        finally:
+            release.set()
+            for client in clients:
+                client.close()
+            transport.stop()
+        self.assertEqual(seen, [hl7_frame(control_id=x) for x in ("WORKING", "QUEUED", "RESUMED")])
+        status = transport.status()
+        self.assertEqual((status.messages_total, status.messages_succeeded, status.messages_failed), (4, 3, 1))
+        self.assertEqual((status.queue_rejected, status.queue_depth), (1, 0))
+        self.assertFalse(status.site_validated)
+        self.assertFalse(status.clinical_use_authorized)
 
 
 class FileDropTests(unittest.TestCase):
