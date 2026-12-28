@@ -52,6 +52,67 @@ async function attempt(data, state, id = "scoreModel", ok = true) {
   else if (state === "bad") assert.equal(output.textContent, "No verified response.");
 }
 
+async function queueChecks() {
+  const id = "synthetic-queue";
+  const state = element("queueState");
+  const meter = element("queueMeter");
+  element("transportId").value = id;
+  const full = {
+    transport_id: id, running: true, queue_depth: 1, queue_capacity: 1, queue_in_flight: 1,
+    queue_oldest_wait_ms: 0, queue_rejected: 1, queue_success_after_rejection: false,
+    messages_total: 2, messages_succeeded: 1, messages_failed: 1
+  };
+  const result = fields => ({ok: true, operation: "transport-status", transports: {...full, ...fields}});
+  const input = element("modelQueueUtilization").value;
+  async function snapshot(fields) {
+    const pending = fire("transportStatus");
+    assert.equal(meter.hidden, true);
+    requests.shift()(result(fields));
+    await pending;
+  }
+  await snapshot({});
+  assert.equal(state.textContent, "Full");
+  assert.equal(meter.value, meter.max);
+  assert.equal(meter.hidden, false);
+  assert.equal(element("queueAge").textContent, "0 ms");
+  assert.equal(element("queueSlots").textContent, "1 / 1");
+  assert.equal(element("transportPill").textContent, "Running · unvalidated");
+  assert.equal(element("queueRefusals").textContent, "1");
+  await snapshot({queue_capacity: 4096, queue_oldest_wait_ms: 700});
+  assert.equal(state.textContent, "Waiting");
+  assert.equal(element("queueAge").textContent, "700 ms");
+  const free = {queue_depth: 0, queue_oldest_wait_ms: null};
+  await snapshot(free);
+  assert.equal(state.textContent, "Processing");
+  assert.match(element("queueNote").textContent, /No new ingest/);
+  await snapshot({...free, queue_in_flight: 0, queue_success_after_rejection: true});
+  assert.equal(state.textContent, "Empty");
+  assert.match(element("queueNote").textContent, /remains unconfirmed/);
+  await snapshot({...free, queue_rejected: 0, queue_success_after_rejection: null});
+  assert.match(element("queueNote").textContent, /No queue rejections/);
+  for (const fields of [
+    {queue_depth: 2}, {queue_capacity: 0}, {queue_capacity: 4097}, {queue_depth: -1},
+    {queue_capacity: 1.25}, {queue_in_flight: 2}, {queue_oldest_wait_ms: null}, {queue_depth: 0},
+    {queue_oldest_wait_ms: -1}, {queue_rejected: 2}, {queue_success_after_rejection: 1},
+    {messages_total: 3}, {messages_failed: true}, {queue_depth: Number.MAX_SAFE_INTEGER + 1},
+    {queue_success_after_rejection: true, messages_succeeded: 0, messages_total: 1},
+    {queue_rejected: 0}, {queue_success_after_rejection: null}, {queue_in_flight: undefined}
+  ]) {
+    await snapshot(fields);
+    assert.equal(state.textContent, "No snapshot");
+    assert.equal(element("queueSlots").textContent, "—");
+    assert.equal(meter.hidden, true);
+  }
+  const stale = fire("transportStatus");
+  await fire("transportId", "input");
+  requests.shift()(result({}));
+  await stale;
+  assert.equal(meter.hidden, true);
+  assert.equal(state.textContent, "No snapshot");
+  assert.equal(element("modelQueueUtilization").value, input);
+  assert.equal(requests.length, 0);
+}
+
 async function transportChecks() {
   const transport = element("transportPill");
   const view = element("transportOutput");
@@ -101,6 +162,7 @@ async function transportChecks() {
 
 async function run() {
   await transportChecks();
+  await queueChecks();
   await attempt(score(), "good");
   assert.equal(pill.textContent, "No synthetic alert");
   await attempt(score(attention), "warn");

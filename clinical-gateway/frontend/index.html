@@ -191,6 +191,31 @@
         color: var(--text);
       }
 
+      .queue-view {
+        margin: var(--space-4) 0;
+        padding: var(--space-4);
+        border: var(--border-hairline) solid var(--border);
+        background: var(--surface-alt);
+      }
+      .queue-view .card-head { margin: 0; }
+      .queue-view progress {
+        display: block;
+        width: 100%;
+        height: 0.75rem;
+        margin: var(--space-3) 0;
+        accent-color: var(--ink-warn);
+      }
+      .queue-view progress[hidden] { display: none; }
+      .queue-view progress.full { accent-color: var(--ink-bad); }
+      .queue-readings {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+        gap: var(--space-3);
+        margin: var(--space-3) 0;
+      }
+      .queue-readings dt { color: var(--text-sub); font-size: var(--text-sm); }
+      .queue-readings dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+
       .transport-layout {
         display: grid;
         grid-template-columns: minmax(0, 2fr) minmax(260px, 0.9fr);
@@ -453,6 +478,21 @@
             </div>
           </div>
 
+          <section class="queue-view" aria-labelledby="queueTitle">
+            <div class="card-head">
+              <div><h3 id="queueTitle" class="card-title">Ingest queue</h3></div>
+              <span class="status-pill warn" id="queueState">No snapshot</span>
+            </div>
+            <progress id="queueMeter" aria-label="Waiting slots in use" max="1" value="0" hidden></progress>
+            <dl class="queue-readings">
+              <div><dt>Waiting slots</dt><dd id="queueSlots">—</dd></div>
+              <div><dt>In progress</dt><dd id="queueActive">—</dd></div>
+              <div><dt>Oldest wait</dt><dd id="queueAge">—</dd></div>
+              <div><dt>Queue rejections</dt><dd id="queueRefusals">—</dd></div>
+            </dl>
+            <p class="field-note" role="status" id="queueNote">Refresh status to read the selected receiver.</p>
+          </section>
+
           <div class="transport-layout">
             <div class="fields">
               <div class="field">
@@ -588,6 +628,7 @@
         "transportKind", "bindHost", "bindPort", "allowedPeers", "bindingDir",
         "tlsCert", "tlsKey", "tlsCa", "allowNonLoopback", "requireClientCert",
         "healthOutput", "capabilitiesOutput", "transportOutput", "healthPill",
+        "queueState", "queueMeter", "queueSlots", "queueActive", "queueAge", "queueRefusals", "queueNote",
         "modePill", "transportPill", "modeDescription", "modelPill", "modelOutput",
         "modelListenerRunning", "modelTlsEnabled", "modelPeerAllowlist",
         "modelLedgerIntegrity", "modelConfigurationValid", "modelQueueUtilization",
@@ -781,9 +822,51 @@
       });
 
       // A receiver can stop accepting connections before its last worker exits.
+      function clearQueue(note) {
+        setPill(ui.queueState, "No snapshot", "warn");
+        ui.queueMeter.hidden = true;
+        ui.queueMeter.value = 0;
+        for (const target of [ui.queueSlots, ui.queueActive, ui.queueAge, ui.queueRefusals]) {
+          target.textContent = "—";
+        }
+        ui.queueNote.textContent = note;
+      }
+
+      function showQueue(status) {
+        const {queue_depth: depth, queue_capacity: capacity, queue_in_flight: active,
+          queue_oldest_wait_ms: age, queue_rejected: rejected, queue_success_after_rejection: resumed,
+          messages_total: total, messages_succeeded: succeeded, messages_failed: failed} = status;
+        const count = value => Number.isSafeInteger(value) && value >= 0;
+        if (![depth, capacity, active, rejected, total, succeeded, failed].every(count) ||
+            capacity < 1 || capacity > 4096 || depth > capacity || active > 1 ||
+            (depth === 0 ? age !== null : !count(age)) ||
+            failed + succeeded !== total || rejected > failed ||
+            (rejected === 0 ? resumed !== null : typeof resumed !== "boolean") ||
+            (resumed === true && succeeded === 0)) {
+          clearQueue("Queue data unavailable. Refresh status to check again.");
+          return;
+        }
+        const full = depth === capacity;
+        const state = full ? "Full" : (depth ? "Waiting" : (active ? "Processing" : "Empty"));
+        setPill(ui.queueState, state, full || resumed === false ? "bad" : "warn");
+        ui.queueSlots.textContent = depth + " / " + capacity;
+        ui.queueActive.textContent = String(active);
+        ui.queueAge.textContent = age === null ? "—" : age + " ms";
+        ui.queueRefusals.textContent = String(rejected);
+        ui.queueMeter.max = capacity;
+        ui.queueMeter.value = depth;
+        ui.queueMeter.className = full ? "full" : "";
+        ui.queueMeter.hidden = false;
+        const history = rejected === 0 ? "No queue rejections recorded for this receiver."
+          : resumed ? "A new ingest succeeded after the last rejection. Delivery of rejected items remains unconfirmed."
+            : "No new ingest has succeeded since the latest queue rejection.";
+        ui.queueNote.textContent = state + " at last refresh. " + history;
+      }
+
       let transportEpoch = 0;
       function resetTransport() {
         transportEpoch++;
+        clearQueue("Refresh status to read the selected receiver.");
         ui.transportOutput.textContent = "";
         setPill(ui.transportPill, "Status unknown", "warn");
       }
@@ -811,6 +894,7 @@
           }, current);
           if (!current()) return;
           const status = operation === "transport-status" ? payload.transports : payload.status;
+          showQueue(status);
           const inactive = stopping ? "Stopped · unvalidated" : "Receiver inactive · stop unconfirmed";
           setPill(ui.transportPill, status.running ? "Running · unvalidated" : inactive, "warn");
         } catch (error) {

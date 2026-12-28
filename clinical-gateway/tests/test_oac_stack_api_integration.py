@@ -87,6 +87,36 @@ class HandlerBoundaryTests(unittest.TestCase):
         for key, value in self.original.items():
             setattr(api.OACStackHandler, key, value)
 
+    def test_transport_status_reports_waiting_age_without_payload_or_authority(self) -> None:
+        import threading
+        from oac_live_transport_bridge import BaseTransport
+
+        transport = BaseTransport("synthetic", {"queue_capacity": 1, "queue_put_timeout": 0},
+                                  lambda raw, meta: {"ok": True}, stop_event=threading.Event())
+        kernel = ClinicalKernel(self.state, data_root=self.root)
+        runtime = mock.Mock()
+        with mock.patch("oac_live_transport_bridge.time.monotonic_ns", return_value=10_000_000):
+            transport._enqueue(b"PRIVATE_TEST_BODY", {"tag": "PRIVATE_TEST_METADATA"})
+        transport._enqueue(b"second", {})
+        with mock.patch("oac_live_transport_bridge.time.monotonic_ns", return_value=35_900_000):
+            runtime.status.return_value = transport.status()
+        handler, _, statuses = _bare_handler("/api/transport/status?transport_id=synthetic")
+        handler.headers = {"Authorization": "Bearer correct-secret"}
+        with mock.patch.object(kernel, "_transport_runtime", return_value=runtime), \
+                mock.patch.object(handler, "kernel", return_value=kernel):
+            handler.do_GET()
+        self.assertEqual(statuses, [200])
+        runtime.status.assert_called_once_with("synthetic")
+        raw = handler.wfile.getvalue()
+        self.assertNotIn(b"PRIVATE_TEST", raw)
+        data = json.loads(raw)["transports"]
+        self.assertEqual((data["queue_depth"], data["queue_capacity"], data["queue_in_flight"]), (1, 1, 0))
+        self.assertEqual(data["queue_oldest_wait_ms"], 25)
+        self.assertEqual(data["queue_rejected"], 1)
+        self.assertIs(data["queue_success_after_rejection"], False)
+        self.assertIs(data["clinical_use_authorized"], False)
+        self.assertIs(data["device_commands_enabled"], False)
+
     def test_stop_replies_conflict_until_transport_drains(self) -> None:
         from oac_live_transport_bridge import TransportDrainPending
 
