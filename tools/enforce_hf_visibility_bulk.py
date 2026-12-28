@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,15 @@ from typing import Any
 from huggingface_hub import HfApi
 from huggingface_hub.utils import build_hf_headers, get_session, hf_raise_for_status
 
+ROOT = Path(__file__).resolve().parents[1]
+if __package__ in (None, ""):
+    sys.path.insert(0, str(ROOT))
+from scripts import check_estate_visibility as policy
+from scripts.generate_estate_manifest import hf
+
+# Both exact inputs were reviewed together. A replacement needs new review.
+ACTION_DIGEST = "11871117ad3a90143913666fd17d7da18ee8d938fcf0f1692e547de083874912"
+ROLLBACK_DIGEST = "c12b0fee2d66a9591e176b7cdd36d0247ecd4a9cef2c285b0ae8cf36967adb83"
 ACTION_SCHEMA = "szl.forge.hf-visibility-bulk/v1"
 ROLLBACK_SCHEMA = "szl.forge.hf-visibility-rollback/v1"
 RECEIPT_SCHEMA = "szl.forge.hf-visibility-receipt/v1"
@@ -55,8 +65,13 @@ def write_json_once(path: Path, value: Any) -> None:
 
 
 def load_bundle(action_path: Path, rollback_path: Path, expected_policy: str) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
-    action = read_json(action_path)
-    rollback = read_json(rollback_path)
+    action, a_digest = policy.load_json(action_path, "action")
+    rollback, r_digest = policy.load_json(rollback_path, "rollback")
+    if (a_digest, r_digest) != (ACTION_DIGEST, ROLLBACK_DIGEST):
+        raise VisibilityError("reviewed action or rollback changed")
+    active, _ = policy.load_json(ROOT / "publishing/estate-visibility-policy.json", "policy")
+    _, pending = policy.load_policy(active)
+    policy.private_batch_counts(action, rollback, pending, {})
     if not isinstance(action, dict) or action.get("schema") != ACTION_SCHEMA:
         raise VisibilityError("action manifest schema mismatch")
     if not isinstance(rollback, dict) or rollback.get("schema") != ROLLBACK_SCHEMA:
@@ -92,10 +107,11 @@ def token_id(token: str) -> dict[str, str]:
 
 
 def rows_by_asset(manifest: dict[str, Any], assets: list[str], *, expected_private: bool | None) -> list[dict[str, Any]]:
+    policy.observe(manifest)
+    if not policy.complete_inventory(manifest):
+        raise VisibilityError("inconsistent inventory coverage")
     if manifest.get("collection_scope") != "TOKEN_VISIBLE":
         raise VisibilityError("estate manifest is not TOKEN_VISIBLE")
-    if manifest.get("inventory_state") != "COMPLETE_OBSERVED_SCOPE":
-        raise VisibilityError("estate manifest is incomplete")
     rows = manifest.get("rows")
     if not isinstance(rows, list):
         raise VisibilityError("estate manifest rows are missing")
@@ -130,13 +146,46 @@ def repo_parts(asset: str) -> tuple[str, str, str]:
     return kind, f"{namespace}/{name}", ("model" if kind == "kernel" else kind)
 
 
-def api_info(api: HfApi, kind: str, repo_id: str, repo_type: str) -> Any:
-    # Kernel rows are collected from /api/kernels and updated through the dedicated kernel settings endpoint.
-    if repo_type == "dataset":
-        return api.dataset_info(repo_id)
-    if repo_type == "space":
-        return api.space_info(repo_id)
-    return api.model_info(repo_id)
+def binding() -> dict[str, str]:
+    _, digest = policy.load_json(ROOT / "publishing/estate-visibility-policy.json", "policy")
+    return {
+        "policy_sha256": digest,
+        "source_sha": os.environ.get("GITHUB_SHA", ""),
+        "run_id": os.environ.get("GITHUB_RUN_ID", ""),
+        "run_attempt": os.environ.get("GITHUB_RUN_ATTEMPT", ""),
+    }
+
+
+def snapshot(rows):
+    return [
+        {"asset": f"{row['type']}/{row['asset']}", "type": row["type"],
+         "private": row["private"], "hub_revision": row["hub_revision"]}
+        for row in rows
+    ]
+
+
+def validate_receipt(receipt, phase, args, token, action, rollback):
+    expected = {
+        "schema": RECEIPT_SCHEMA, "phase": phase, "status": "PASS",
+        "policy_commit": args.policy_commit, "action_manifest": action,
+        "rollback_manifest": rollback, "target_count": len(action["assets"]),
+        **token_id(token), **binding(),
+    }
+    if not isinstance(receipt, dict) or any(receipt.get(k) != v for k, v in expected.items()):
+        raise VisibilityError("receipt is not bound to this run, identity and scope")
+
+
+def validate_partition(pre, applied, assets):
+    rows = pre.get("before")
+    if (
+        not isinstance(rows, list)
+        or [row["asset"] for row in rows] != assets
+        or not all(isinstance(row.get("private"), bool) for row in rows)
+        or applied.get("applied") != [r["asset"] for r in rows if not r["private"]]
+        or applied.get("already_private") != [r["asset"] for r in rows if r["private"]]
+        or applied.get("written_count") != len(applied["applied"])
+    ):
+        raise VisibilityError("apply evidence does not cover the preflight decision")
 
 
 def preflight(args: argparse.Namespace) -> int:
@@ -156,6 +205,7 @@ def preflight(args: argparse.Namespace) -> int:
         "checked_at": now(),
         "actor": actor,
         **token_id(token),
+        **binding(),
         "policy_commit": args.policy_commit,
         "action_manifest": action,
         "rollback_manifest": rollback,
@@ -163,10 +213,7 @@ def preflight(args: argparse.Namespace) -> int:
         "inventory_state": manifest["inventory_state"],
         "target_count": len(assets),
         "allow_already_private": bool(args.allow_already_private),
-        "before": [
-            {"asset": f"{row['type']}/{row['asset']}", "type": row["type"], "private": row["private"], "hub_revision": row.get("hub_revision")}
-            for row in before
-        ],
+        "before": snapshot(before),
     }
     write_json_once(Path(args.receipt), result)
     print(json.dumps({"phase": "PREFLIGHT", "status": "PASS", "targets": len(assets)}))
@@ -194,8 +241,17 @@ def apply(args: argparse.Namespace) -> int:
     before_rows = pre.get("before", [])
     if [row.get("asset") for row in before_rows] != assets:
         raise VisibilityError("preflight receipt does not bind the exact action list")
+    validate_receipt(pre, "PREFLIGHT", args, token, action, rollback)
+    manifest = read_json(Path(args.manifest))
+    current_rows = rows_by_asset(manifest, assets, expected_private=None)
+    if before_rows != snapshot(current_rows) or not all(
+        isinstance(row.get("private"), bool) for row in before_rows
+    ):
+        raise VisibilityError("input no longer matches preflight")
     before_by_asset = {row["asset"]: row for row in before_rows}
     api = HfApi(token=token)
+    if not pre.get("actor") or (api.whoami() or {}).get("name") != pre["actor"]:
+        raise VisibilityError("Hub identity changed")
     applied: list[str] = []
     already_private: list[str] = []
     try:
@@ -206,6 +262,16 @@ def apply(args: argparse.Namespace) -> int:
             if before_by_asset[asset].get("private") is not False:
                 raise VisibilityError(f"preflight visibility is unavailable for {asset}")
             kind, repo_id, repo_type = repo_parts(asset)
+            # Re-read the exact typed target immediately before its one-way write.
+            # The settings API does not supply atomic revision preconditions.
+            detail, _ = hf(f"/api/{kind}s/{repo_id}", token)
+            if (
+                not isinstance(detail, dict)
+                or detail.get("id") != repo_id
+                or detail.get("private") is not False
+                or detail.get("sha") != before_by_asset[asset]["hub_revision"]
+            ):
+                raise VisibilityError("target changed since preflight")
             set_visibility_private(api, token, kind, repo_id, repo_type)
             applied.append(asset)
     except Exception as exc:
@@ -222,6 +288,7 @@ def apply(args: argparse.Namespace) -> int:
             "failure_type": type(exc).__name__,
             "failure_sha256": hashlib.sha256(str(exc).encode("utf-8")).hexdigest(),
             **token_id(token),
+            **binding(),
         }
         write_json_once(Path(args.receipt), failure)
         raise VisibilityError(f"Hub visibility write failed after {len(applied)} assets") from exc
@@ -238,6 +305,7 @@ def apply(args: argparse.Namespace) -> int:
         "target_count": len(assets),
         "written_count": len(applied),
         **token_id(token),
+        **binding(),
     }
     write_json_once(Path(args.receipt), result)
     print(json.dumps({"phase": "APPLY", "status": "PASS", "targets": len(applied)}))
@@ -249,15 +317,16 @@ def verify(args: argparse.Namespace) -> int:
     token = token_or_fail(args.token_env)
     pre = read_json(Path(args.preflight))
     applied = read_json(Path(args.applied))
-    if pre.get("status") != "PASS" or applied.get("status") != "PASS":
-        raise VisibilityError("preflight and apply receipts must both pass")
+    validate_receipt(pre, "PREFLIGHT", args, token, action, rollback)
+    validate_receipt(applied, "APPLY", args, token, action, rollback)
+    validate_partition(pre, applied, assets)
     manifest = read_json(Path(args.manifest))
     after = rows_by_asset(manifest, assets, expected_private=True)
     api = HfApi(token=token)
     identity = api.whoami() or {}
     actor = str(identity.get("name") or "").strip()
-    if not actor:
-        raise VisibilityError("Hub identity is unavailable")
+    if not actor or actor != pre["actor"]:
+        raise VisibilityError("Hub identity changed")
     result = {
         "schema": RECEIPT_SCHEMA,
         "phase": "VERIFY",
@@ -265,6 +334,7 @@ def verify(args: argparse.Namespace) -> int:
         "checked_at": now(),
         "actor": actor,
         **token_id(token),
+        **binding(),
         "policy_commit": args.policy_commit,
         "action_manifest": action,
         "rollback_manifest": rollback,
@@ -272,10 +342,7 @@ def verify(args: argparse.Namespace) -> int:
         "inventory_state": manifest["inventory_state"],
         "target_count": len(assets),
         "before": pre["before"],
-        "after": [
-            {"asset": f"{row['type']}/{row['asset']}", "type": row["type"], "private": row["private"], "hub_revision": row.get("hub_revision")}
-            for row in after
-        ],
+        "after": snapshot(after),
     }
     write_json_once(Path(args.receipt), result)
     print(json.dumps({"phase": "VERIFY", "status": "PASS", "targets": len(assets)}))
@@ -305,8 +372,9 @@ def main(argv: list[str] | None = None) -> int:
         if not args.preflight or not args.applied:
             raise VisibilityError("--preflight and --applied are required for verify")
         return verify(args)
-    except VisibilityError as exc:
-        print(f"::error::{exc}")
+    except (Exception, SystemExit):
+        # Neither Hub exceptions nor target names belong in public Actions logs.
+        print(f"::error::visibility {args.phase} refused or failed")
         return 1
 
 

@@ -2,38 +2,82 @@
 name: Enforce HF visibility policy
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/enforce-hf-visibility.yml'
+      - 'tools/enforce_hf_visibility_bulk.py'
+      - 'tools/seal_visibility_receipt.py'
+      - 'tests/test_hf_visibility_writer.py'
+      - 'scripts/check_estate_visibility.py'
+      - 'scripts/generate_estate_manifest.py'
+      - 'publishing/hf-visibility-private-*.json'
+      - 'publishing/estate-visibility-policy.json'
   workflow_dispatch:
     inputs:
       confirm:
         description: "Type PRIVATE_UNDECLARED_PUBLIC to execute the reviewed bulk action"
         required: true
-        default: PRIVATE_UNDECLARED_PUBLIC
+        type: string
+      source_sha:
+        description: "Reviewed protected main SHA (40 lowercase hex characters)"
+        required: true
+        type: string
+      receipt_cert_sha256:
+        description: "Owner-confirmed SHA-256 of the DER receipt certificate"
+        required: true
         type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: hf-visibility-private-bulk
+  group: ${{ github.event_name == 'workflow_dispatch' && 'hf-visibility-private-bulk' || format('hf-visibility-test-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
+  contracts:
+    name: Offline visibility writer checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Test the review boundary and synthetic receipt recovery
+        run: python -m unittest discover -v -s tests -p test_hf_visibility_writer.py
+
   enforce:
+    needs: contracts
     name: Privatize reviewed unresolved public assets
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.sha == inputs.source_sha && inputs.confirm == 'PRIVATE_UNDECLARED_PUBLIC'
+    env:
+      RECEIPT_CERT_PEM: ${{ vars.HF_VISIBILITY_RECEIPT_CERT_PEM }}
+      RECEIPT_CERT_SHA256: ${{ inputs.receipt_cert_sha256 }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Require the named action confirmation
         env:
           CONFIRM: ${{ inputs.confirm }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
           test "$CONFIRM" = "PRIVATE_UNDECLARED_PUBLIC"
+          test "$SOURCE_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -n "$RECEIPT_CERT_PEM"
+          [[ "$RECEIPT_CERT_SHA256" =~ ^[0-9a-f]{64}$ ]]
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -74,7 +118,20 @@ jobs:
             --allow-already-private \
             --receipt "$RUNNER_TEMP/hf-visibility-preflight-receipt.json"
 
+      - name: Seal preflight evidence
+        id: seal_preflight
+        run: python tools/seal_visibility_receipt.py preflight
+
+      - name: Retain sealed preflight evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hf-visibility-preflight-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hf-visibility-preflight.cms
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Apply the one-writer bulk privatization
+        id: apply
         env:
           HF_ORG_TOKEN: ${{ secrets.HF_ORG_TOKEN }}
         run: |
@@ -89,6 +146,20 @@ jobs:
             --token-env HF_ORG_TOKEN \
             --receipt "$RUNNER_TEMP/hf-visibility-apply-receipt.json"
 
+      - name: Seal apply evidence
+        id: seal_apply
+        if: ${{ !cancelled() && (steps.apply.outcome == 'success' || steps.apply.outcome == 'failure') }}
+        run: python tools/seal_visibility_receipt.py apply
+
+      - name: Retain sealed apply evidence
+        if: ${{ !cancelled() && steps.seal_apply.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hf-visibility-apply-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hf-visibility-apply.cms
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Collect authenticated postflight inventory
         env:
           HF_ORG_TOKEN: ${{ secrets.HF_ORG_TOKEN }}
@@ -100,6 +171,7 @@ jobs:
             --output "$RUNNER_TEMP/hf-visibility-postflight.json"
 
       - name: Verify every target is private
+        id: verify
         env:
           HF_ORG_TOKEN: ${{ secrets.HF_ORG_TOKEN }}
         run: |
@@ -115,12 +187,14 @@ jobs:
             --token-env HF_ORG_TOKEN \
             --receipt "$RUNNER_TEMP/hf-visibility-final-receipt.json"
 
-      - name: Upload immutable visibility receipts
-        if: always()
+      - name: Seal final evidence
+        id: seal_final
+        run: python tools/seal_visibility_receipt.py final
+
+      - name: Retain sealed final evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: hf-visibility-private-${{ github.run_id }}
-          path: |
-            ${{ runner.temp }}/hf-visibility-*.json
-          if-no-files-found: warn
+          name: hf-visibility-final-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hf-visibility-final.cms
+          if-no-files-found: error
           retention-days: 30
