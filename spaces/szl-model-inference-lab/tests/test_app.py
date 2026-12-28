@@ -283,12 +283,14 @@ class AppContractTests(unittest.TestCase):
             response = app.build_info()
             payload = json.loads(response.body)
             self.assertEqual("UNKNOWN", payload["build"]["state"])
+            self.assertIsNone(payload["build"]["repository"])
             self.assertIsNone(payload["build"]["revision"])
             self.assertFalse(payload["receipt_minted"])
 
             os.environ[app.SOURCE_REVISION_ENV] = "not-a-git-sha"
             payload = app.build_info_payload()
             self.assertEqual("UNKNOWN", payload["build"]["state"])
+            self.assertIsNone(payload["build"]["repository"])
             self.assertIsNone(payload["build"]["revision"])
         finally:
             if original is not None:
@@ -304,6 +306,7 @@ class AppContractTests(unittest.TestCase):
             response = app.build_info()
             payload = json.loads(response.body)
             self.assertEqual("OBSERVED", payload["build"]["state"])
+            self.assertEqual("szl-holdings/szl-forge", payload["build"]["repository"])
             self.assertEqual(revision, payload["build"]["revision"])
             self.assertEqual("szl.build-info/v1", payload["schema"])
             self.assertFalse(payload["receipt_minted"])

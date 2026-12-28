@@ -73,8 +73,9 @@ The canonical application source is
 The governed deployment binds the exact protected Git revision into the
 non-secret `SZL_GITHUB_SOURCE_REVISION` Space variable and verifies it at
 [`/api/build-info`](https://szlholdings-szl-model-inference-lab.hf.space/api/build-info).
-That endpoint reports `UNKNOWN` rather than inferring a source revision when
-the binding is absent or malformed.
+That endpoint pairs `build.repository` (`szl-holdings/szl-forge`) with
+`build.revision`. If the revision binding is absent or malformed, both fields
+are null and `build.state` is `UNKNOWN`.
 
 The read-only `GET /api/v2/formula-atlas` route projects handles and
 attribution from two immutable source snapshots: the 30-row attributed
