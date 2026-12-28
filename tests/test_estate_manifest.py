@@ -25,6 +25,31 @@ def item(name="unknown", **fields):
             "siblings": [], **fields}
 
 
+@pytest.mark.parametrize("private", [True, False, None])
+def test_oac_space_binding_preserves_observed_visibility(private):
+    row = estate.build_row("space", item("oac-system-health-lab", private=private), {})
+    assert row["classification"] == "SPACE"
+    assert row["github_source"] == "szl-holdings/szl-forge"
+    assert row["binding_state"] == "BOUND_DECLARED_SOURCE"
+    assert row["binding_evidence"] == "scripts/generate_estate_manifest.py"
+    assert row["private"] is private
+    assert row["unavailable_fields"] == (["private"] if private is None else [])
+    assert row["metadata_state"] == ("UNAVAILABLE_REQUIRED_FIELDS" if private is None else "AVAILABLE")
+
+
+@pytest.mark.parametrize(("kind", "asset"), [
+    ("model", "SZLHOLDINGS/oac-system-health-lab"),
+    ("dataset", "SZLHOLDINGS/oac-system-health-lab"),
+    ("space", "OTHER/oac-system-health-lab"),
+    ("space", "SZLHOLDINGS/OAC-system-health-lab"),
+    ("space", "SZLHOLDINGS/nested/oac-system-health-lab"),
+])
+def test_oac_space_binding_is_exact_and_typed(kind, asset):
+    row = estate.build_row(kind, item(id=asset), {})
+    assert row["github_source"] is None
+    assert row["binding_state"] == "NOT_BOUND_SOURCE_REPO_FIELD_MISSING"
+
+
 def coverage():
     return {kind: {"state": "COMPLETE", "pages": 1, "observed_rows": 0} for kind in estate.KINDS}
 

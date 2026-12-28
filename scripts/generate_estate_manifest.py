@@ -61,6 +61,8 @@ KERNEL_NAMES = {"szl-kernels","szl-formulas","szl-govsign","szl-provctl","szl-ou
     "szl-receiptagent-qwen35-0.8b-v3-authenticated","a11oy-v19-substrate"}
 FIXTURE_NAMES = {"TinyKhipu-Nano","MiniEmbed-Nano","Moons-Nano","ReceiptAgent-Nano",
     "KILLINCHU-EYE","chakana","qantu","tinku","waman","SZLHOLDINGS"}
+# A source declaration is independent of Hub visibility and publication policy.
+SPACE_SOURCES_BY_ID = {f"{HF_ORG}/oac-system-health-lab": "szl-forge"}
 SPACE_SOURCES = {
     "a11oy": "a11oy", "anatomy": "anatomy", "killinchu": "killinchu",
     "szl-second-brain": "szl-second-brain", "szl-frontier": "szl-frontier",
@@ -287,7 +289,9 @@ def build_row(kind, item, kernel_sources):
             else "ABSENT_FROM_LISTING")
     elif kind == "space":
         row["classification"] = "SPACE"
-        if rid in SPACE_SOURCES:
+        if asset in SPACE_SOURCES_BY_ID:
+            row["github_source"] = f"{GH_ORG}/{SPACE_SOURCES_BY_ID[asset]}"
+        elif rid in SPACE_SOURCES:
             row["github_source"] = f"{GH_ORG}/{SPACE_SOURCES[rid]}"
     elif kind == "kernel":
         row["classification"] = "KERNEL"
