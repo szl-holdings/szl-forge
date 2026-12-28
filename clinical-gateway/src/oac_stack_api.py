@@ -662,7 +662,8 @@ class OACStackHandler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 _json_response(self, {"ok": False, "error": str(exc)}, status=403)
                 return
-            _json_response(self, result, status=200 if result.get("ok") else 404)
+            refusal = 409 if result.get("code") == "TRANSPORT_DRAIN_PENDING" else 404
+            _json_response(self, result, status=200 if result.get("ok") else refusal)
             return
 
         _json_response(self, {"ok": False, "error": "unknown POST route"}, status=404)
