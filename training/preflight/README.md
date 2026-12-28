@@ -22,3 +22,17 @@ Student, teacher, and dataset Hub reads pass the configured commit as
 Run: python preflight.py --config path/to/wave.json
 `training/w30/distill-r2.blocked.json` is rejected by that contract.
 Unit tests use fake Hub clients - no network, no GPU, no writes.
+
+For each student, teacher and dataset the returned ID and commit must both
+match. A missing destination ID is a mismatch. The target file inventory is
+read at the observed target commit, recorded as `target.revision`. An absent
+or mutable target revision fails with `PREFLIGHT_TARGET_PIN_MISMATCH`.
+Non-empty targets require config.json. Known dataset metadata files alone
+do not count as data.
+
+`PREFLIGHT_MODEL_NO_WEIGHTS` and `PREFLIGHT_TEACHER_NO_WEIGHTS` reject a
+missing or unsupported weight listing. Accepted layouts include standard
+Transformers single files, numbered shards with an index and all positions,
+and PEFT adapters with their configuration. These are filename checks.
+Architecture, actual weight bytes, shard index contents, dataset contents,
+adapter base compatibility and permission to publish require separate checks.

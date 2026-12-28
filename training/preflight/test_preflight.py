@@ -48,6 +48,7 @@ class FakeApi:
     def __init__(self, files, resolved_id=None, shas=None, *, models=None, datasets=None):
         self.calls = []
         self._files = files
+        self.weights = ["config.json", "model.safetensors"]
         self._resolved_id = resolved_id
         self.head = HEAD
         self.models = models or {"ExampleOrg/student": {STUDENT: STUDENT}}
@@ -80,7 +81,10 @@ class FakeApi:
         found = self.models.get(mid, {})
         if revision not in found:
             raise RuntimeError(f"404 {mid}@{revision}")
-        return type("I", (), {"sha": found[revision], "id": mid})()
+        return type("I", (), {
+            "sha": found[revision], "id": mid,
+            "siblings": [FakeFile(name) for name in self.weights] if self.weights else None,
+        })()
 
     def dataset_info(self, did, revision=None, files_metadata=False, **kwargs):
         self.calls.append(("dataset_info", did, revision))
@@ -294,6 +298,105 @@ class TestPreflight(unittest.TestCase):
         self.assertEqual(caught.exception.code, "PREFLIGHT_TEACHER_UNREADABLE")
         self.assertIn(("model_info", "ExampleOrg/teacher", MISSING), api.calls)
         self.assertEqual(api.writes, [])
+
+
+class TestProviderEvidence(unittest.TestCase):
+    def _run(self, api, **options):
+        with tempfile.TemporaryDirectory() as temp:
+            config = write_ready(Path(temp), **options)
+            with mock.patch.object(preflight, "hf_api", return_value=api):
+                return run_preflight(config)
+
+    def _reject(self, api, code, **options):
+        with self.assertRaises(PreflightError) as caught:
+            self._run(api, **options)
+        self.assertEqual(caught.exception.code, code)
+        self.assertEqual(api.writes, [])
+
+    def test_non_model_inventory(self):
+        for files in (["app.py"], ["config.json", "evidence.NPZ"]):
+            with self.subTest(files=files):
+                self._reject(FakeApi(files), "PREFLIGHT_NON_LM_TARGET")
+
+    def test_missing_teacher_weights(self):
+        api = FakeApi(["config.json"])
+        original = api.model_info
+
+        def model(mid, revision):
+            if mid == "ExampleOrg/teacher":
+                return mock.Mock(id=mid, sha=TEACHER, siblings=[FakeFile("config.json")])
+            return original(mid, revision=revision)
+
+        api.model_info = model
+        self._reject(api, "PREFLIGHT_TEACHER_NO_WEIGHTS", kind="distill",
+                     teacher={"id": "ExampleOrg/teacher", "revision": TEACHER})
+
+    def test_no_inferred_destination_id(self):
+        for value in (None, "", "  "):
+            with self.subTest(value=value):
+                api = FakeApi(["config.json"])
+                api.repo_info = mock.Mock(return_value=mock.Mock(id=value, sha=HEAD))
+                self._reject(api, "PREFLIGHT_TARGET_MISMATCH")
+                self.assertEqual(api.calls, [])
+
+    def test_target_must_supply_a_commit(self):
+        api = FakeApi(["config.json"])
+        api.head = "main"
+        self._reject(api, "PREFLIGHT_TARGET_PIN_MISMATCH")
+
+    def test_family_inventory_uses_observed_target_commit(self):
+        api = FakeApi(["config.json"])
+        report = self._run(api)
+        self.assertIn(("list_repo_files", "SZLHOLDINGS/ok-target", HEAD), api.calls)
+        self.assertEqual(report["target"]["revision"], HEAD)
+
+    def test_unidentified_student_is_not_a_pin(self):
+        api = FakeApi(["config.json"])
+        api.model_info = mock.Mock(return_value=mock.Mock(sha=STUDENT, id=None))
+        self._reject(api, "PREFLIGHT_MODEL_PIN_MISMATCH")
+
+    def test_teacher_with_matching_sha_and_different_name(self):
+        api = FakeApi(["config.json"])
+        original = api.model_info
+
+        def model(mid, revision):
+            if mid == "ExampleOrg/teacher":
+                return mock.Mock(id="ExampleOrg/alias", sha=TEACHER)
+            return original(mid, revision=revision)
+
+        api.model_info = model
+        self._reject(api, "PREFLIGHT_TEACHER_PIN_MISMATCH", kind="distill",
+                     teacher={"id": "ExampleOrg/teacher", "revision": TEACHER})
+
+    def test_dataset_alias_does_not_prove_identity(self):
+        api = FakeApi(["config.json"])
+        api.dataset_info = mock.Mock(return_value=mock.Mock(
+            sha=DATASET, id="ExampleOrg/alias", siblings=[FakeFile("train.jsonl")]))
+        self._reject(api, "PREFLIGHT_DATASET_PIN_MISMATCH")
+
+    def test_known_metadata_is_not_training_data(self):
+        api = FakeApi(["config.json"])
+        api.datasets["ExampleOrg/data"][DATASET]["files"] = [
+            "README.md", "config.json", "data/dataset_infos.json", "tokenizer.json"]
+        self._reject(api, "PREFLIGHT_DATASET_NO_DATA")
+
+    def test_unavailable_or_incomplete_weight_listing(self):
+        for names in (None, [], ["config.json"], ["adapter_model.safetensors"],
+                      ["model.safetensors.index.json", "model-00001-of-00002.safetensors"],
+                      ["model-00001-of-00001.safetensors"], ["model.gguf"]):
+            with self.subTest(names=names):
+                api = FakeApi(["config.json"])
+                api.weights = names
+                self._reject(api, "PREFLIGHT_MODEL_NO_WEIGHTS")
+
+    def test_complete_adapter_and_shard_listings(self):
+        for names in (["adapter_config.json", "adapter_model.safetensors"],
+                      ["model.safetensors.index.json", "model-00001-of-00002.safetensors",
+                       "model-00002-of-00002.safetensors"], ["pytorch_model.bin"]):
+            with self.subTest(names=names):
+                api = FakeApi(["config.json"])
+                api.weights = names
+                self.assertEqual(self._run(api)["verdict"], "PASS")
 
 
 if __name__ == "__main__":
