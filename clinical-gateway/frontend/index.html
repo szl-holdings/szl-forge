@@ -707,7 +707,7 @@
       }
 
       function boundedNumber(input, minimum, maximum, label) {
-        const value = Number(input.value);
+        const value = input.value.trim() === "" ? NaN : Number(input.value);
         if (!Number.isFinite(value) || value < minimum || value > maximum) {
           throw new Error(label + " must be between " + minimum + " and " + maximum + ".");
         }
@@ -849,38 +849,96 @@
         }
       });
 
-      document.getElementById("checkModel").addEventListener("click", async function (event) {
-        try {
-          const payload = await runButton(event.currentTarget, ui.modelOutput, function () {
-            return callApi("/api/operational-health");
-          });
-          setPill(
-            ui.modelPill,
-            payload.configured ? "Verified artifact loaded" : "Not configured",
-            payload.configured ? "good" : "bad"
-          );
-        } catch {
-          setPill(ui.modelPill, "Unavailable", "bad");
-        }
-      });
+      const modelFields = [
+        "listener_running", "tls_enabled", "peer_allowlist_configured", "queue_utilization",
+        "consecutive_failures", "seconds_since_last_success", "ledger_integrity_ok", "configuration_valid"
+      ];
+      const deniedActions = [
+        "acknowledgement", "clinical_decision", "device_control", "result_interpretation", "result_release"
+      ];
+      const modelPurpose = "synthetic_operational_transport_attention_only";
 
-      document.getElementById("scoreModel").addEventListener("click", async function (event) {
-        try {
-          const payload = await runButton(event.currentTarget, ui.modelOutput, function () {
-            return callApi("/api/operational-health/score", "POST", {
-              features: operationalFeatures()
-            });
-          });
-          const advisory = payload.advisory || {};
-          setPill(
-            ui.modelPill,
-            advisory.operator_attention_required ? "Operator attention" : "No synthetic alert",
-            advisory.operator_attention_required ? "warn" : "good"
-          );
-        } catch {
-          setPill(ui.modelPill, "Evaluation failed", "bad");
+      function exactFields(obj, keys) {
+        return obj !== null && typeof obj === "object" && !Array.isArray(obj) &&
+          Object.keys(obj).length === keys.length && keys.every(key => Object.hasOwn(obj, key));
+      }
+
+      function validModelReply(reply, scoring) {
+        if (reply?.ok !== true) return false;
+        if (!scoring) {
+          return exactFields(reply, ["ok", "configured", "purpose", "authority", "features", "truth_boundary"]) &&
+            typeof reply.configured === "boolean" && reply.purpose === modelPurpose &&
+            reply.authority === "advisory_only_no_ack_release_or_clinical_authority" &&
+            reply.truth_boundary === "synthetic_operational_advisory_not_clinical_authority" &&
+            Array.isArray(reply.features) && reply.features.length === modelFields.length &&
+            modelFields.every(key => reply.features.includes(key));
         }
-      });
+        if (!exactFields(reply, ["ok", "advisory"])) return false;
+        const a = reply.advisory;
+        if (!exactFields(a, [
+          "schema", "purpose", "authority", "score_semantics", "operator_attention_required",
+          "operator_attention_score", "decision_threshold", "normalized_feature_contributions"
+        ])) return false;
+        const score = a.operator_attention_score;
+        const threshold = a.decision_threshold;
+        const attention = a.operator_attention_required;
+        const contributions = a.normalized_feature_contributions;
+        return a.schema === "szl-oac/transport-health-advisory/v1" && a.purpose === modelPurpose &&
+          a.score_semantics === "synthetic_attention_score_not_production_calibrated" &&
+          exactFields(a.authority, deniedActions) && deniedActions.every(key => a.authority[key] === false) &&
+          exactFields(contributions, modelFields) && modelFields.every(key => Number.isFinite(contributions[key])) &&
+          typeof attention === "boolean" && Number.isFinite(score) && score >= 0 && score <= 1 &&
+          Number.isFinite(threshold) && threshold > 0 && threshold < 1 &&
+          // The kernel compares before rounding the returned score to 12 decimal places.
+          (Math.abs(score - threshold) <= 5e-13 + Number.EPSILON || attention === (score >= threshold));
+      }
+
+      let modelEpoch = 0;
+      function resetModel(label) {
+        ++modelEpoch;
+        ui.modelOutput.textContent = "";
+        setPill(ui.modelPill, label, "warn");
+      }
+
+      async function modelRequest(event) {
+        const button = event.currentTarget;
+        const scoring = button.id === "scoreModel";
+        resetModel("Checking…");
+        const epoch = modelEpoch;
+        button.disabled = true;
+        try {
+          const reply = scoring
+            ? await callApi("/api/operational-health/score", "POST", { features: operationalFeatures() })
+            : await callApi("/api/operational-health");
+          if (epoch !== modelEpoch) return;
+          if (!validModelReply(reply, scoring)) throw new Error("Invalid operational model response");
+          render(ui.modelOutput, reply);
+          if (scoring) {
+            const flag = reply.advisory.operator_attention_required;
+            setPill(ui.modelPill, flag ? "Operator attention" : "No synthetic alert", flag ? "warn" : "good");
+          } else {
+            setPill(ui.modelPill, reply.configured ? "Verified artifact loaded" : "Not configured",
+              reply.configured ? "good" : "bad");
+          }
+        } catch {
+          if (epoch !== modelEpoch) return;
+          ui.modelOutput.textContent = "No verified response.";
+          setPill(ui.modelPill, scoring ? "Evaluation failed" : "Unavailable", "bad");
+        } finally {
+          button.disabled = false;
+        }
+      }
+
+      for (const id of ["checkModel", "scoreModel"]) {
+        document.getElementById(id).addEventListener("click", modelRequest);
+      }
+      for (const id of ids) {
+        const feature = id.startsWith("model") && id !== "modelOutput" && id !== "modelPill";
+        if (!feature && !["backend", "apiToken", "mode"].includes(id)) continue;
+        for (const type of ["input", "change"]) {
+          ui[id].addEventListener(type, () => resetModel("Recheck required"));
+        }
+      }
 
       ui.mode.addEventListener("change", applyMode);
       window.addEventListener("beforeunload", function () { ui.apiToken.value = ""; });

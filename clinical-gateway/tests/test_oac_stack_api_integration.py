@@ -490,6 +490,22 @@ class IntegrationNormalizationTests(unittest.TestCase):
         self.assertNotIn("state_dir", html)
         self.assertNotIn("stateQuery", html)
 
+    def test_model_panel_verifies_answers_before_display(self) -> None:
+        artifacts = FRONTEND.parent / "operational-model" / "artifacts"
+        kernel = OperationalHealthKernel(artifacts / "model.json", artifacts / "model-receipt.json")
+        features = dict(
+            listener_running=True, tls_enabled=True, peer_allowlist_configured=True,
+            queue_utilization=0.0, consecutive_failures=0, seconds_since_last_success=0,
+            ledger_integrity_ok=True, configuration_valid=True,
+        )
+        healthy = kernel.score(features)
+        attention = kernel.score(dict(features, listener_running=False, queue_utilization=1.0,
+                                      consecutive_failures=20, seconds_since_last_success=86400))
+        subprocess.run(
+            ["node", str(Path(__file__).with_name("gateway_advisory.cjs"))],
+            input=json.dumps([healthy, attention]), text=True, check=True, timeout=15,
+        )
+
     def test_packaged_ui_wires_only_typed_operational_model_inputs(self) -> None:
         html = (
             Path(__file__).resolve().parents[1] / "frontend" / "index.html"
