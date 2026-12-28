@@ -1,7 +1,7 @@
 """Source-bound, synthetic-only live proof for the fixed OAC Health preview.
 
-Only the one declared public Space may be contacted. There are no redirects,
-retries, authentication, model downloads, private inputs, or authority changes.
+The public CLI is anonymous. A separate protected observer can supply a fixed
+private transport. Both paths prohibit redirects, retries and model downloads.
 """
 
 from __future__ import annotations
@@ -162,7 +162,9 @@ def target(origin: str, *, allow_localhost: bool = False) -> tuple[str, str, int
 
 
 class _DeadlineReader(io.RawIOBase):
-    def __init__(self, raw: io.RawIOBase, connection: socket.socket, deadline: float):
+    def __init__(self, raw: io.RawIOBase, connection: socket.socket, deadline: float,
+                 byte_limit: int = MAX_RESPONSE_BYTES):
+        self.byte_limit = byte_limit
         self.raw = raw
         self.connection = connection
         self.deadline = deadline
@@ -180,7 +182,7 @@ class _DeadlineReader(io.RawIOBase):
         self.received += count or 0
         # Includes status, headers, framing and body; even unbounded HTTP
         # header/trailer streams cannot extend the byte or absolute-time budget.
-        if self.received > MAX_RESPONSE_BYTES + 16_384:
+        if self.received > self.byte_limit + 16_384:
             raise LiveVerificationError("HTTP_RECEIVE_BYTE_LIMIT")
         return count
 
@@ -193,11 +195,12 @@ class _DeadlineReader(io.RawIOBase):
 
 class _DeadlineResponse(http.client.HTTPResponse):
     def __init__(
-        self, connection: socket.socket, *args: Any, deadline: float, **kwargs: Any
+        self, connection: socket.socket, *args: Any, deadline: float,
+        byte_limit: int = MAX_RESPONSE_BYTES, **kwargs: Any
     ):
         super().__init__(connection, *args, **kwargs)
         self.fp = io.BufferedReader(
-            _DeadlineReader(self.fp.detach(), connection, deadline)
+            _DeadlineReader(self.fp.detach(), connection, deadline, byte_limit)
         )
 
 
@@ -206,6 +209,9 @@ class Transport:
         self.scheme, self.host, self.port = target(
             origin, allow_localhost=allow_localhost
         )
+
+    def _headers(self) -> dict[str, str]:
+        return {"Accept": "application/json", "Connection": "close"}
 
     def request(
         self, method: str, path: str, payload: dict[str, Any] | None = None
@@ -232,7 +238,7 @@ class Transport:
         connection.response_class = functools.partial(
             _DeadlineResponse, deadline=deadline
         )
-        headers = {"Accept": "application/json", "Connection": "close"}
+        headers = self._headers()
         body = None
         if payload is not None:
             if method != "POST":
@@ -463,10 +469,12 @@ def verify_live(
         "production_promotion_allowed": False,
         "receipt_minted": False,
     }
+    private = getattr(transport, "private_observation", False) is True
     try:
         scheme, _host, _port = target(origin, allow_localhost=allow_localhost)
         report["observation_scope"] = (
-            "PUBLIC_SYNTHETIC_PROBE" if scheme == "https" else "LOCAL_TEST_ONLY"
+            "LOCAL_TEST_ONLY" if scheme != "https" else
+            "PRIVATE_SYNTHETIC_PROBE" if private else "PUBLIC_SYNTHETIC_PROBE"
         )
         if (
             not isinstance(expected_source_sha, str)
@@ -714,7 +722,8 @@ def verify_live(
     report["boundaries"] = [
         "Only authored synthetic numerical telemetry and an invented clinical-like rejection marker were submitted.",
         "Source binding and matching fixed-model scores are not accuracy, clinical authorization, availability, or production qualification.",
-        "No training, model downloads, retries, authentication, redirects, device connection, or authoritative receipt minting was performed.",
+        ("Private preview requests used a dedicated reader." if private else "Requests were anonymous."),
+        "No training, model downloads, retries, redirects, device connection or receipt minting was performed.",
     ]
     return report
 
