@@ -157,7 +157,7 @@ def measure():
             and env.get("GITHUB_WORKFLOW_REF") == WORKFLOW)
     source, parent = env.get("GITHUB_SHA", ""), env.get("REVIEWED_SPACE_PARENT", "")
     require(re.fullmatch("[a-f0-9]{40}", source) and env.get("REVIEWED_SOURCE") == source)
-    token = env.get("OAC_SPACE_READ_TOKEN", "")
+    token = env.pop("OAC_SPACE_READ_TOKEN", "")
     return check(source, parent, Hub(token, parent), ReaderTransport(token))
 
 
