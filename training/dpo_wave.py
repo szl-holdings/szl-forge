@@ -6,16 +6,24 @@ Optimization on top of the SFT checkpoint. Fails closed on any missing
 prerequisite; writes a train receipt like the SFT wave.
 
 Usage:
-  python dpo_wave.py --model SZLHOLDINGS/SZL-Khipu-1.5B-sft-v2 \
-      --dataset SZLHOLDINGS/governed-sft-mix-v2 \
-      --out ./out/khipu-dpo --beta 0.1 --epochs 1
+  python dpo_wave.py --config dpo.json --out ./out/dpo
+
+In addition to wave admission, pin dataset.id, dataset.revision and
+dataset.split=train. Provide train_jsonl, holdout_jsonl and admission paths
+relative to the manifest, plus train_sha256 and holdout_sha256. The operator
+receipt uses szl.forge.training-admission/v1. Holdout rows use prompt or
+messages. Use text pairs with text prompts, or assistant-only completions
+with chat prompts. Only the verified local preference snapshot is consumed.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
+import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -25,11 +33,11 @@ def fail_closed(message: str) -> None:
     raise SystemExit(1)
 
 
-def _compat():
-    path = Path(__file__).resolve().parent / "trainer_compat.py"
-    spec = importlib.util.spec_from_file_location("szl_trainer_compat", path)
+def _sibling(name: str):
+    path = Path(__file__).resolve().parent / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"szl_{name}", path)
     if spec is None or spec.loader is None:
-        fail_closed(f"TRAINER_COMPAT_UNREADABLE: missing {path}")
+        fail_closed(f"DPO_MODULE_UNREADABLE: missing {path}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -60,19 +68,131 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def _admission():
-    path = Path(__file__).resolve().parent / "wave_admission.py"
-    spec = importlib.util.spec_from_file_location("szl_wave_admission", path)
-    if spec is None or spec.loader is None:
-        fail_closed(f"ADMISSION_UNREADABLE: missing {path}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+def _prompt_key(row: dict, validator, code: str) -> str:
+    # Treat a plain prompt like a single user turn. Ignore assistant labels
+    # exactly as the SFT validator does, including for unlabelled references.
+    if not isinstance(row, dict) or ("prompt" in row) == ("messages" in row):
+        fail_closed(f"DPO_ADMISSION_REJECTED: {code}")
+    messages = row.get("prompt", row.get("messages"))
+    if isinstance(messages, str) and "prompt" in row:
+        messages = [{"role": "user", "content": messages}]
+    if not isinstance(messages, list) or not messages:
+        fail_closed(f"DPO_ADMISSION_REJECTED: {code}")
+    if not all(
+        isinstance(turn, dict)
+        and turn.get("role") in validator.ALLOWED_ROLES
+        and isinstance(turn.get("content"), str)
+        and turn["content"].strip()
+        for turn in messages
+    ) or not any(turn["role"] == "user" for turn in messages):
+        fail_closed(f"DPO_ADMISSION_REJECTED: {code}")
+    return validator._fingerprint(messages, inputs_only=True)
+
+
+def _valid_completion(value, *, chat: bool) -> bool:
+    # Every system/user turn must be part of the fingerprinted prompt.
+    if not chat:
+        return isinstance(value, str) and bool(value.strip())
+    return isinstance(value, list) and bool(value) and all(
+        isinstance(turn, dict)
+        and turn.get("role") == "assistant"
+        and isinstance(turn.get("content"), str)
+        and turn["content"].strip()
+        for turn in value
+    )
+
+
+def _checked_rows(path: Path | None, digest: str, validator, *, training: bool):
+    code = "DPO_CORPUS_INVALID" if training else "DPO_HOLDOUT_INVALID"
+    try:
+        if path is None or path.is_symlink() or not path.is_file():
+            fail_closed(f"DPO_ADMISSION_REJECTED: {code}")
+        # Hash and parse the same stream. The caller exhausts both iterators
+        # before returning any rows to the launcher.
+        hasher = hashlib.sha256()
+        count = 0
+        with path.open("rb") as stream:
+            for line in stream:
+                hasher.update(line)
+                if not line.strip():
+                    continue
+                row = json.loads(line.decode("utf-8"))
+                key = _prompt_key(row, validator, code)
+                count += 1
+                yield key, row
+        if hasher.hexdigest() != digest:
+            fail_closed("DPO_ADMISSION_REJECTED: ADMISSION_HASH_MISMATCH")
+        if not count:
+            fail_closed(f"DPO_ADMISSION_REJECTED: {code}")
+    except (OSError, ValueError, RecursionError):
+        fail_closed(f"DPO_ADMISSION_REJECTED: {code}")
+
+
+def _admit_corpus(config: dict, directory: Path) -> list[dict]:
+    """Bind both snapshots to the SFT operator policy and retain only train rows."""
+    policy = _sibling("launch_contract")
+    dataset = config["dataset"]
+    ident, revision, codes, _ = policy._pin(dataset, "dataset")
+    listed, list_codes, _ = policy._dataset_ids(config)
+    denied, _ = policy._deny_ids([ident, *listed])
+    codes.extend(list_codes)
+    codes.extend(denied)
+    if listed and listed != [ident]:
+        codes.append("LAUNCH_CONFIG_INVALID")
+    if dataset.get("split") != "train":
+        codes.append("LAUNCH_SPLIT_NOT_TRAIN")
+
+    train = config.get("train_sha256")
+    holdout = config["holdout_sha256"]
+    if not isinstance(train, str) or not re.fullmatch(r"[0-9a-f]{64}", train):
+        codes.append("ADMISSION_TRAIN_PIN_MISSING")
+    train_path = policy._as_path(directory, config.get("train_jsonl"))
+    holdout_path = policy._as_path(directory, config.get("holdout_jsonl"))
+    if "path" in dataset and (
+        policy._as_path(directory, dataset["path"]) != train_path
+        or dataset.get("sha256") != train
+    ):
+        codes.append("LAUNCH_ADMISSION_MISMATCH")
+    receipt = policy._as_path(directory, config.get("admission"))
+    receipt_codes, _ = policy._check_admission(
+        receipt, dataset_id=ident, revision=revision, corpus_sha256=train, holdout_sha256=holdout,
+    )
+    codes.extend(receipt_codes)
+    if codes:
+        message = "DPO_ADMISSION_REJECTED: " + ",".join(codes)
+        if "LAUNCH_ADMISSION_MISSING" in codes:
+            message += ". Supply an operator receipt via admission. HF_TOKEN grants no corpus rights."
+        fail_closed(message)
+
+    validator = policy._validator()
+    held = {
+        key for key, _ in _checked_rows(holdout_path, holdout, validator, training=False)
+    }
+    rows = []
+    for key, row in _checked_rows(train_path, train, validator, training=True):
+        if key in held:
+            fail_closed("DPO_ADMISSION_REJECTED: LAUNCH_HOLDOUT_OVERLAP")
+        chat = isinstance(row.get("prompt"), list)
+        if "prompt" not in row or not all(
+            _valid_completion(row.get(field), chat=chat) for field in ("chosen", "rejected")
+        ):
+            fail_closed("DPO_ADMISSION_REJECTED: DPO_CORPUS_INVALID")
+        if rows and chat != isinstance(rows[0]["prompt"], list):
+            fail_closed("DPO_ADMISSION_REJECTED: DPO_CORPUS_INVALID")
+        rows.append({field: row[field] for field in config["preference_fields"]})
+    return rows
 
 
 def main() -> None:
     args = parse_args()
-    decision = _admission().evaluate_path(args.config, expected_kind="dpo")
+    # Evaluate both gates on the same manifest, even if the path is replaced.
+    try:
+        config = json.loads(args.config.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        fail_closed("DPO_ADMISSION_REJECTED: ADMISSION_CONFIG_UNREADABLE")
+    decision = _sibling("wave_admission").evaluate(
+        config, config_dir=args.config.parent, expected_kind="dpo",
+    )
     if not decision["ok"]:
         fail_closed("DPO_ADMISSION_REJECTED: " + ",".join(decision["codes"]))
 
@@ -81,8 +201,9 @@ def main() -> None:
             "DIRECT_HUB_PUBLISH_DISABLED: omit --repo-id for local training; "
             "export artifacts and use .github/workflows/model-publish-gate.yml"
         )
-    compat = _compat()
+    compat = _sibling("trainer_compat")
     compat.require_unused_receipt(Path(args.out) / "train-receipt.json")
+    rows = _admit_corpus(config, args.config.parent)
     if not os.environ.get("HF_TOKEN"):
         fail_closed(
             "HF_TOKEN is not set; authenticated model and dataset access require it."
@@ -137,22 +258,14 @@ def main() -> None:
         random_state=args.seed,
     )
 
-    from datasets import load_dataset
+    from datasets import Dataset
     from trl import DPOConfig, DPOTrainer
 
-    dataset_pin = decision["dataset"]
-    if dataset_pin["kind"] == "hub":
-        data = load_dataset(dataset_pin["id"], split="train", revision=dataset_pin["revision"])
-    else:
-        data = load_dataset("json", data_files=dataset_pin["path"], split="train")
+    # Do not reopen a mutable path or fetch another split after admission.
+    data = Dataset.from_list(rows)
+    del rows
     if args.max_samples:
         data = data.select(range(min(args.max_samples, len(data))))
-    required = {"prompt", "chosen", "rejected"}
-    missing = required - set(data.column_names)
-    if missing:
-        fail_closed(
-            f"dataset lacks preference fields {sorted(missing)}; DPO needs prompt/chosen/rejected."
-        )
     if len(data) == 0:
         fail_closed("preference dataset is empty")
     sample = data[0]
@@ -192,6 +305,10 @@ def main() -> None:
     receipt = {
         "model": decision["model"],
         "dataset": decision["dataset"],
+        "dataset_id": config["dataset"]["id"],
+        "dataset_revision": config["dataset"]["revision"],
+        "corpus_sha256": config["train_sha256"],
+        "holdout_sha256": config["holdout_sha256"],
         "admission_schema": decision["schema"],
         "stage": "DPO",
         "epochs": args.epochs,

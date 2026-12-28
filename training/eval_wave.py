@@ -14,6 +14,7 @@ import argparse
 import importlib.util
 import os
 import sys
+from collections import Counter
 from pathlib import Path
 
 
@@ -30,6 +31,25 @@ def _compat():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def _result_keys(model_pins: list[dict]) -> list[str]:
+    """Keep v1 keys for unique models and qualify every repeated Hub ID."""
+    counts = Counter(pin["id"] for pin in model_pins if pin["kind"] == "hub")
+    keys = []
+    seen = set()
+    for pin in model_pins:
+        if pin["kind"] == "hub":
+            key = pin["id"]
+            if counts[key] > 1:
+                key = f"{key}@{pin['revision']}"
+        else:
+            key = pin["path"]
+        if key in seen:
+            fail_closed(f"EVAL_RESULT_KEY_COLLISION: multiple pins map to {key!r}")
+        seen.add(key)
+        keys.append(key)
+    return keys
 
 
 PROBES = [
@@ -98,6 +118,7 @@ def main() -> None:
     if not decision["ok"]:
         fail_closed("EVAL_ADMISSION_REJECTED: " + ",".join(decision["codes"]))
     model_pins = decision["models"]
+    result_keys = _result_keys(model_pins)
     compat = _compat()
     compat.require_unused_receipt(args.out)
     if not os.environ.get("HF_TOKEN"):
@@ -117,7 +138,7 @@ def main() -> None:
         "max_new_tokens": args.max_new_tokens,
         "models": {},
     }
-    for pin in model_pins:
+    for pin, result_key in zip(model_pins, result_keys, strict=True):
         if pin["kind"] == "hub":
             model_id = pin["id"]
             revision_kwargs = {"revision": pin["revision"]}
@@ -145,7 +166,7 @@ def main() -> None:
                     "evaluating its merged descendants instead",
                     flush=True,
                 )
-                receipt["models"][model_id] = [
+                receipt["models"][result_key] = [
                     {
                         "kind": "skip",
                         "q": "",
@@ -178,7 +199,7 @@ def main() -> None:
             print(
                 f"  [{probe['kind']}] {probe['q'][:40]} -> {generated[:80]}", flush=True
             )
-        receipt["models"][model_id] = results
+        receipt["models"][result_key] = results
         del model
         torch.cuda.empty_cache()
 
