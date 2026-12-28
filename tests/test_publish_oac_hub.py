@@ -538,7 +538,9 @@ def v2_transition(*, remove_notice=False, alter_artifact=False):
     if not remove_notice:
         candidate["README.md"] += notice + b"\n"
     if alter_artifact:
-        candidate["LICENSE"] += b"drift\n"
+        # Leave Hub and candidate equal so the earlier path filter cannot
+        # mask drift in the prior protected tree.
+        prior["LICENSE"] += b"drift\n"
     report, git, api = dry_run_since(V2_MODEL, base=prior, head=candidate, hub=live)
     approval = {
         "schema": "szl.oac-v2-reviewed-card-parent/v1", "profile": V2_MODEL.key,
