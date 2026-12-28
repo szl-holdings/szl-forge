@@ -431,7 +431,7 @@
                 and retry behavior still require site validation.
               </p>
             </div>
-            <span class="status-pill warn" id="transportPill">Stopped · unvalidated</span>
+            <span class="status-pill warn" id="transportPill">Status unknown</span>
           </div>
 
           <div class="boundary" aria-label="Transport truth boundary">
@@ -641,7 +641,7 @@
         return headers;
       }
 
-      async function callApi(path, method, body) {
+      async function callApi(path, method, body, expectedStatus) {
         const httpMethod = method || "GET";
         const response = await fetch(backendBase() + path, {
           method: httpMethod,
@@ -658,28 +658,32 @@
         } catch {
           payload = { ok: false, code: "NON_JSON_RESPONSE_WITHHELD", http_status: response.status };
         }
+        if (response.ok && expectedStatus && response.status !== expectedStatus) {
+          throw new Error("Unexpected HTTP status.");
+        }
         if (!response.ok) {
           const code = payload && typeof payload === "object" ? payload.code || payload.error : null;
           const error = new Error(String(code || ("HTTP " + response.status)));
+          error.httpStatus = response.status;
           error.payload = payload;
           throw error;
         }
         return payload;
       }
 
-      async function runButton(button, output, operation) {
+      async function runButton(button, output, operation, current = () => true) {
         const original = button.textContent;
         button.disabled = true;
         button.textContent = "Working…";
         try {
           const payload = await operation();
-          render(output, payload);
+          if (current()) render(output, payload);
           return payload;
         } catch (error) {
           const payload = error && error.payload
             ? error.payload
             : { ok: false, code: "CONTROL_REQUEST_FAILED", error: String(error.message || error) };
-          render(output, payload);
+          if (current()) render(output, payload);
           throw error;
         } finally {
           button.disabled = false;
@@ -776,12 +780,56 @@
         } catch {}
       });
 
-      document.getElementById("startTransport").addEventListener("click", async function (event) {
+      // A receiver can stop accepting connections before its last worker exits.
+      let transportEpoch = 0;
+      function resetTransport() {
+        transportEpoch++;
+        ui.transportOutput.textContent = "";
+        setPill(ui.transportPill, "Status unknown", "warn");
+      }
+      for (const field of [ui.transportId, ui.backend, ui.apiToken]) {
+        for (const type of ["input", "change"]) field.addEventListener(type, resetTransport);
+      }
+
+      async function transportRequest(button, operation, request) {
+        resetTransport();
+        const epoch = transportEpoch;
+        const id = ui.transportId.value.trim();
+        const current = () => epoch === transportEpoch && id === ui.transportId.value.trim();
+        const stopping = operation === "transport-stop";
+        try {
+          const payload = await runButton(button, ui.transportOutput, async function () {
+            if (!id) throw new Error("Transport ID required.");
+            const reply = await request(id);
+            const status = operation === "transport-status" ? reply?.transports : reply?.status;
+            if (reply?.ok !== true || reply.operation !== operation ||
+                status?.transport_id !== id || typeof status.running !== "boolean" ||
+                (stopping && status.running)) {
+              throw new Error("Unconfirmed transport response.");
+            }
+            return reply;
+          }, current);
+          if (!current()) return;
+          const status = operation === "transport-status" ? payload.transports : payload.status;
+          const inactive = stopping ? "Stopped · unvalidated" : "Receiver inactive · stop unconfirmed";
+          setPill(ui.transportPill, status.running ? "Running · unvalidated" : inactive, "warn");
+        } catch (error) {
+          if (!current()) return;
+          const reply = error.payload;
+          const draining = stopping && error.httpStatus === 409 && reply?.ok === false &&
+            reply.operation === operation && reply.transport_id === id &&
+            reply.code === "TRANSPORT_DRAIN_PENDING";
+          const label = stopping ? "Stop unconfirmed" : "Status unknown";
+          setPill(ui.transportPill, draining ? "Draining · retry stop" : label, "bad");
+        }
+      }
+
+      document.getElementById("startTransport").addEventListener("click", function (event) {
         if (ui.mode.value !== "LIVE_SHADOW") {
           ui.mode.value = "LIVE_SHADOW";
           applyMode();
         }
-        try {
+        return transportRequest(event.currentTarget, "transport-start", function (id) {
           const bindingDir = ui.bindingDir.value.trim();
           const config = {
             bind_host: ui.bindHost.value.trim(),
@@ -796,57 +844,36 @@
             max_connections: 1
           };
           if (ui.tlsCa.value.trim()) config.tls_ca_file = ui.tlsCa.value.trim();
-          const payload = await runButton(event.currentTarget, ui.transportOutput, function () {
-            return callApi("/api/transport/start", "POST", {
-              transport_id: ui.transportId.value.trim(),
-              kind: ui.transportKind.value,
-              source_id: ui.sourceId.value.trim(),
-              binding_dir: bindingDir,
-              config: config
-            });
+          return callApi("/api/transport/start", "POST", {
+            transport_id: id,
+            kind: ui.transportKind.value,
+            source_id: ui.sourceId.value.trim(),
+            binding_dir: bindingDir,
+            config: config
           });
-          const running = Boolean(payload.status && payload.status.running);
-          setPill(ui.transportPill, running ? "Running · unvalidated" : "Not running", running ? "warn" : "bad");
-        } catch {
-          setPill(ui.transportPill, "Start failed", "bad");
-        }
+        });
       });
 
-      document.getElementById("transportStatus").addEventListener("click", async function (event) {
-        const id = encodeURIComponent(ui.transportId.value.trim());
-        try {
-          const payload = await runButton(event.currentTarget, ui.transportOutput, function () {
-            return callApi("/api/transport/status?transport_id=" + id);
-          });
-          const transports = payload.transports;
-          const running = Array.isArray(transports)
-            ? transports.some(function (item) { return item.running; })
-            : Boolean(transports && transports.running);
-          setPill(ui.transportPill, running ? "Running · unvalidated" : "Stopped · unvalidated", "warn");
-        } catch {
-          setPill(ui.transportPill, "Unknown", "bad");
-        }
+      document.getElementById("transportStatus").addEventListener("click", function (event) {
+        return transportRequest(event.currentTarget, "transport-status", function (id) {
+          return callApi("/api/transport/status?transport_id=" + encodeURIComponent(id));
+        });
       });
 
       document.getElementById("listTransports").addEventListener("click", async function (event) {
+        resetTransport();
+        const epoch = transportEpoch;
         try {
           await runButton(event.currentTarget, ui.transportOutput, function () {
             return callApi("/api/transports");
-          });
+          }, () => epoch === transportEpoch);
         } catch {}
       });
 
-      document.getElementById("stopTransport").addEventListener("click", async function (event) {
-        try {
-          await runButton(event.currentTarget, ui.transportOutput, function () {
-            return callApi("/api/transport/stop", "POST", {
-              transport_id: ui.transportId.value.trim()
-            });
-          });
-          setPill(ui.transportPill, "Stopped · unvalidated", "warn");
-        } catch {
-          setPill(ui.transportPill, "Stop unconfirmed", "bad");
-        }
+      document.getElementById("stopTransport").addEventListener("click", function (event) {
+        return transportRequest(event.currentTarget, "transport-stop", function (id) {
+          return callApi("/api/transport/stop", "POST", { transport_id: id }, 200);
+        });
       });
 
       const modelFields = [
