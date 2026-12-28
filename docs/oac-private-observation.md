@@ -10,6 +10,19 @@ The v1 model stays private. A private observation can establish what a reviewer 
 4. Re-run the failed **Verify OAC publisher contracts and dry-run every profile** job on the same PR revision during that window. A changed main or PR head requires a new event bound to the new revisions and a new observation. The candidate must independently reproduce the signed inventory digest and pass the existing byte checks. Loss of anonymous access alone proves nothing.
 5. A stale, missing or invalid attestation must fail. If any file or the parent changes, re-inspect every file and submit updated evidence for review. Never substitute the latest observed SHA for a reviewed parent.
 
+## Protected main inspection
+
+Dispatch **Publish OAC Hub packages** on protected main with `publish=false`.
+The v1 model alone can retry an unavailable anonymous read with the
+repository-scoped `OAC_V1_READ_TOKEN` reader. The dry run still checks the
+reviewed parent, file inventory, bytes and unchanged head. Authenticated
+reports redact private details. Missing or insufficient access leaves the
+check blocked. Both public profiles still run and report their own results.
+
+PRs continue to require the signed observation above for an inaccessible v1
+model. The release preflight runs anonymously. The reader cannot authorize
+publication, and the verification step receives no publisher credential.
+
 ## What each outcome permits
 
 | Result | Meaning |
