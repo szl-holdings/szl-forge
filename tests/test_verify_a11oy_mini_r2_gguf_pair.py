@@ -254,16 +254,24 @@ class VerifyPairTests(unittest.TestCase):
     def test_partial_enumeration_does_not_qualify_complete_pair(self):
         self.put(U_MODEL)
         self.put(U_PROJ)
-        real_iterdir = Path.iterdir
+        self.put("unexpected.gguf")
+        before = {p.name: (p.read_bytes(), p.stat().st_mtime_ns)
+                  for p in self.gguf.iterdir()}
+        calls = []
 
         def interrupted(directory):
-            yield from real_iterdir(directory)
+            calls.append(directory)
+            yield directory / U_MODEL
+            yield directory / U_PROJ
             raise PermissionError("synthetic incomplete listing")
 
         with patch.object(Path, "iterdir", interrupted):
             result = TOOL.verify(self.model, self.gguf)
+        self.assertEqual(calls, [self.gguf])
         self.assert_hold(result, "INVALID_DIRECTORY")
-        self.assertEqual({p.name for p in self.gguf.iterdir()}, {U_MODEL, U_PROJ})
+        after = {p.name: (p.read_bytes(), p.stat().st_mtime_ns)
+                 for p in self.gguf.iterdir()}
+        self.assertEqual(after, before)
 
     def test_more_than_256_entries_rejected(self):
         for index in range(TOOL.MAX_ENTRIES + 1):
