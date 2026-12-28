@@ -132,6 +132,33 @@ class V2Contracts(unittest.TestCase):
                 self.assertEqual(canonical.returncode, 0, canonical.stderr)
                 self.assertEqual(advisory, json.loads(canonical.stdout))
 
+    def test_v2_inclusive_abstention_boundaries(self):
+        # Isolate the decision rule after calibration. The HTTP and canonical
+        # tests above cover the real model, including its normal calibration.
+        application = self.application()
+        self.assertTrue(application.v2_ready)
+        evaluate = application.v2_kernel.evaluate
+        for probability, expected, labels in (
+            (0.088847376633, "NO_ALERT", [0]),
+            (0.088847376634, "ABSTAIN", [0, 1]),
+            (0.223684755436, "ABSTAIN", [0, 1]),
+            (0.223684755437, "ALERT", [1]),
+        ):
+            with self.subTest(probability=probability):
+                with mock.patch.dict(
+                    evaluate.__globals__,
+                    {"apply_calibrator": mock.Mock(return_value=probability)},
+                ):
+                    response = application.score_v2(self.example)
+                advisory = response["advisory"]
+                self.assertEqual(advisory["operator_attention_score"], probability)
+                self.assertEqual(advisory["prediction_set"], labels)
+                self.assertEqual(advisory["advisory"], expected)
+                reason = "BOTH" if expected == "ABSTAIN" else None
+                self.assertEqual(advisory["abstain_reason"], reason)
+                self.assertEqual(advisory["authority"], app.V2_AUTHORITY)
+                self.assertIs(response["receipt_minted"], False)
+
     def test_v2_loader_does_not_reopen_verified_model_or_receipt(self):
         real_open = Path.open
         observed = {name: 0 for name in app.V2_ARTIFACTS}
