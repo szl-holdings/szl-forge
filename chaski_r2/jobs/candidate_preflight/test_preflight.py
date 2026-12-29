@@ -184,6 +184,13 @@ class StaticPreflightTests(unittest.TestCase):
                 with self.weights.open("ab") as f:
                     f.write(b"x")
 
+    def test_same_size_mutation_is_rejected(self):
+        original = self.weights.read_bytes()
+        changed = bytes([original[0] ^ 1]) + original[1:]
+        with self.assertRaises(p.Reject):
+            with p.checked_file(str(self.weights)):
+                self.weights.write_bytes(changed)
+
     def test_guard_digest_mismatch_rejected(self):
         bad = Path(self.tmp.name) / "guard.py"
         bad.write_text("raise RuntimeError('should never execute')", encoding="utf-8")
