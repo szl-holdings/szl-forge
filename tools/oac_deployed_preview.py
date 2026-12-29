@@ -76,6 +76,7 @@ def github(path):
 
 def package(record, current):
     source = record['source']
+    require(output('git', 'rev-parse', '--is-shallow-repository') == 'false')
     require(output('git', 'rev-parse', 'HEAD') == current)
     output('git', 'merge-base', '--is-ancestor', source, current)
     for sha in (current, source):

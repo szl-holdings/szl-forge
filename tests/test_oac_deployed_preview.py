@@ -87,8 +87,9 @@ class Deployment(unittest.TestCase):
     def test_real_git_checkout(self):
         head = d.output('git', 'rev-parse', 'HEAD')
         tree = d.output('git', 'rev-parse', head + ':' + d.SPACE)
-        if tree != self.record['space_tree']:
-            # A package update must retire the previous probe until deployment is reviewed.
+        shallow = d.output('git', 'rev-parse', '--is-shallow-repository') == 'true'
+        if shallow or tree != self.record['space_tree']:
+            # Partial history and a different Space package must both prevent observation.
             with self.assertRaises(ValueError):
                 d.package(self.record, head)
         else:
@@ -98,14 +99,17 @@ class Deployment(unittest.TestCase):
 
     def test_ancestry_checkout_and_tree_must_all_match(self):
         tree = self.record['space_tree']
+        with (patch.object(d, 'output', return_value='true') as git, self.assertRaises(ValueError)):
+            d.package(self.record, self.current)
+        git.assert_called_once_with('git', 'rev-parse', '--is-shallow-repository')
         for results in ([self.source], [self.current, subprocess.CalledProcessError(1, 'git')],
                         [self.current, '', 'x'], [self.current, '', tree, 'x']):
-            with (patch.object(d, 'output', side_effect=results),
+            with (patch.object(d, 'output', side_effect=['false', *results]),
                   patch.object(d.preview, 'expected_files') as read,
                   self.assertRaises((ValueError, subprocess.CalledProcessError))):
                 d.package(self.record, self.current)
             read.assert_not_called()
-        with (patch.object(d, 'output', side_effect=[self.current, '', tree, tree]),
+        with (patch.object(d, 'output', side_effect=['false', self.current, '', tree, tree]),
               patch.object(d.preview, 'expected_files', return_value={}), self.assertRaises(ValueError)):
             d.package(self.record, self.current)
 

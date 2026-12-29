@@ -53,7 +53,10 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -I -B tests/test_oac_private_space.py -v
-      - run: python -I -B tests/test_oac_deployed_preview.py -v
+      - name: Require complete history for deployed-source contracts
+        run: |
+          test "$(git rev-parse --is-shallow-repository)" = false
+          python -I -B tests/test_oac_deployed_preview.py -v
       - name: Check both historical scorers through the real loopback app
         run: python -I -B tests/oac_private_space_integration.py -v
       - name: Require the inspected protected source on manual runs
