@@ -215,6 +215,8 @@ def run(args):
                 "model parameters are not all on CPU")
         structural = guard.assert_adapter_applied(model, Path(adapter_dir),
                                                   expected_adapter="default")
+        require(structural["adapter_activation"]["available_adapters"] == ["default"],
+                "unexpected additional adapters in diagnostic model")
         with safe_open(paths["adapter_weights"], framework="pt", device="cpu") as checkpoint:
             keys = set(checkpoint.keys())
             require(len(keys) == 192 and structural["checkpoint_tensors"] == 192,
