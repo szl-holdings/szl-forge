@@ -659,6 +659,95 @@ def _bind_pins(
         raise LaneError("DATASET_ROLE")
 
 
+# The Q5 approval names project-authored files, unlike the Hub pins in Q6–Q8.
+_Q5_SPLITS = {
+    "train": ("train.jsonl", 180, "ad30ce9b478eff50d78064f387143b750be3f746b459f98f7961784b9ce1081f"),
+    "dev": ("dev.jsonl", 36, "46e8b053fe8407de1b2667026aadbd727b30549e179c4dc8fc4d000a03e11f28"),
+    "heldout": ("test.jsonl", 72, "426feb299d871cf1b317ed6be22a2c5ee55b3261b50aeb19f782626d5d03aa7e"),
+}
+
+
+def _check_q5_splits(datasets: list[Any], ready: bool) -> None:
+    """Bind the declared roles to the reviewed split. The byte test reads the files."""
+    seen: set[str] = set()
+    for row in datasets:
+        role = row.get("role")
+        if not isinstance(role, str) or role not in _Q5_SPLITS or role in seen:
+            raise LaneError("Q5_SPLIT")
+        seen.add(role)
+        name, count, digest = _Q5_SPLITS[role]
+        if type(row.get("rows")) is not int or row != {
+            "role": role,
+            "source": f"frontier/qwen35-receiptagent-v3/{name}",
+            "rows": count,
+            "sha256": digest,
+            "training_eligible": role == "train",
+            "eval_only": role != "train",
+            "origin": "PROJECT_AUTHORED_SYNTHETIC",
+            "hub_repo": "UNKNOWN",
+            "hub_revision": "UNKNOWN",
+            "rights_admission": "UNKNOWN",
+        }:
+            raise LaneError("Q5_SPLIT")
+    if ready and seen != set(_Q5_SPLITS):
+        raise LaneError("Q5_SPLIT")
+
+
+def _check_refusals(
+    lane_id: str, value: object, datasets: list[Any], evidence: dict[str, Any]
+) -> None:
+    """Preserve the recorded exclusions and honor additional operator holds."""
+    if not isinstance(value, list):
+        raise LaneError("REFUSED_CORPORA")
+    refused: dict[str, dict[str, Any]] = {}
+    for row in value:
+        if not isinstance(row, dict):
+            raise LaneError("REFUSED_CORPORA")
+        repo = row.get("hub_repo")
+        if not isinstance(repo, str) or not REPO_ID.fullmatch(repo):
+            raise LaneError("REFUSED_CORPORA")
+        key = repo.casefold()
+        reason = row.get("reason")
+        if key in refused or not isinstance(reason, str) or not reason.strip():
+            raise LaneError("REFUSED_CORPORA")
+        if set(row) != {"hub_repo", "reason"}:
+            if set(row) != {"hub_repo", "reason", "hub_revision", "evidence_id"}:
+                raise LaneError("REFUSED_CORPORA")
+            ident = row["evidence_id"]
+            if not isinstance(ident, str):
+                raise LaneError("REFUSED_CORPORA")
+            observed = evidence["by_id"].get(ident)
+            revision = _sha(row["hub_revision"], "REFUSED_CORPORA")
+            if (
+                not isinstance(observed, dict)
+                or observed.get("kind") != "dataset"
+                or observed.get("repo") != repo
+                or observed.get("sha") != revision
+            ):
+                raise LaneError("REFUSED_CORPORA")
+        refused[key] = row
+
+    if lane_id == "Q7":
+        pinned = refused.get("szlholdings/verticals-sft-v1")
+        if pinned is None or pinned.get("evidence_id") != "verticals-sft-v1":
+            raise LaneError("REFUSED_CORPORA")
+    if lane_id == "Q8" and "szlholdings/brain-navigator-r2" not in refused:
+        raise LaneError("REFUSED_CORPORA")
+
+    # _bind_pins has checked the shape of the Q6 and Q7 upstream records.
+    for row in datasets:
+        if not row["training_eligible"]:
+            continue
+        repos = [row.get("hub_repo")]
+        if lane_id == "Q6":
+            repos.append(row["built_from"]["repo"])
+        if lane_id == "Q7":
+            repos.extend(source["repo"] for source in row["sources"])
+        for repo in repos:
+            if isinstance(repo, str) and repo.casefold() in refused:
+                raise LaneError("REFUSED_DATASET")
+
+
 def validate_lane(document: dict[str, Any], evidence: dict[str, Any]) -> dict[str, Any]:
     """Return the record when it obeys the approval, else raise ``LaneError``."""
 
@@ -706,8 +795,9 @@ def validate_lane(document: dict[str, Any], evidence: dict[str, Any]) -> dict[st
         if status != "READY_NOT_LAUNCHED" or checked is None:
             raise LaneError("LANE_STATUS")
         _bind_pins(str(lane_id), document, datasets, evidence)
-    if not isinstance(document.get("refused_corpora"), list):
-        raise LaneError("REFUSED_CORPORA")
+    _check_refusals(lane_id, document["refused_corpora"], datasets, evidence)
+    if lane_id == "Q5":
+        _check_q5_splits(datasets, status == "READY_NOT_LAUNCHED")
     _target(document.get("target_repo"))
     if document.get("target_existence") != "UNKNOWN":
         raise LaneError("TARGET_EXISTENCE")
