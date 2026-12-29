@@ -139,7 +139,18 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Apply the one-writer bulk privatization
+      - name: Recheck the protected tip immediately before the independent decision
+        if: ${{ inputs.confirm == 'PRIVATE_PINNED_DATASET' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          current="$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq 'select(.protected == true) | .commit.sha')"
+          test -n "$current"
+          test "$current" = "$REVIEWED_SOURCE"
+          test "$current" = "$GITHUB_SHA"
+
+      - name: Apply the one-writer privatization
         id: apply
         env:
           HF_ORG_TOKEN: ${{ secrets.HF_ORG_TOKEN }}

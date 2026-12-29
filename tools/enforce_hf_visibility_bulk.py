@@ -377,6 +377,12 @@ def verify(args: argparse.Namespace) -> int:
     validate_partition(pre, applied, assets)
     manifest = read_json(Path(args.manifest))
     after = rows_by_asset(manifest, assets, expected_private=True)
+    if args.scope == DATASET_SCOPE:
+        expected_before = [dict(snapshot(after)[0], private=False)]
+        if (pre.get("before") != expected_before or pre["before"][0]["private"] is not False
+                or applied.get("applied") != assets or applied.get("already_private") != []
+                or type(applied.get("written_count")) is not int or applied["written_count"] != 1):
+            raise VisibilityError("dataset evidence changed after preflight")
     api = HfApi(token=token)
     identity = api.whoami() or {}
     actor = str(identity.get("name") or "").strip()

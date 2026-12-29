@@ -142,6 +142,25 @@ class WriterContracts(unittest.TestCase):
         self.phase("apply", 1)
         writer.set_visibility_private.assert_not_called()
 
+    def test_single_target_final_receipt_requires_the_original_transition(self):
+        self.pinned_fixture()
+        self.phase("preflight")
+        self.phase("apply")
+        path = self.root / "preflight"
+        original = path.read_text()
+        row = next(r for r in self.data["rows"] if r["asset"] == self.target.split("/", 1)[1])
+        self.phase("verify", 1)  # Still public.
+        row.update(private=True, hub_revision="e" * 40)
+        self.phase("verify", 1)
+        row["hub_revision"] = "a" * 40
+        for key, wrong in (("type", "model"), ("hub_revision", "b" * 40), ("private", 0)):
+            record = json.loads(original)
+            record["before"][0][key] = wrong
+            path.write_text(json.dumps(record))
+            self.phase("verify", 1)
+        path.write_text(original)
+        self.phase("verify")
+
     def test_complete_chain_and_already_private_rows(self):
         self.phase("preflight")
         self.phase("apply")
@@ -218,6 +237,11 @@ class WriterContracts(unittest.TestCase):
         self.assertEqual(paths, ["path: ${{ runner.temp }}/hf-visibility-" + p + ".cms"
                                  for p in ("preflight", "apply", "final")])
         self.assertLess(enforce.index("Retain sealed preflight"), enforce.index("--phase apply"))
+        check = enforce.index("branches/main")
+        self.assertLess(enforce.index("Retain sealed preflight"), check)
+        self.assertLess(check, enforce.index("--phase apply"))
+        self.assertIn("select(.protected == true)", enforce)
+        self.assertIn('test "$current" = "$GITHUB_SHA"', enforce)
 
 
 @unittest.skipUnless(sys.platform.startswith("linux") or shutil.which("openssl"), "OpenSSL CLI required")
