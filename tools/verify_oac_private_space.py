@@ -123,7 +123,11 @@ def summary(status):
 
 
 def check(source, parent, hub, transport):
-    files = expected_files(source)
+    return observe_files(source, parent, hub, transport, expected_files(source))
+
+
+def observe_files(source, parent, hub, transport, files):
+    """Check immutable checkout bytes and require the actual deployed source in responses."""
     confirm(hub.info(), parent, files)
     for name, raw in sorted(files.items()):
         require(hub.read(name) == raw)
@@ -174,3 +178,4 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

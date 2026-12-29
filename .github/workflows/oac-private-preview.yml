@@ -5,12 +5,21 @@ on:
     paths:
       - ".github/workflows/oac-private-preview.yml"
       - "tools/verify_oac_private_space.py"
+      - "tools/oac_deployed_preview.py"
+      - "tests/test_oac_deployed_preview.py"
+      - "publishing/oac-private-deployment.json"
       - "tools/publish_hf_space.py"
       - "tests/test_oac_private_space.py"
       - "tests/oac_private_space_integration.py"
       - "spaces/oac-system-health-lab/**"
   workflow_dispatch:
     inputs:
+      observation:
+        description: Check current source, inspect deployment evidence only, or probe the pinned private release
+        type: choice
+        options: [current, inspect_deployed, verify_deployed]
+        default: current
+        required: false
       reviewed_source:
         description: Full protected main commit reviewed for this observation
         required: true
@@ -44,6 +53,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -I -B tests/test_oac_private_space.py -v
+      - run: python -I -B tests/test_oac_deployed_preview.py -v
       - name: Check both historical scorers through the real loopback app
         run: python -I -B tests/oac_private_space_integration.py -v
       - name: Require the inspected protected source on manual runs
@@ -57,7 +67,14 @@ jobs:
           [[ "$REVIEWED_SOURCE" == "$GITHUB_SHA" && "$REVIEWED_SPACE_PARENT" =~ ^[0-9a-f]{40}$ ]]
 
   observe:
-    name: Verify the private CPU preview with a dedicated reader
+    name: Inspect deployment evidence or verify private CPU preview
+    permissions:
+      contents: read
+      actions: read
+    env:
+      REVIEWED_SPACE_PARENT: ${{ inputs.reviewed_parent }}
+      REVIEWED_SOURCE: ${{ inputs.reviewed_source }}
+      OBSERVATION: ${{ inputs.observation || 'current' }}
     needs: offline
     if: >-
       github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
@@ -77,9 +94,21 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
-      - name: Observe one private preview and print aggregate status only
+      - name: Match deployment job, exact Git tree and anonymous denials
+        id: deployment
+        if: env.OBSERVATION != 'current'
         env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -I -B tools/oac_deployed_preview.py audit
+      - name: Observe one private preview and print aggregate status only
+        if: env.OBSERVATION != 'inspect_deployed'
+        env:
+          DEPLOYMENT_AUDIT: ${{ steps.deployment.outcome }}
           OAC_SPACE_READ_TOKEN: ${{ secrets.OAC_SPACE_READ_TOKEN }}
-          REVIEWED_SPACE_PARENT: ${{ inputs.reviewed_parent }}
-          REVIEWED_SOURCE: ${{ inputs.reviewed_source }}
-        run: python -I -B tools/verify_oac_private_space.py
+        run: |
+          set -euo pipefail
+          case "$OBSERVATION" in
+            current) python -I -B tools/verify_oac_private_space.py ;;
+            verify_deployed) python -I -B tools/oac_deployed_preview.py observe ;;
+            *) exit 1 ;;
+          esac
