@@ -67,8 +67,9 @@ def checked_file(path):
     f = os.fdopen(fd, "rb", buffering=0)
     start = identity(os.fstat(fd))
     try:
+        start_digest = digest(f)
         yield f
-        if identity(os.fstat(fd)) != start:
+        if identity(os.fstat(fd)) != start or digest(f) != start_digest:
             raise Reject("input changed during inspection")
         again = open_nofollow(path)
         try:
