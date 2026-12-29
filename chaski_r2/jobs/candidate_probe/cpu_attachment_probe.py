@@ -135,6 +135,11 @@ def directory_contents(directory, expected):
     require(set(os.listdir(directory)) == expected, "unexpected directory contents")
 
 
+def require_single_adapter(structural):
+    require(structural["adapter_activation"]["available_adapters"] == ["default"],
+            "unexpected additional adapters in diagnostic model")
+
+
 def run(args):
     require(platform.python_version() == args.python_version, "Python version mismatch")
     expected_versions = {name: getattr(args, name + "_version") for name in PACKAGES}
@@ -215,6 +220,7 @@ def run(args):
                 "model parameters are not all on CPU")
         structural = guard.assert_adapter_applied(model, Path(adapter_dir),
                                                   expected_adapter="default")
+        require_single_adapter(structural)
         with safe_open(paths["adapter_weights"], framework="pt", device="cpu") as checkpoint:
             keys = set(checkpoint.keys())
             require(len(keys) == 192 and structural["checkpoint_tensors"] == 192,

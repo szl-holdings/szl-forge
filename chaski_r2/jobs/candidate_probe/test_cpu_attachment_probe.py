@@ -11,6 +11,12 @@ import cpu_attachment_probe as probe
 
 
 class ProbeRejectionTests(unittest.TestCase):
+    def test_only_default_adapter_is_admitted(self):
+        probe.require_single_adapter({"adapter_activation": {"available_adapters": ["default"]}})
+        for available in ([], ["other"], ["default", "other"]):
+            with self.subTest(available=available), self.assertRaises(probe.Reject):
+                probe.require_single_adapter({"adapter_activation": {"available_adapters": available}})
+
     def test_wrong_python_fails_before_files_or_model(self):
         with self.assertRaises(probe.Reject):
             probe.run(argparse.Namespace(python_version="0.0.0"))
