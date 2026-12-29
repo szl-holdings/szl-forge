@@ -69,6 +69,16 @@ async function transportChecks() {
     assert.equal(transport.textContent, expected);
     assert.equal(element(button).disabled, false);
   }
+  const pendingFiles = { ...stop.status, pending_files: 1 };
+  await reply("transportStatus", {...inactive, transports: pendingFiles}, "Draining · retry stop · pending files 1");
+  await reply("transportStatus", {...inactive, transports: {...pendingFiles, running: true}},
+    "Running · unvalidated · pending files 1");
+  await reply("stopTransport", {...stop, status: pendingFiles}, "Stop unconfirmed");
+  await reply("stopTransport", {...stop, status: {...stop.status, pending_files: 0}}, "Stopped · unvalidated");
+  for (const value of [true, null, -1, 1.5, "0", 4097]) {
+    await reply("transportStatus", {...inactive, transports: {...stop.status, pending_files: value}}, "Status unknown");
+  }
+  await reply("stopTransport", {...stop, status: {...stop.status, kind: "file-drop"}}, "Stop unconfirmed");
   await reply("stopTransport", drain, "Draining · retry stop", 409);
   await reply("transportStatus", inactive, "Receiver inactive · stop unconfirmed");
   await reply("stopTransport", stop, "Stopped · unvalidated");

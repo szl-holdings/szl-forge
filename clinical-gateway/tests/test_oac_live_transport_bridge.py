@@ -616,6 +616,146 @@ class TransportBackpressureTests(unittest.TestCase):
 
 
 class FileDropTests(unittest.TestCase):
+    def test_stop_retains_directory_until_finalization_without_redelivery(self) -> None:
+        for accepted in (True, False):
+            with self.subTest(accepted=accepted), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                inbox = root / "inbox"
+                inbox.mkdir()
+                source = inbox / "only.hl7"
+                source.write_bytes(hl7_frame())
+                config = {"binding_dir": str(root), "watch_dir": str(inbox),
+                          "poll_interval": 0.05, "settle_seconds": 0, "queue_capacity": 1}
+                runtime = LiveTransportRuntime(Mock(), state_dir=root)
+                args = ("file-drain", "file-drop", config, "synthetic")
+                ingest = Mock(return_value={"ok": accepted, "code": "DENIED"})
+                failed = threading.Event()
+
+                def unavailable(*_args):
+                    failed.set()
+                    raise OSError("synthetic destination outage")
+
+                with patch.object(runtime, "_ingest_callback", return_value=ingest):
+                    try:
+                        with patch.object(FileDropTransport, "_move", unavailable):
+                            runtime.start(*args)
+                            self.assertTrue(failed.wait(4))
+                            for _ in range(2):
+                                with self.assertRaises(TransportDrainPending):
+                                    runtime.stop(args[0])
+                                status = runtime.status(args[0])
+                                self.assertFalse(status.running)
+                                self.assertEqual(status.queue_depth, 0)
+                                self.assertEqual(status.asdict()["pending_files"], 1)
+                                self.assertTrue(source.is_file())
+                                with self.assertRaisesRegex(TransportFailure, "already running"):
+                                    runtime.start(*args)
+                                with self.assertRaisesRegex(TransportFailure, "directory is already reserved"):
+                                    runtime.start("alias", *args[1:])
+                                self.assertNotIn("alias", runtime._stop_signals)
+                                ingest.assert_called_once()
+                        result = runtime.stop(args[0])
+                        self.assertEqual(result.pending_files, 0)
+                        self.assertIsNone(runtime.status(args[0]))
+                        self.assertFalse(source.exists())
+                        target = inbox / (".oac-archive" if accepted else ".oac-quarantine")
+                        moved, = target.glob("*.hl7")
+                        self.assertEqual(moved.read_bytes(), hl7_frame())
+                        if not accepted:
+                            self.assertEqual(json.loads(moved.with_suffix(".json").read_text())["code"], "DENIED")
+                        runtime.start(*args)
+                    finally:
+                        runtime.stop(args[0])
+                ingest.assert_called_once()
+
+    def test_concurrent_stop_does_not_repeat_file_move(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            runtime = LiveTransportRuntime(Mock(), state_dir=root)
+            inbox = root / "inbox"
+            inbox.mkdir()
+            (inbox / "only.hl7").write_bytes(hl7_frame())
+            config = {"binding_dir": str(root), "watch_dir": str(inbox),
+                      "settle_seconds": 0, "poll_interval": 0.05}
+            ingest = Mock(return_value={"ok": True})
+            failed, entered, release = threading.Event(), threading.Event(), threading.Event()
+            original = FileDropTransport._move
+
+            def hold(transport, *args):
+                entered.set()
+                if not release.wait(5):
+                    raise OSError("timed out")
+                return original(transport, *args)
+
+            def unavailable(*_args):
+                failed.set()
+                raise OSError("synthetic archive offline")
+
+            with patch.object(runtime, "_ingest_callback", return_value=ingest):
+                try:
+                    with patch.object(FileDropTransport, "_move", unavailable):
+                        runtime.start("drain", "file-drop", config, "synthetic")
+                        self.assertTrue(failed.wait(4))
+                        with self.assertRaises(TransportDrainPending):
+                            runtime.stop("drain")
+                    results = []
+                    with patch.object(FileDropTransport, "_move", hold):
+                        first = threading.Thread(target=lambda: results.append(runtime.stop("drain")))
+                        first.start()
+                        try:
+                            self.assertTrue(entered.wait(3))
+                            with self.assertRaises(TransportDrainPending):
+                                runtime.stop("drain")
+                            self.assertEqual(runtime.status("drain").pending_files, 1)
+                        finally:
+                            release.set()
+                            first.join(5)
+                        self.assertFalse(first.is_alive())
+                    self.assertEqual(len(results), 1)
+                    self.assertEqual(results[0].pending_files, 0)
+                    self.assertIsNone(runtime.status("drain"))
+                    self.assertEqual(len(list((inbox / ".oac-archive").glob("*.hl7"))), 1)
+                    ingest.assert_called_once()
+                finally:
+                    release.set()
+                    runtime.stop("drain")
+
+    def test_stop_retries_quarantine_receipt_without_moving_replacement(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            runtime = LiveTransportRuntime(Mock(), state_dir=root)
+            inbox = root / "inbox"
+            inbox.mkdir()
+            source = inbox / "only.hl7"
+            source.write_bytes(hl7_frame())
+            config = {"binding_dir": str(root), "watch_dir": str(inbox),
+                      "settle_seconds": 0, "poll_interval": 0.05}
+            ingest = Mock(return_value={"ok": False, "code": "DENIED"})
+            failed = threading.Event()
+
+            def unavailable(*_args, **_kwargs):
+                failed.set()
+                raise OSError("synthetic receipt failure")
+
+            with patch.object(runtime, "_ingest_callback", return_value=ingest):
+                try:
+                    with patch.object(Path, "write_text", unavailable):
+                        runtime.start("receipt", "file-drop", config, "synthetic")
+                        self.assertTrue(failed.wait(4))
+                        with self.assertRaises(TransportDrainPending):
+                            runtime.stop("receipt")
+                        self.assertEqual(runtime.status("receipt").pending_files, 1)
+                        self.assertFalse(source.exists())
+                        source.write_bytes(b"replacement")
+                    self.assertEqual(runtime.stop("receipt").pending_files, 0)
+                    self.assertEqual(source.read_bytes(), b"replacement")
+                    moved, = (inbox / ".oac-quarantine").glob("*.hl7")
+                    self.assertEqual(moved.read_bytes(), hl7_frame())
+                    self.assertEqual(json.loads(moved.with_suffix(".json").read_text())["code"], "DENIED")
+                    ingest.assert_called_once()
+                finally:
+                    runtime.stop("receipt")
+
     def _run_timeout_case(self, result: dict[str, object], destination_name: str) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
