@@ -616,6 +616,9 @@ class TransportBackpressureTests(unittest.TestCase):
 
 
 class FileDropTests(unittest.TestCase):
+    # The ingest stub only tests delivery counts and file lifecycle.
+    FILE_BYTES = b"synthetic file-drop fixture\n"
+
     def test_stop_retains_directory_until_finalization_without_redelivery(self) -> None:
         for accepted in (True, False):
             with self.subTest(accepted=accepted), tempfile.TemporaryDirectory() as temporary:
@@ -623,7 +626,7 @@ class FileDropTests(unittest.TestCase):
                 inbox = root / "inbox"
                 inbox.mkdir()
                 source = inbox / "only.hl7"
-                source.write_bytes(hl7_frame())
+                source.write_bytes(self.FILE_BYTES)
                 config = {"binding_dir": str(root), "watch_dir": str(inbox),
                           "poll_interval": 0.05, "settle_seconds": 0, "queue_capacity": 1}
                 runtime = LiveTransportRuntime(Mock(), state_dir=root)
@@ -660,7 +663,7 @@ class FileDropTests(unittest.TestCase):
                         self.assertFalse(source.exists())
                         target = inbox / (".oac-archive" if accepted else ".oac-quarantine")
                         moved, = target.glob("*.hl7")
-                        self.assertEqual(moved.read_bytes(), hl7_frame())
+                        self.assertEqual(moved.read_bytes(), self.FILE_BYTES)
                         if not accepted:
                             self.assertEqual(json.loads(moved.with_suffix(".json").read_text())["code"], "DENIED")
                         runtime.start(*args)
@@ -674,7 +677,7 @@ class FileDropTests(unittest.TestCase):
             runtime = LiveTransportRuntime(Mock(), state_dir=root)
             inbox = root / "inbox"
             inbox.mkdir()
-            (inbox / "only.hl7").write_bytes(hl7_frame())
+            (inbox / "only.hl7").write_bytes(self.FILE_BYTES)
             config = {"binding_dir": str(root), "watch_dir": str(inbox),
                       "settle_seconds": 0, "poll_interval": 0.05}
             ingest = Mock(return_value={"ok": True})
@@ -727,7 +730,7 @@ class FileDropTests(unittest.TestCase):
             inbox = root / "inbox"
             inbox.mkdir()
             source = inbox / "only.hl7"
-            source.write_bytes(hl7_frame())
+            source.write_bytes(self.FILE_BYTES)
             config = {"binding_dir": str(root), "watch_dir": str(inbox),
                       "settle_seconds": 0, "poll_interval": 0.05}
             ingest = Mock(return_value={"ok": False, "code": "DENIED"})
@@ -750,7 +753,7 @@ class FileDropTests(unittest.TestCase):
                     self.assertEqual(runtime.stop("receipt").pending_files, 0)
                     self.assertEqual(source.read_bytes(), b"replacement")
                     moved, = (inbox / ".oac-quarantine").glob("*.hl7")
-                    self.assertEqual(moved.read_bytes(), hl7_frame())
+                    self.assertEqual(moved.read_bytes(), self.FILE_BYTES)
                     self.assertEqual(json.loads(moved.with_suffix(".json").read_text())["code"], "DENIED")
                     ingest.assert_called_once()
                 finally:
