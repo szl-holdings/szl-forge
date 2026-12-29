@@ -13,7 +13,7 @@ Usage: python -B cpu_merge_probe.py --base-dir /absolute/base
   --python-version X.Y.Z --torch-version V --transformers-version V
   --peft-version V --safetensors-version V --accelerate-version V
 
-Requires the exact adjacent cpu_attachment_probe.py whose SHA-256 is pinned below.
+Requires an adjacent cpu_attachment_probe.py whose SHA-256 is one of the reviewed pins below.
 """
 from __future__ import annotations
 
@@ -35,7 +35,10 @@ import types
 
 sys.dont_write_bytecode = True
 
-HELPER_SHA256 = "49c019cdf11d74877a61f4b6be2bdf96e4d9a614d082c906c7d19223a6eaaa58"
+HELPER_SHA256S = frozenset({
+    "49c019cdf11d74877a61f4b6be2bdf96e4d9a614d082c906c7d19223a6eaaa58",
+    "c3f1a19418fd30f07715658bb03efccd3b51a2879f62d5daadbfe874745c5ba4",
+})
 RTOL = 1e-4
 ATOL = 1e-4
 
@@ -51,13 +54,15 @@ def load_helper():
         with os.fdopen(fd, "rb") as stream:
             fd = -1
             source = stream.read(128 * 1024 + 1)
-        if hashlib.sha256(source).hexdigest() != HELPER_SHA256:
+        helper_sha = hashlib.sha256(source).hexdigest()
+        if helper_sha not in HELPER_SHA256S:
             raise RuntimeError("attachment helper SHA-256 mismatch")
     finally:
         if fd >= 0:
             os.close(fd)
     module = types.ModuleType("pinned_cpu_attachment_probe")
     exec(compile(source, path, "exec"), module.__dict__)
+    module.HELPER_SOURCE_SHA256 = helper_sha
     return module
 
 
@@ -356,7 +361,7 @@ def run(args, helper):
                 "base_revision_scope": "shard matched; config/revision provenance depends on operator",
                 "adapter_repo": helper.ADAPTER_REPO, "adapter_revision": helper.ADAPTER_REV,
                 "input_paths": paths, "input_sha256": hashes,
-                "attachment_helper_sha256": HELPER_SHA256,
+                "attachment_helper_sha256": helper.HELPER_SOURCE_SHA256,
                 "base_config_hash_source": "operator-supplied trusted pin",
                 "python": platform.python_version(), "versions": versions,
                 "loader": "AutoModelForImageTextToText",
