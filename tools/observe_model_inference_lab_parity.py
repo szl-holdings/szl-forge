@@ -11,6 +11,7 @@ import datetime as dt
 import json
 import math
 import sys
+import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -19,6 +20,8 @@ import check_public_space_release_parity as parity
 SPACE = "SZLHOLDINGS/szl-model-inference-lab"
 METADATA_URL = "https://huggingface.co/api/spaces/" + SPACE + "/runtime"
 METADATA_LIMIT = 65536
+MAX_METADATA_READS = 5
+ROLLING_POLL_SECONDS = 15
 
 
 def _reject_nonfinite(value: Any) -> None:
@@ -41,7 +44,8 @@ def observe(
     result: dict[str, Any] = {
         "schema": "szl.model-inference-lab-public-parity/v1",
         "space_id": SPACE,
-        "observed_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "observed_utc": None,
+        "metadata_attempts": 0,
         "provider_stage": None,
         "hf_repository_revision": None,
         "state": "UNAVAILABLE",
@@ -54,18 +58,28 @@ def observe(
         "release_admitted": False,
         "provider_writes": False,
     }
-    try:
-        metadata = parity.unique_json(fetch(METADATA_URL, METADATA_LIMIT))
-        _reject_nonfinite(metadata)
-    except parity.RemoteUnavailable as exc:
-        result["reason"] = "RUNTIME_METADATA_" + exc.code
-        return result
-    except (parity.ValidationError, TypeError, ValueError, RecursionError):
-        result["reason"] = "RUNTIME_METADATA_INVALID"
-        return result
-    if not isinstance(metadata, dict) or type(metadata.get("stage")) is not str:
-        result["reason"] = "RUNTIME_METADATA_INVALID"
-        return result
+    # A rolling build may overlap the publisher. Re-read only public metadata.
+    # Never retry a failed read, a revision check or a source comparison.
+    for attempt in range(1, MAX_METADATA_READS + 1):
+        result["metadata_attempts"] = attempt
+        try:
+            metadata = parity.unique_json(fetch(METADATA_URL, METADATA_LIMIT))
+            _reject_nonfinite(metadata)
+        except parity.RemoteUnavailable as exc:
+            result["reason"] = "RUNTIME_METADATA_" + exc.code
+            return result
+        except (parity.ValidationError, TypeError, ValueError, RecursionError):
+            result["reason"] = "RUNTIME_METADATA_INVALID"
+            return result
+        finally:
+            result["observed_utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
+        if not isinstance(metadata, dict) or type(metadata.get("stage")) is not str:
+            result["reason"] = "RUNTIME_METADATA_INVALID"
+            return result
+        if metadata["stage"] != "RUNNING_BUILDING" or attempt == MAX_METADATA_READS:
+            break
+        time.sleep(ROLLING_POLL_SECONDS)
+
     result["provider_stage"] = metadata["stage"]
     if metadata["stage"] != "RUNNING":
         result["state"] = "HOLD"
