@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: Apache-2.0
+name: OAC private Space containment
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/oac-containment.yml'
+      - 'tools/oac_containment.py'
+      - 'tests/test_oac_containment.py'
+      - 'tools/enforce_hf_visibility_bulk.py'
+      - 'tools/seal_visibility_receipt.py'
+      - 'publishing/estate-visibility-policy.json'
+      - 'publishing/hf-visibility-private-*.json'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Inspect or contain only the already existing OAC Docker Space
+        required: true
+        type: choice
+        options: [inspect, contain]
+        default: inspect
+      source_sha:
+        description: Reviewed protected Forge revision
+        required: true
+        type: string
+      space_parent:
+        description: Pinned public Space revision
+        required: true
+        type: string
+      receipt_cert_sha256:
+        description: Owner-confirmed DER certificate SHA-256
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && 'hf-visibility-private-bulk' || format('oac-contain-test-{0}', github.ref) }}
+  cancel-in-progress: false
+
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: python -I -B tests/test_oac_containment.py -v
+      - run: python -m unittest discover -v -s tests -p test_hf_visibility_writer.py
+
+  observe-or-contain:
+    needs: contracts
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'szl-holdings/szl-forge' &&
+      github.ref == 'refs/heads/main' && github.ref_protected && github.sha == inputs.source_sha &&
+      github.run_attempt == 1 && inputs.space_parent == 'bcd464e8d7d9bf5dcd1125c954771f53a4038c67'
+    concurrency:
+      group: hf-write/space/SZLHOLDINGS/oac-system-health-lab
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      REVIEWED_SOURCE: ${{ inputs.source_sha }}
+      REVIEWED_PARENT: ${{ inputs.space_parent }}
+      ACTION: ${{ inputs.action }}
+      RECEIPT_CERT_PEM: ${{ vars.HF_VISIBILITY_RECEIPT_CERT_PEM }}
+      RECEIPT_CERT_SHA256: ${{ inputs.receipt_cert_sha256 }}
+      HF_HUB_DISABLE_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check "huggingface-hub==1.26.0"
+
+      - name: preflight the one Space
+        id: preflight
+        env:
+          HF_ORG_TOKEN: ${{ secrets.HF_ORG_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: python -I -B tools/oac_containment.py preflight
+
+      - name: Seal preflight receipt
+        id: seal_preflight
+        if: ${{ !cancelled() && (steps.preflight.outcome == 'success' || steps.preflight.outcome == 'failure') }}
+        run: python -I -B tools/seal_visibility_receipt.py preflight
+
+      - name: Retain sealed preflight evidence
+        if: ${{ !cancelled() && steps.seal_preflight.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: oac-containment-preflight-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hf-visibility-preflight.cms
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: apply the one Space
+        id: apply
+        if: ${{ success() && inputs.action == 'contain' }}
+        env:
+          HF_ORG_TOKEN: ${{ secrets.HF_ORG_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: python -I -B tools/oac_containment.py apply
+
+      - name: Seal apply receipt
+        id: seal_apply
+        if: ${{ !cancelled() && (steps.apply.outcome == 'success' || steps.apply.outcome == 'failure') }}
+        run: python -I -B tools/seal_visibility_receipt.py apply
+
+      - name: Retain sealed apply evidence
+        if: ${{ !cancelled() && steps.seal_apply.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: oac-containment-apply-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hf-visibility-apply.cms
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: final the one Space
+        id: final
+        if: ${{ !cancelled() && (steps.apply.outcome == 'success' || steps.apply.outcome == 'failure') }}
+        env:
+          HF_ORG_TOKEN: ${{ secrets.HF_ORG_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: python -I -B tools/oac_containment.py final
+
+      - name: Seal final receipt
+        id: seal_final
+        if: ${{ !cancelled() && (steps.final.outcome == 'success' || steps.final.outcome == 'failure') }}
+        run: python -I -B tools/seal_visibility_receipt.py final
+
+      - name: Retain sealed final evidence
+        if: ${{ !cancelled() && steps.seal_final.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: oac-containment-final-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/hf-visibility-final.cms
+          if-no-files-found: error
+          retention-days: 30
