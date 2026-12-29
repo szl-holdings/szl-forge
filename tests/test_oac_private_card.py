@@ -79,6 +79,41 @@ class CardReview(unittest.TestCase):
             self.run_review()
         self.api.create_commit.assert_not_called()
 
+    def draft(self):
+        return Record(status='draft', title=card.TITLE, repo_id=card.TARGET, repo_type='model',
+                      is_pull_request=True, num=42, git_reference='refs/pr/42')
+
+    def test_missing_draft_never_creates_one(self):
+        status = card.review(self.client, 'a'*40, audit=True)
+        self.assertEqual(status, 'NO_MATCHING_PROPOSAL_OBSERVED')
+        self.api.create_commit.assert_not_called()
+
+    def test_read_only_verifies_child_and_parent(self):
+        self.api.get_repo_discussions.return_value = [self.draft()]
+        child = Record(id=card.TARGET, private=True, sha='d'*40)
+        self.api.repo_info.side_effect = [self.item, self.item, child, child, self.item]
+        status = card.review(self.client, 'a'*40, audit=True)
+        self.assertEqual(status, 'PRIVATE_REVIEW_VERIFIED')
+        self.api.create_commit.assert_not_called()
+
+    def test_different_review(self):
+        draft = self.draft()
+        draft.title = 'another review'
+        self.api.get_repo_discussions.return_value = [draft]
+        self.assertEqual(card.review(self.client, 'a'*40, audit=True), 'OTHER_ACTIVE_REVIEW')
+        self.api.create_commit.assert_not_called()
+
+    def test_duplicate_refusal(self):
+        self.api.get_repo_discussions.return_value = [self.draft(), self.draft()]
+        with self.assertRaises(ValueError):
+            card.review(self.client, 'a'*40, audit=True)
+        self.api.create_commit.assert_not_called()
+
+    def test_no_shared_action(self):
+        with self.assertRaises(ValueError):
+            card.review(self.client, 'a'*40, audit=True, create=True)
+        self.api.create_commit.assert_not_called()
+
     def test_bad_readback(self):
         with patch.object(card.hub, 'hub_snapshot', return_value=(self.listing, self.live)):
             with self.assertRaises(ValueError):
