@@ -343,6 +343,29 @@ def run(args, helper):
             merged.save_pretrained(model_dir, safe_serialization=True, max_shard_size="2GB")
             output_hashes, state_count, serialized_count, tied = verify_saved_model(
                 model_dir, merged, guard, helper, torch, safe_open, AutoConfig)
+            # Reopen the serialized checkpoint through the production architecture,
+            # then compare the same bounded forward pass. This is still not a gate.
+            reloaded, reload_info = AutoModelForImageTextToText.from_pretrained(
+                model_dir, local_files_only=True, trust_remote_code=False,
+                use_safetensors=True, dtype=torch.float32, device_map=None,
+                output_loading_info=True)
+            require(type(reloaded).__name__ == "Qwen3_5ForConditionalGeneration",
+                    "unexpected reloaded model class")
+            require(not reload_info.get("missing_keys") and not reload_info.get("unexpected_keys")
+                    and not reload_info.get("mismatched_keys") and not reload_info.get("error_msgs"),
+                    "reloaded model reported weight problems")
+            require(all(p.device.type == "cpu" for p in reloaded.parameters()),
+                    "reloaded model is not CPU-only")
+            reloaded.eval()
+            with torch.inference_mode():
+                reloaded_logits = reloaded(input_ids=ids, attention_mask=mask,
+                                           use_cache=False, return_dict=True).logits.float()
+            require(reloaded_logits.shape == merged_logits.shape
+                    and bool(torch.isfinite(reloaded_logits).all())
+                    and torch.allclose(reloaded_logits, merged_logits, rtol=RTOL, atol=ATOL),
+                    "reloaded logits exceed numerical tolerance")
+            reload_delta = float((reloaded_logits - merged_logits).abs().max().item())
+            require(math.isfinite(reload_delta), "non-finite reload difference")
             require(set(os.listdir(output_fd)) == {"model"}, "unexpected output root contents")
             check_directory_identity(args.output_dir, output_fd)
             for name, f in handles.items():
@@ -372,6 +395,7 @@ def run(args, helper):
                 "input_ids": helper.TOKEN_IDS, "logits_shape": list(enabled.shape),
                 "rtol": RTOL, "atol": ATOL, "absolute_delta_max": max_delta,
                 "absolute_delta_mean": mean_delta,
+                "reload_absolute_delta_max": reload_delta,
                 "enabled_first_logits": enabled[0, -1, :5].tolist(),
                 "merged_first_logits": merged_logits[0, -1, :5].tolist(),
                 "state_keys": state_count, "serialized_tensor_keys": serialized_count,
