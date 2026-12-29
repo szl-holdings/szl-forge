@@ -40,7 +40,44 @@ def approved(source):
     return staged, evidence
 
 
-def review(client, source, *, create=False):
+def review_state(api, read_file, staged, listing):
+    # A private draft may not be visible to the separate model reader.
+    matches = []
+    other_open = False
+    for item in api.get_repo_discussions(repo_id=TARGET, repo_type='model',
+                                         discussion_type='pull_request', discussion_status='all'):
+        require(item.repo_id == TARGET and item.repo_type == 'model' and item.is_pull_request is True)
+        if item.title == TITLE:
+            matches.append(item)
+        elif item.status not in ('closed', 'merged'):
+            other_open = True
+    if not matches:
+        confirm(api)
+        return 'OTHER_ACTIVE_REVIEW' if other_open else 'NO_MATCHING_PROPOSAL_OBSERVED'
+    require(len(matches) == 1)
+    item = matches[0]
+    if item.status not in ('draft', 'open'):
+        confirm(api)
+        return 'PRIOR_REVIEW_CLOSED'
+    require(type(item.num) is int and item.num > 0 and item.git_reference == f'refs/pr/{item.num}')
+
+    def child():
+        info = api.repo_info(TARGET, repo_type='model', revision=item.git_reference)
+        require(info.id == TARGET and info.private is True and info.sha != OBSERVED_PARENT)
+        return hub.require_sha(info.sha)
+
+    head = child()
+    inventory, contents = hub.hub_snapshot(api, PROFILE, head, read_file)
+    require(listing == inventory and contents == staged and child() == head)
+    confirm(api)
+    return 'PRIVATE_REVIEW_VERIFIED'
+
+
+def review(client, source, *, create=False, audit=False, progress=None):
+    require(not (create and audit))
+    if progress is None:
+        progress = {}
+    progress['phase'] = 'verify_snapshot'
     api = client['api']
     require(client['version'] == hub.REVIEWED_HUB_CLIENT)
     hub.assert_current_main(source)
@@ -53,19 +90,26 @@ def review(client, source, *, create=False):
     hub.assert_card_evidence(PROFILE, report['staged'], report, evidence)
     require(report['delta'] == ['README.md'] and set(before) == PROFILE.files)
     confirm(api)
+    if audit:
+        progress['phase'] = 'read_reviews'
+        return review_state(api, client['read_file'], staged, listing)
     if not create:
         return 'INSPECTED'
+    progress['phase'] = 'list_existing'
     # Do not make a second proposal if any earlier review is still open or in draft.
     for item in api.get_repo_discussions(repo_id=TARGET, repo_type='model',
                                          discussion_type='pull_request', discussion_status='all'):
         require(item.status in ('closed', 'merged') and item.title != TITLE)
+    progress['phase'] = 'validate_target'
     api.auth_check(repo_id=TARGET, repo_type='model', write=True)
     operation = client['operation_factory'](path_in_repo='README.md', path_or_fileobj=staged['README.md'])
     hub.assert_current_main(source)
     confirm(api)
+    progress['phase'] = 'create_draft'
     proposal = api.create_commit(repo_id=TARGET, repo_type='model', operations=[operation],
                                  commit_message=TITLE, parent_commit=OBSERVED_PARENT,
                                  create_pr=True)
+    progress['phase'] = 'verify_proposal'
     confirm(api)
     proposed = hub.require_sha(proposal.oid)
     require(proposed != OBSERVED_PARENT and proposal.pr_url)
@@ -75,7 +119,7 @@ def review(client, source, *, create=False):
     return 'PRIVATE_REVIEW_VERIFIED'
 
 
-def main():
+def main(progress):
     env = os.environ
     source = env.get('GITHUB_SHA', '')
     hub.assert_publish_environment(env)
@@ -86,7 +130,8 @@ def main():
             and env.get('REVIEWED_SOURCE') == hub.require_sha(source)
             and env.get('REVIEWED_PARENT') == OBSERVED_PARENT)
     mode = env.get('ACTION')
-    require(mode in ('inspect', 'propose'))
+    require(mode in ('inspect', 'propose', 'status'))
+    progress['phase'] = 'select_identity'
     if mode == 'inspect':
         token = env.pop('OAC_V1_READ_TOKEN', '')
         require(token.strip())
@@ -95,12 +140,19 @@ def main():
         token, _, _ = select_credential(resource=None, target_repo=TARGET, target_type='model',
                                          allow_create=False, environment=env)
     with tempfile.TemporaryDirectory() as tmp:
-        status = review(hub.hub_clients(token, Path(tmp)), source, create=mode == 'propose')
+        status = review(hub.hub_clients(token, Path(tmp)), source, create=mode == 'propose',
+                        audit=mode == 'status', progress=progress)
     print(json.dumps(dict(status=status, main_updated=False, publication_authorized=False)))
 
 
 if __name__ == '__main__':
+    progress = {'phase': 'validate_dispatch'}
     try:
-        main()
-    except (Exception, SystemExit):
+        main(progress)
+    except (Exception, SystemExit) as error:
+        status = getattr(getattr(error, 'response', None), 'status_code', None)
+        diagnostic = dict(progress, status='INCOMPLETE', main_updated=False)
+        if type(status) is int and 400 <= status <= 599:
+            diagnostic['http_status'] = status
+        print(json.dumps(diagnostic, sort_keys=True))
         raise SystemExit('Review incomplete. Inspect private Hub state before any new attempt.') from None
