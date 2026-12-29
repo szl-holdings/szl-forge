@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Deploy private OAC preview
+on:
+  pull_request:
+    paths:
+      - .github/workflows/oac-private-deploy.yml
+      - tools/oac_private_deploy.py
+      - tests/test_oac_private_deploy.py
+      - tools/verify_oac_private_space.py
+      - tools/publish_hf_space.py
+      - spaces/oac-system-health-lab/**
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Inspect, deploy to the pinned private Space, or finish a fully matching child
+        type: choice
+        required: true
+        options: [inspect, deploy, resume]
+        default: inspect
+      source_sha:
+        description: Reviewed protected main revision
+        type: string
+        required: true
+      parent:
+        description: Reviewed private Hub head
+        type: string
+        required: true
+      prior_source:
+        description: Current source variable before deployment
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check huggingface-hub==1.26.0
+      - run: python -I -B tests/test_oac_private_deploy.py -v
+      - run: python -I -B tests/oac_private_space_integration.py -v
+      - name: Verify both historical sources and the immutable package
+        run: |
+          python -I -B - <<'PY'
+          import os, sys
+          sys.path.insert(0, 'tools')
+          import oac_private_deploy as d
+          assert d.verify_release(d.SPACE, d.ROOT)['status'] == 'PASS'
+          assert d.verify_v2_release(d.SPACE, d.ROOT)['status'] == 'PASS'
+          files = d.expected_files(os.environ['GITHUB_SHA'])
+          print(len(files), 'immutable source files')
+          PY
+
+  private:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'szl-holdings/szl-forge' &&
+      github.ref == 'refs/heads/main' && github.ref_protected && github.sha == inputs.source_sha &&
+      github.run_attempt == 1
+    needs: contracts
+    concurrency:
+      group: hf-write/space/SZLHOLDINGS/oac-system-health-lab
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check huggingface-hub==1.26.0
+      - name: Inspect or publish private content without changing access
+        env:
+          HF_HUB_DISABLE_TELEMETRY: '1'
+          HF_HUB_DISABLE_PROGRESS_BARS: '1'
+          HF_HUB_VERBOSITY: error
+          ACTION: ${{ inputs.action }}
+          REVIEWED_SOURCE: ${{ inputs.source_sha }}
+          REVIEWED_PARENT: ${{ inputs.parent }}
+          REVIEWED_VARIABLE: ${{ inputs.prior_source }}
+          GH_TOKEN: ${{ github.token }}
+          HF_ORG_TOKEN_CANDIDATE: ${{ secrets.HF_ORG_TOKEN }}
+          HF_ORG_TOKEN1_CANDIDATE: ${{ secrets.HF_ORG_TOKEN1 }}
+          HF_WRITE_TOKEN_CANDIDATE: ${{ secrets.HF_WRITE_TOKEN }}
+          HF_TOKEN_CANDIDATE: ${{ secrets.HF_TOKEN }}
+          HUGGINGFACE_TOKEN_CANDIDATE: ${{ secrets.HUGGINGFACE_TOKEN }}
+          HUGGING_FACE_HUB_TOKEN_CANDIDATE: ${{ secrets.HUGGING_FACE_HUB_TOKEN }}
+        run: python -I -B tools/oac_private_deploy.py
