@@ -347,7 +347,8 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
         fail_closed(f"NEMOTRON_PIN: {exc}")
     if nemotron is not None:
         _nemotron_wave().train_after_gates(
-            decision, args, compat, nemotron, _contract(), fail_closed
+            decision, args, compat, nemotron, _contract(), fail_closed,
+            configure_checkpointing=_configure_checkpointing,
         )
         return
     try:
@@ -358,7 +359,8 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
         fail_closed(f"QWEN35_PIN: {exc}")
     if qwen35 is not None:
         _qwen35_wave().train_after_gates(
-            decision, args, compat, qwen35, _contract(), fail_closed
+            decision, args, compat, qwen35, _contract(), fail_closed,
+            configure_checkpointing=_configure_checkpointing,
         )
         return
 
