@@ -585,11 +585,37 @@ class FileDropTransport(BaseTransport):
             config.get("max_file_bytes"), DEFAULT_MAX_FRAME_BYTES, 1, MAX_MAX_FRAME_BYTES, "max_file_bytes"
         )
         self._candidates: dict[str, tuple[int, int, float]] = {}
-        self._pending_files: dict[str, tuple[_WorkItem, bytes, tuple[int, int]]] = {}
+        # Size rejections have no worker item. Keep only a streaming digest
+        # for them so a failed move cannot retain an oversized payload.
+        self._pending_files: dict[str, tuple[_WorkItem | None, bytes, tuple[int, int]]] = {}
         self._drain_lock = threading.Lock()
         # A moved rejection still needs its receipt. This is a subset of
         # _pending_files and never stores another copy of the payload.
         self._pending_receipts: dict[str, tuple[Path, str]] = {}
+
+    def overlaps(self, other: FileDropTransport) -> bool:
+        def covers(parent: FileDropTransport, child: FileDropTransport) -> bool:
+            if not child.watch_dir.is_relative_to(parent.watch_dir):
+                return False
+            return (child.watch_dir == parent.watch_dir or "**" in parent.pattern
+                    or len(Path(parent.pattern).parts) > 1)
+
+        return covers(self, other) or covers(other, self)
+
+    @staticmethod
+    def _fingerprint(path: Path, size: int) -> bytes:
+        digest = hashlib.sha256()
+        with path.open("rb") as stream:
+            remaining = size
+            while remaining:
+                chunk = stream.read(min(remaining, 65536))
+                if not chunk:
+                    raise OSError("source changed while reading")
+                remaining -= len(chunk)
+                digest.update(chunk)
+            if stream.read(1):
+                raise OSError("source grew while reading")
+        return digest.digest()
 
     def _pending_file_count(self) -> int:
         # Called under the metrics lock. File IO never holds that lock.
@@ -635,7 +661,7 @@ class FileDropTransport(BaseTransport):
             self._set_error("FILE_QUARANTINE_FAILED", exc)
             return False
 
-    def _quarantine(self, path: Path, payload: bytes, code: str, *, key: str | None = None) -> bool:
+    def _quarantine(self, path: Path, payload: bytes, code: str, *, key: str) -> bool:
         try:
             destination = self._move(path, self.quarantine_dir, payload)
         except OSError as exc:
@@ -652,21 +678,27 @@ class FileDropTransport(BaseTransport):
         )
         if self._write_receipt(destination, receipt):
             return True
-        if key is not None:
-            self._pending_receipts[key] = (destination, receipt)
+        self._pending_receipts[key] = (destination, receipt)
         return False
 
     def _finalize_pending(self, key: str) -> None:
         item, payload, snapshot = self._pending_files[key]
-        if not item.completion.is_set():
+        if item is not None and not item.completion.is_set():
             return
+
+        def unchanged(candidate: Path) -> bool:
+            if item is None:
+                return self._fingerprint(candidate, snapshot[0]) == payload
+            with candidate.open("rb") as stream:
+                return stream.read(len(payload) + 1) == payload
+
         if key in self._pending_receipts:
             # The source was already moved. Never touch a replacement at its
             # old name and never write a receipt for different bytes.
             destination, receipt = self._pending_receipts[key]
             try:
                 if (destination.is_symlink() or not _is_under(destination, self.quarantine_dir)
-                        or destination.stat().st_size != len(payload) or destination.read_bytes() != payload):
+                        or destination.stat().st_size != snapshot[0] or not unchanged(destination)):
                     self._set_error("FILE_QUARANTINE_CHANGED")
                     return
             except OSError as exc:
@@ -683,7 +715,7 @@ class FileDropTransport(BaseTransport):
                 self._forget_pending(key)
                 return
             stat = path.stat()
-            if (stat.st_size, stat.st_mtime_ns) != snapshot or path.read_bytes() != payload:
+            if (stat.st_size, stat.st_mtime_ns) != snapshot or not unchanged(path):
                 # Never archive or quarantine a producer's replacement file.
                 self._set_error("FILE_CHANGED_AFTER_SUBMIT")
                 self._forget_pending(key)
@@ -695,7 +727,7 @@ class FileDropTransport(BaseTransport):
         except OSError as exc:
             self._set_error("FILE_FINALIZE_READ_FAILED", exc)
             return
-        outcome = item.outcome
+        outcome = item.outcome if item is not None else IngestOutcome(False, "INVALID_FILE_SIZE")
         if outcome is None:
             self._set_error("INGEST_OUTCOME_MISSING")
             return
@@ -753,8 +785,16 @@ class FileDropTransport(BaseTransport):
                     continue
                 if now - prior[2] < self.settle_seconds:
                     continue
+                invalid_size = not 0 < stat.st_size <= self.max_file_bytes
                 try:
-                    payload = path.read_bytes()
+                    if invalid_size:
+                        payload = self._fingerprint(path, stat.st_size)
+                    else:
+                        with path.open("rb") as stream:
+                            payload = stream.read(self.max_file_bytes + 1)
+                        if len(payload) != stat.st_size:
+                            self._candidates.pop(key, None)
+                            continue
                 except OSError as exc:
                     self._set_error("FILE_READ_FAILED", exc)
                     continue
@@ -766,9 +806,11 @@ class FileDropTransport(BaseTransport):
                 if (after_read.st_size, after_read.st_mtime_ns) != snapshot:
                     self._candidates[key] = (after_read.st_size, after_read.st_mtime_ns, now)
                     continue
-                if not payload or len(payload) > self.max_file_bytes:
+                if invalid_size:
                     self._record_rejection("INVALID_FILE_SIZE")
-                    self._quarantine(path, payload, "INVALID_FILE_SIZE")
+                    with self._metrics_lock:
+                        self._pending_files[key] = (None, payload, snapshot)
+                    self._finalize_pending(key)
                     self._candidates.pop(key, None)
                     continue
                 item = self._enqueue(
@@ -1466,7 +1508,7 @@ class LiveTransportRuntime:
                     transport_id, kind, config, str(source_id), resolved_binding, resolved_state_dir
                 )
                 if isinstance(transport, FileDropTransport) and any(
-                    isinstance(other, FileDropTransport) and other.watch_dir == transport.watch_dir
+                    isinstance(other, FileDropTransport) and transport.overlaps(other)
                     for other in self._transports.values()
                 ):
                     raise TransportFailure("file-drop directory is already reserved")
