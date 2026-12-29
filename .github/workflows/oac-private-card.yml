@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: Apache-2.0
+name: Review private OAC v1 card
+on:
+  pull_request:
+    paths:
+      - .github/workflows/oac-private-card.yml
+      - tools/oac_private_card.py
+      - tests/test_oac_private_card.py
+      - tools/publish_oac_hub.py
+      - tools/observe_oac_private.py
+      - docs/oac-v1-card-parent-2026-12-20.json
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Check the reviewed transition or create a private draft
+        type: choice
+        options: [inspect, propose]
+        default: inspect
+        required: true
+      source_sha:
+        description: Exact reviewed protected main SHA
+        type: string
+        required: true
+      parent:
+        description: Reviewed private model parent
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && 'hf-write/model/SZLHOLDINGS/oac-system-health-v1' || format('private-card-check-{0}', github.ref) }}
+  cancel-in-progress: false
+
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check huggingface-hub==1.23.0
+      - run: python -I -B tests/test_oac_private_card.py -v
+      - name: Verify the pinned source and original reviewed card inventory
+        run: |
+          python -I -B - <<'PY'
+          import sys, os
+          sys.path.insert(0, '.')
+          from tools import oac_private_card as c
+          staged, record = c.approved(os.environ['GITHUB_SHA'])
+          assert c.hub.evidence_for(staged) == {
+              p['path']: {'bytes':p['bytes'], 'sha256':p['sha256']}
+              for p in record['files'] if p['kind']=='source'}
+          PY
+
+  inspect:
+    needs: contracts
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'szl-holdings/szl-forge' &&
+      github.ref == 'refs/heads/main' && github.ref_protected && github.sha == inputs.source_sha &&
+      github.run_attempt == 1 && inputs.parent == '8e0a1224790299b099965035eff9415a4b78d366'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check huggingface-hub==1.23.0
+      - name: Inspect the complete immutable private model with a dedicated reader
+        env:
+          ACTION: inspect
+          REVIEWED_SOURCE: ${{ inputs.source_sha }}
+          REVIEWED_PARENT: ${{ inputs.parent }}
+          OAC_V1_READ_TOKEN: ${{ secrets.OAC_V1_READ_TOKEN }}
+          HF_HUB_DISABLE_PROGRESS_BARS: '1'
+          HF_HUB_VERBOSITY: error
+        run: python -I -B tools/oac_private_card.py
+
+  propose:
+    needs: inspect
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'szl-holdings/szl-forge' &&
+      github.ref == 'refs/heads/main' && github.ref_protected && github.sha == inputs.source_sha &&
+      github.run_attempt == 1 && inputs.action == 'propose' && needs.inspect.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check huggingface-hub==1.23.0
+      - name: Create a private draft only and verify both revisions
+        env:
+          ACTION: propose
+          REVIEWED_SOURCE: ${{ inputs.source_sha }}
+          REVIEWED_PARENT: ${{ inputs.parent }}
+          HF_HUB_DISABLE_PROGRESS_BARS: '1'
+          HF_HUB_VERBOSITY: error
+          HF_ORG_TOKEN_CANDIDATE: ${{ secrets.HF_ORG_TOKEN }}
+          HF_ORG_TOKEN1_CANDIDATE: ${{ secrets.HF_ORG_TOKEN1 }}
+          HF_WRITE_TOKEN_CANDIDATE: ${{ secrets.HF_WRITE_TOKEN }}
+          HF_TOKEN_CANDIDATE: ${{ secrets.HF_TOKEN }}
+          HUGGINGFACE_TOKEN_CANDIDATE: ${{ secrets.HUGGINGFACE_TOKEN }}
+          HUGGING_FACE_HUB_TOKEN_CANDIDATE: ${{ secrets.HUGGING_FACE_HUB_TOKEN }}
+        run: python -I -B tools/oac_private_card.py
