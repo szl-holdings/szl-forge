@@ -294,10 +294,6 @@ def main(argv=None):
             "expired_public_review": len(result["expired_public_review"]),
             "allowlisted_but_private": len(result["allowlisted_but_private"]),
         },
-        "undeclared_public": result["undeclared_public"][:ASSET_LIMIT],
-        "undeclared_public_truncated": len(result["undeclared_public"]) > ASSET_LIMIT,
-        "expired_public_review": result["expired_public_review"][:ASSET_LIMIT],
-        "allowlisted_but_private": result["allowlisted_but_private"][:ASSET_LIMIT],
         "policy": {
             "default": "private unless the policy names the public contract it serves",
             "anonymous_collection": "cannot see private assets and is never a pass",
@@ -334,17 +330,19 @@ def main(argv=None):
         if batch_hold:
             document["state"] = "HOLD"
     if args.counts_only:
-        for field in (
-            "undeclared_public",
-            "expired_public_review",
-            "allowlisted_but_private",
-            "undeclared_public_truncated",
-        ):
-            del document[field]
         if scope not in ("TOKEN_VISIBLE", "ANONYMOUS_PUBLIC"):
             document["collection_scope"] = "UNKNOWN"
         if inventory_state not in ("COMPLETE_OBSERVED_SCOPE", "INCOMPLETE"):
             document["inventory_state"] = "UNKNOWN"
+    else:
+        for field in (
+            "undeclared_public",
+            "expired_public_review",
+            "allowlisted_but_private",
+        ):
+            items = result[field]
+            document[field] = items[:ASSET_LIMIT]
+            document[f"{field}_truncated"] = len(items) > ASSET_LIMIT
     # Limit access before the first byte is written. Preserve exclusive creation
     # and the caller's umask. On Windows the enclosing directory must restrict ACLs.
     mode = 0o600 if not args.counts_only else 0o666

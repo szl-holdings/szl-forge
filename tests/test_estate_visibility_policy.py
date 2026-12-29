@@ -477,6 +477,54 @@ def test_aggregate_keeps_undeclared_public_hold(tmp_path):
     assert "unexpected" not in json.dumps(receipt)
 
 
+@pytest.mark.parametrize("undeclared, expired, hidden", [(3, 2, 1), (2, 3, 2), (0, 0, 3)])
+def test_visibility_detail_limits_are_independent(
+    tmp_path, monkeypatch, undeclared, expired, hidden
+):
+    monkeypatch.setattr(visibility, "ASSET_LIMIT", 2)
+    data = manifest(
+        *(row(f"unknown-{i}", False) for i in range(undeclared)),
+        *(row(f"expired-{i}", False) for i in range(expired)),
+        *(row(f"hidden-{i}", True) for i in range(hidden)),
+    )
+    rules = policy(
+        public_allowlist=[
+            {"asset": key(f"hidden-{i}"), "contract": "synthetic test contract"}
+            for i in range(hidden)
+        ],
+        public_pending_review=[
+            {
+                "asset": key(f"expired-{i}"),
+                "owner": "fixture",
+                "review_by": "2000-01-01T00:00:00Z",
+            }
+            for i in range(expired)
+        ],
+    )
+    output = tmp_path / "owner.json"
+    code = visibility.main(
+        [
+            "--manifest", str(_write(tmp_path / "m.json", data)),
+            "--policy", str(_write(tmp_path / "p.json", rules)),
+            "--output", str(output),
+        ]
+    )
+    detail = json.loads(output.read_text(encoding="utf-8"))
+    ci_code, aggregate = run_aggregate(tmp_path, data, rules)
+    assert ci_code == code == (2 if undeclared or expired else 0)
+    assert aggregate["counts"] == detail["counts"]
+    for field, count in (
+        ("undeclared_public", undeclared),
+        ("expired_public_review", expired),
+        ("allowlisted_but_private", hidden),
+    ):
+        assert detail["counts"][field] == count
+        assert len(detail[field]) == min(count, 2)
+        assert detail[f"{field}_truncated"] is (count > 2)
+        assert field not in aggregate and f"{field}_truncated" not in aggregate
+    assert "SZLHOLDINGS/" not in json.dumps(aggregate)
+
+
 def test_foreign_namespace_is_rejected():
     data = manifest(row("hidden", True))
     data["rows"][0]["asset"] = "OTHER/hidden"
