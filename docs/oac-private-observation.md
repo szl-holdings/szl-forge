@@ -42,7 +42,13 @@ At [dataset revision `489c8bbb`](https://huggingface.co/datasets/SZLHOLDINGS/oac
 
 ## Public v2 card
 
-The snapshot at `bfd93a12` includes the owner's card-only classification, audit tags and LAP282 disclaimer. The staged card would remove these notices. A dry run records the difference. Both the release preflight and the writer refuse the removal, even with an otherwise valid parent and matching digests. Reconcile the owner's disclosures with the package contents before proposing a new source card and a new review record.
+The snapshot at `bfd93a12` includes the owner's card-only classification, audit tags and LAP282 disclaimer. The reviewed source now preserves the tags and both notices. The live card and proposed card remain distinct until a separately authorized publication. Never make v1 public to satisfy the public release workflow.
+
+## Private v1 draft review
+
+Run Review private OAC v1 card from protected main with the inspected Forge and private Hub revisions. Inspect is read-only. The propose action requires that same inspection with the dedicated reader in a separate job before the scoped publisher checks the entire package again. Only the v1 README can be proposed, as a private pull request based on the pinned parent. It cannot merge or replace the live v1 card. The workflow checks the child tree and the unchanged main revision. No private card content or discussion URL is printed.
+
+A pre-existing review, changed identity, moved parent, missing file or changed file outside the reviewed scope halts the operation. After any interruption inspect the existing private review rather than retrying. Hub review creation uses the parent as its base. A release still needs separate owner approval, atomic parent enforcement, post-write verification and independent review of replacement evidence for the protected observer.
 
 ## Independent checks
 
