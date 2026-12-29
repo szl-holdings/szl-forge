@@ -89,9 +89,11 @@ def open_nofollow(path):
 def checked_file(path):
     f = os.fdopen(open_nofollow(path), "rb", buffering=0)
     initial = identity(os.fstat(f.fileno()))
+    initial_digest = digest(f)
     try:
         yield f
         require(identity(os.fstat(f.fileno())) == initial, "input changed")
+        require(digest(f) == initial_digest, "input contents changed")
         again = open_nofollow(path)
         try:
             require(identity(os.fstat(again)) == initial, "input path changed")
