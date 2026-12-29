@@ -64,9 +64,11 @@ class WriterContracts(unittest.TestCase):
     def phase(self, stage, expected=0):
         path = self.root / "manifest.json"
         path.write_text(json.dumps(self.data))
+        scope = getattr(self, "scope", writer.BATCH_SCOPE)
+        policy_commit = writer.DATASET_POLICY_COMMIT if scope == writer.DATASET_SCOPE else POLICY
         args = [
-            "--phase", stage, "--manifest", str(path), "--action", str(ACTION),
-            "--rollback", str(ROLLBACK), "--policy-commit", POLICY,
+            "--scope", scope, "--phase", stage, "--manifest", str(path), "--action", str(ACTION),
+            "--rollback", str(ROLLBACK), "--policy-commit", policy_commit,
             "--token-env", "TEST_VISIBILITY_TOKEN", "--allow-already-private",
             "--receipt", str(self.root / stage), "--preflight", str(self.root / "preflight"),
             "--applied", str(self.root / "apply"),
@@ -77,6 +79,68 @@ class WriterContracts(unittest.TestCase):
         self.assertEqual(result, expected, output.getvalue())
         self.assertNotIn("SZLHOLDINGS/", output.getvalue())
         self.assertNotIn("synthetic", output.getvalue())
+
+    def pinned_fixture(self):
+        self.target = "dataset/SZLHOLDINGS/example-independent"
+        self.keys = [self.target] + self.keys
+        self.data = self.manifest()
+        self.scope = writer.DATASET_SCOPE
+        self.env_pin = patch.dict(os.environ, {
+            "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REF": "refs/heads/main",
+            "GITHUB_REF_PROTECTED": "true", "GITHUB_RUN_ATTEMPT": "1",
+            "GITHUB_REPOSITORY": "szl-holdings/szl-forge",
+            "GITHUB_SHA": "c" * 40, "REVIEWED_SOURCE": "c" * 40,
+        })
+        self.env_pin.start()
+        self.addCleanup(self.env_pin.stop)
+        pin = patch.object(writer, "DATASET_COMMITMENT", writer.target_digest(self.target, "a" * 40))
+        pin.start()
+        self.addCleanup(pin.stop)
+        writer.hf.return_value = ({"id": self.target.split("/", 1)[1], "private": False,
+                                   "sha": "a" * 40}, "")
+
+    def test_separate_dataset_exact_scope(self):
+        self.pinned_fixture()
+        self.phase("preflight")
+        self.phase("apply")
+        writer.set_visibility_private.assert_called_once_with(
+            self.client, "synthetic", "dataset", self.target.split("/", 1)[1], "dataset")
+        for row in self.data["rows"]:
+            if row["asset"] == self.target.split("/", 1)[1]:
+                row["private"] = True
+        self.phase("verify")
+        receipt = json.loads((self.root / "verify").read_text())
+        self.assertEqual(receipt["target_count"], 1)
+        self.assertEqual(receipt["after"][0]["asset"], self.target)
+
+    def test_separate_dataset_refuses_scope_change(self):
+        self.pinned_fixture()
+        for key, wrong in (("GITHUB_REF", "refs/heads/topic"), ("GITHUB_REF_PROTECTED", "false"),
+                           ("GITHUB_EVENT_NAME", "pull_request"), ("GITHUB_RUN_ATTEMPT", "2"),
+                           ("GITHUB_REPOSITORY", "other/repo"), ("REVIEWED_SOURCE", "b" * 40)):
+            with patch.dict(os.environ, {key: wrong}):
+                self.phase("preflight", 1)
+        with patch.object(writer, "DATASET_POLICY_SHA256", "0" * 64):
+            self.phase("preflight", 1)
+        for key in (self.target, self.keys[1], "dataset/SZLHOLDINGS/other"):
+            revision = "b" * 40 if key == self.target else "a" * 40
+            with patch.object(writer, "DATASET_COMMITMENT", writer.target_digest(key, revision)):
+                self.phase("preflight", 1)
+        writer.set_visibility_private.assert_not_called()
+
+    def test_batch_cannot_consume_single_target_receipt(self):
+        self.pinned_fixture()
+        self.phase("preflight")
+        self.scope = writer.BATCH_SCOPE
+        self.phase("apply", 1)
+        writer.set_visibility_private.assert_not_called()
+
+    def test_dataset_changed_after_preflight(self):
+        self.pinned_fixture()
+        self.phase("preflight")
+        writer.hf.return_value[0]["sha"] = "b" * 40
+        self.phase("apply", 1)
+        writer.set_visibility_private.assert_not_called()
 
     def test_complete_chain_and_already_private_rows(self):
         self.phase("preflight")

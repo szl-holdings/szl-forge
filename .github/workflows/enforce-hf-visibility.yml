@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm:
-        description: "Type PRIVATE_UNDECLARED_PUBLIC to execute the reviewed bulk action"
+        description: "Type PRIVATE_UNDECLARED_PUBLIC for the fixed batch or PRIVATE_PINNED_DATASET for the separately reviewed revision"
         required: true
         type: string
       source_sha:
@@ -51,12 +51,17 @@ jobs:
 
   enforce:
     needs: contracts
-    name: Privatize reviewed unresolved public assets
+    name: Apply the confirmed reviewed visibility decision
     if: >-
       github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/main' && github.ref_protected &&
-      github.sha == inputs.source_sha && inputs.confirm == 'PRIVATE_UNDECLARED_PUBLIC'
+      github.sha == inputs.source_sha &&
+      (inputs.confirm == 'PRIVATE_UNDECLARED_PUBLIC' ||
+       (inputs.confirm == 'PRIVATE_PINNED_DATASET' && github.run_attempt == 1))
     env:
+      REVIEWED_SOURCE: ${{ inputs.source_sha }}
+      REVIEWED_SCOPE: ${{ inputs.confirm }}
+      POLICY_COMMIT: ${{ inputs.confirm == 'PRIVATE_PINNED_DATASET' && '08ae82783f1ed2a72632ca5a0a9f1048d3642b1f' || 'b1baf976f40f0fda7232a782b0bf5f926e787ae8' }}
       RECEIPT_CERT_PEM: ${{ vars.HF_VISIBILITY_RECEIPT_CERT_PEM }}
       RECEIPT_CERT_SHA256: ${{ inputs.receipt_cert_sha256 }}
     runs-on: ubuntu-latest
@@ -73,7 +78,11 @@ jobs:
           SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
-          test "$CONFIRM" = "PRIVATE_UNDECLARED_PUBLIC"
+          case "$CONFIRM" in
+            PRIVATE_UNDECLARED_PUBLIC) ;;
+            PRIVATE_PINNED_DATASET) test "$GITHUB_RUN_ATTEMPT" = "1" ;;
+            *) exit 1 ;;
+          esac
           test "$SOURCE_SHA" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test -n "$RECEIPT_CERT_PEM"
@@ -113,7 +122,7 @@ jobs:
             --manifest "$RUNNER_TEMP/hf-visibility-preflight.json" \
             --action publishing/hf-visibility-private-bulk-20261220.json \
             --rollback publishing/hf-visibility-private-rollback-20261220.json \
-            --policy-commit b1baf976f40f0fda7232a782b0bf5f926e787ae8 \
+            --scope "$REVIEWED_SCOPE" --policy-commit "$POLICY_COMMIT" \
             --token-env HF_ORG_TOKEN \
             --allow-already-private \
             --receipt "$RUNNER_TEMP/hf-visibility-preflight-receipt.json"
@@ -141,7 +150,7 @@ jobs:
             --manifest "$RUNNER_TEMP/hf-visibility-preflight.json" \
             --action publishing/hf-visibility-private-bulk-20261220.json \
             --rollback publishing/hf-visibility-private-rollback-20261220.json \
-            --policy-commit b1baf976f40f0fda7232a782b0bf5f926e787ae8 \
+            --scope "$REVIEWED_SCOPE" --policy-commit "$POLICY_COMMIT" \
             --preflight "$RUNNER_TEMP/hf-visibility-preflight-receipt.json" \
             --token-env HF_ORG_TOKEN \
             --receipt "$RUNNER_TEMP/hf-visibility-apply-receipt.json"
@@ -181,7 +190,7 @@ jobs:
             --manifest "$RUNNER_TEMP/hf-visibility-postflight.json" \
             --action publishing/hf-visibility-private-bulk-20261220.json \
             --rollback publishing/hf-visibility-private-rollback-20261220.json \
-            --policy-commit b1baf976f40f0fda7232a782b0bf5f926e787ae8 \
+            --scope "$REVIEWED_SCOPE" --policy-commit "$POLICY_COMMIT" \
             --preflight "$RUNNER_TEMP/hf-visibility-preflight-receipt.json" \
             --applied "$RUNNER_TEMP/hf-visibility-apply-receipt.json" \
             --token-env HF_ORG_TOKEN \
