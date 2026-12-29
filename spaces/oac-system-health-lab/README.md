@@ -15,6 +15,14 @@ datasets:
 short_description: Synthetic v1 and opt-in v2 telemetry advisories.
 ---
 
+<!-- SZL-ESTATE-CARD:v2:START -->
+<p align="center"><a href="https://a-11-oy.com/"><img src="https://huggingface.co/spaces/SZLHOLDINGS/README/resolve/main/assets/estate-banner-v2.svg" alt="SZL Holdings — governed, receipted, verifiable" width="100%"></a></p>
+
+**Control before action. Evidence after.**
+
+[Product](https://a-11-oy.com) · [Proof](https://a11oy.net) · [GitHub](https://github.com/szl-holdings) · [HF org](https://huggingface.co/SZLHOLDINGS)
+<!-- SZL-ESTATE-CARD:v2:END -->
+
 <p><a href="https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab"><img src="https://raw.githubusercontent.com/szl-holdings/szl-brand/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/kit/logos/orbit-v2/suite/szl-icon-32.svg" alt="SZL Holdings" width="40" height="40" /></a></p>
 
 # OAC System Health Lab
@@ -199,11 +207,31 @@ identities wrap rather than clip. Reduced-motion and forced-color preferences
 are respected. Static contrast/layout-token tests are not browser acceptance
 or accessibility certification.
 
+The preview processes one identity or scoring request at a time. A rejected
+response releases its reader and cancels any unread body. The interface
+does not wait for a stalled producer to acknowledge cancellation. The
+65,536-byte response cap and ten-second timeout apply to both versions.
+
 The browser refuses extra envelope, advisory, or identity fields and missing
 or malformed SHA-256 strings. Hash syntax is not cryptographic verification;
 the independent live verifier checks canonical input/output hash equality.
 All prior authority, source-pin, request-bound, no-storage, and refusal
 contracts remain unchanged.
+
+## Deployment safeguards
+
+The public preview publisher requires a named public Space contract at the
+reviewed source revision. An active review deadline alone cannot authorize a
+new public deployment. A missing, private or inaccessible Space stops the
+publisher. It never creates a replacement or changes repository visibility.
+
+After approval, compare the full target inventory and record its immutable
+Hub revision. Supply that exact revision as `reviewed_parent` on the protected
+main dispatch. If it changes, stop and review the new inventory. The Hub
+commit uses the reviewed parent. The publisher checks the committed head
+again before setting the source variable and during runtime verification.
+The variable and commit are separate provider operations. A failed readback
+requires reconciliation before retrying.
 
 ## Local execution and tests
 
@@ -238,3 +266,6 @@ Artwork: SZL Orbit · © 2026 SZL Holdings / Stephen Lutar · [CC BY 4.0](https:
 - Review the application and its tests in [szl-forge/spaces/oac-system-health-lab](https://github.com/szl-holdings/szl-forge/tree/main/spaces/oac-system-health-lab).
 
 The source link follows `main`. To check which revision the running preview reports, use `GET /api/build-info`.
+
+---
+Governance: SZLHOLDINGS estate asset, provenance-governed (measured truth doctrine).

@@ -2,12 +2,11 @@
   "schema": "szl.oac-v1-dataset-reviewed-holo-adoption/v1",
   "profile": "oac-v1-dataset",
   "target": "SZLHOLDINGS/oac-clinical-transport-observability-synthetic",
-  "review_note": "Proposed adoption of the public card and organization graphic at the observed Hub revision. Both files must be reviewed and matched byte-for-byte. All 16 other owned files must be identical across the live, base and staged packages. No Hub write, deletion, permission change or operational use is authorized.",
-  "reviewed_parent": "4a3caf018b53d6136a55f41a618cee7c463cb23d",
-  "source_base_revision": "eee33094d66c7fa7f170842ab11c3915268796a1",
+  "review_note": "Adopt the single-header dataset card observed at the pinned Hub parent. Only README.md changed from 4a3caf018b53d6136a55f41a618cee7c463cb23d. All 17 other owned files and the Hub-managed .gitattributes retained their blob identities. The candidate matches the live package, including both existing rotation paths. No Hub write, permission change or operational use is authorized.",
+  "reviewed_parent": "489c8bbbedcaafbc08c9b95daf41104abdd1edab",
+  "source_base_revision": "d0c888b2de809d5ccfd0701a496bd6bd74d8dbf2",
   "adopted_paths": [
-    "README.md",
-    "assets/szl-card/org-context.svg"
+    "README.md"
   ],
   "permitted_delta": [
     "dataset_receipt.json",
@@ -44,8 +43,8 @@
     {
       "kind": "live",
       "path": "README.md",
-      "bytes": 6336,
-      "sha256": "2e1de5e9a1f3160053c6a772d3233339825f2c8fb323b371fa40d4b9fb9915c8"
+      "bytes": 6322,
+      "sha256": "ede54ce992512f598fd6501d7341325b61b808db651b3dee816dd163553d6cf4"
     },
     {
       "kind": "live",
@@ -152,8 +151,8 @@
     {
       "kind": "base",
       "path": "README.md",
-      "bytes": 6603,
-      "sha256": "fc58939e41ecc35a084fc9beba78a2fc28ad2877b503a461a6da0a87b1b68751"
+      "bytes": 6336,
+      "sha256": "2e1de5e9a1f3160053c6a772d3233339825f2c8fb323b371fa40d4b9fb9915c8"
     },
     {
       "kind": "base",
@@ -170,8 +169,8 @@
     {
       "kind": "base",
       "path": "assets/szl-card/org-context.svg",
-      "bytes": 1744,
-      "sha256": "cd7090a350bed6168133489b1f97e4968c0320d8961fec08e7d9950bfd6ea23f"
+      "bytes": 2185,
+      "sha256": "e6b57ebb6da9a3f30d5868e6dd93b43145f89a220ebeb1e7b11b06f054258154"
     },
     {
       "kind": "base",
@@ -264,5 +263,5 @@
       "sha256": "b58db16cfae3b338d3cb22ecdc4d61db15e7b6f738651f9bae4ac31f5dccb0b1"
     }
   ],
-  "observed_at": "2026-12-25T23:17:39Z"
+  "observed_at": "2026-12-28T18:47:07Z"
 }

@@ -10,6 +10,19 @@ The v1 model stays private. A private observation can establish what a reviewer 
 4. Re-run the failed **Verify OAC publisher contracts and dry-run every profile** job on the same PR revision during that window. A changed main or PR head requires a new event bound to the new revisions and a new observation. The candidate must independently reproduce the signed inventory digest and pass the existing byte checks. Loss of anonymous access alone proves nothing.
 5. A stale, missing or invalid attestation must fail. If any file or the parent changes, re-inspect every file and submit updated evidence for review. Never substitute the latest observed SHA for a reviewed parent.
 
+## Protected main inspection
+
+Dispatch **Publish OAC Hub packages** on protected main with `publish=false`.
+The v1 model alone can retry an unavailable anonymous read with the
+repository-scoped `OAC_V1_READ_TOKEN` reader. The dry run still checks the
+reviewed parent, file inventory, bytes and unchanged head. Authenticated
+reports redact private details. Missing or insufficient access leaves the
+check blocked. Both public profiles still run and report their own results.
+
+PRs continue to require the signed observation above for an inaccessible v1
+model. The release preflight runs anonymously. The reader cannot authorize
+publication, and the verification step receives no publisher credential.
+
 ## What each outcome permits
 
 | Result | Meaning |
@@ -23,7 +36,9 @@ The v1 model stays private. A private observation can establish what a reviewer 
 
 ## Dataset repair
 
-The observed dataset card has a tag-only header above the license, split definitions and original tags. `python -m tools.prepare_oac_dataset_card` emits a checked review copy on stdout from the exact pinned snapshot. Review the binary output using a byte-preserving capture. The helper performs no network operation and modifies no source file. The owner must correct the upstream card through the authorized card process, then reconcile the new parent, package digests and tests. The general dataset writer must not gain permission to overwrite presentation files.
+At [dataset revision `489c8bbb`](https://huggingface.co/datasets/SZLHOLDINGS/oac-clinical-transport-observability-synthetic/tree/489c8bbbedcaafbc08c9b95daf41104abdd1edab), the evidence tag, license, split definitions and original tags share a single metadata header. A pinned comparison against `4a3caf018b53d6136a55f41a618cee7c463cb23d` found only the README changed. See the [reviewed file digests](oac-v1-dataset-holo-adoption-2026-11-30.json) for the base, live files and both existing rotation paths. The expected Hub write set is empty.
+
+`python -m tools.prepare_oac_dataset_card` emits the verified card on stdout. It accepts only the original snapshot or the exact corrected bytes. It performs no network access and changes no source file. The dataset writer still cannot replace the README.
 
 ## Public v2 card
 

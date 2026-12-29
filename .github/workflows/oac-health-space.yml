@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "spaces/oac-system-health-lab/**"
+      - "tools/oac_atlas/**"
       - ".github/workflows/oac-health-space.yml"
       - ".gitattributes"
   # Publishing is manual: the parent-atomic writer fails closed when its target
@@ -16,6 +17,10 @@ on:
         type: boolean
         required: true
         default: false
+      reviewed_parent:
+        description: Exact reviewed Space parent SHA, required for publishing
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -59,6 +64,8 @@ jobs:
           node-version: "22"
       - name: Run bounded server, source, publication and live-verifier contracts
         run: python -I -B -m unittest discover -s spaces/oac-system-health-lab/tests -p "test_*.py" -v
+      - name: Verify all 1764 synthetic atlas samples without publication
+        run: python -I -B tools/oac_atlas/test_atlas.py
       - name: Verify all three packaged artifacts against immutable Git source
         run: python -I -B spaces/oac-system-health-lab/verify_release.py --repository-root . --output oac-artifact-source-parity.json
 
@@ -66,7 +73,7 @@ jobs:
     name: Publish one free-CPU OAC preview and witness scoring
     needs: contract
     if: >-
-      github.ref == 'refs/heads/main' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
       github.event_name == 'workflow_dispatch' && inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -88,8 +95,23 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+      - name: Check visibility of the Space and both packaged model copies
+        run: python -I -B scripts/review_oac_visibility.py --check-public-bundle --source-revision "$GITHUB_SHA"
       - name: Install publication-only clients
         run: python -m pip install --disable-pip-version-check "huggingface-hub==1.23.0" "requests==2.33.0"
+      - name: Check reviewed parent input and public contract before credential selection
+        env:
+          REVIEWED_PARENT: ${{ inputs.reviewed_parent }}
+        run: |
+          set -euo pipefail
+          [[ "$REVIEWED_PARENT" =~ ^[0-9a-f]{40}$ ]]
+          python -I -B - <<'PY'
+          import os, sys
+          from pathlib import Path
+          sys.path.insert(0, str(Path("spaces/oac-system-health-lab").resolve()))
+          from publish_space import public_contract
+          public_contract(os.environ["GITHUB_SHA"])
+          PY
       - name: Actively validate credential for the single Space target
         env:
           HF_ORG_TOKEN_CANDIDATE: ${{ secrets.HF_ORG_TOKEN }}
@@ -101,11 +123,13 @@ jobs:
         run: >-
           python tools/acquire_hf_publisher_token.py
           --target-repo SZLHOLDINGS/oac-system-health-lab --target-type space
-          --allow-create --github-env "$GITHUB_ENV" --report reports/oac-publisher-credential.json
+          --github-env "$GITHUB_ENV" --report reports/oac-publisher-credential.json
       - name: Enforce exact source, existing plan, CPU Basic and atomic target parent
+        env:
+          REVIEWED_PARENT: ${{ inputs.reviewed_parent }}
         run: >-
           python -I -B spaces/oac-system-health-lab/publish_space.py
-          --source-revision "${{ github.sha }}" --wait-seconds 900
+          --source-revision "${{ github.sha }}" --reviewed-parent "$REVIEWED_PARENT" --wait-seconds 900
           --report reports/oac-space-publication.json
       - name: Witness exact-source v1/v2 scoring and forbidden-input refusal
         run: >-

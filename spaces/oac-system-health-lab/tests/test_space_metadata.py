@@ -52,6 +52,23 @@ class SpaceMetadataTests(unittest.TestCase):
         self.assertNotIn("**Canonical source:** https://github.com/szl-holdings (org)", self.card)
         self.assertNotIn("assets/szl-card/mesh-receipts.svg", self.card)
 
+    def test_estate_notices_survive_a_source_publication(self):
+        # Preserve the two notice regions at Hub parent bcd464e8, independent of app copy.
+        banner = """<!-- SZL-ESTATE-CARD:v2:START -->
+<p align="center"><a href="https://a-11-oy.com/"><img src="https://huggingface.co/spaces/SZLHOLDINGS/README/resolve/main/assets/estate-banner-v2.svg" alt="SZL Holdings — governed, receipted, verifiable" width="100%"></a></p>
+
+**Control before action. Evidence after.**
+
+[Product](https://a-11-oy.com) · [Proof](https://a11oy.net) · [GitHub](https://github.com/szl-holdings) · [HF org](https://huggingface.co/SZLHOLDINGS)
+<!-- SZL-ESTATE-CARD:v2:END -->"""
+        footer = """---
+Governance: SZLHOLDINGS estate asset, provenance-governed (measured truth doctrine)."""
+        self.assertEqual(self.card.count("<!-- SZL-ESTATE-CARD:v2:START -->"), 1)
+        self.assertEqual(self.card.count("<!-- SZL-ESTATE-CARD:v2:END -->"), 1)
+        self.assertTrue(self.card.split("---\n", 2)[2].startswith("\n" + banner + "\n\n"))
+        self.assertEqual(self.card.count(footer), 1)
+        self.assertTrue(self.card.rstrip().endswith("\n\n" + footer))
+
     def test_exact_failed_provider_card_is_refused(self):
         self.assertEqual(len(REJECTED_DESCRIPTION), 62)
         with self.assertRaises(ValueError):

@@ -11,6 +11,7 @@ import hashlib
 import importlib.util
 import json
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -343,13 +344,12 @@ def test_only_publish_jobs_see_credentials_or_publish() -> None:
     for name, job in jobs.items():
         dumped = yaml.safe_dump(job)
         if name == "verify":
-            # The private-target fallback is dispatch-only. Pull-request head
-            # code must not receive the publisher write-candidate secret.
+            # Only a protected, read-only main dispatch may receive the v1 reader.
             assert dumped.count("secrets.") == 1
-            assert "secrets.HUGGING_FACE_HUB_TOKEN" in dumped
+            assert "secrets.HUGGING_FACE_HUB_TOKEN" not in dumped
             dry = next(step for step in job["steps"] if step.get("name") == "Dry-run every closed profile against the Hub")
-            assert dry["env"]["HF_READONLY_TOKEN"] == (
-                "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && !inputs.publish && secrets.HUGGING_FACE_HUB_TOKEN || '' }}"
+            assert dry["env"]["OAC_V1_READ_TOKEN"] == (
+                "${{ github.repository == 'szl-holdings/szl-forge' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected && !inputs.publish && secrets.OAC_V1_READ_TOKEN || '' }}"
             )
             assert dry["env"]["RELEASE_PREFLIGHT"] == (
                 "${{ github.event_name == 'workflow_dispatch' && inputs.publish }}"
@@ -359,7 +359,7 @@ def test_only_publish_jobs_see_credentials_or_publish() -> None:
             assert 'elif [ "${RELEASE_PREFLIGHT}" = false ]; then' in dry["run"]
             assert 'expect=(--expect-delta-since "${SOURCE_REVISION}")' in dry["run"]
             assert "exit 0" not in dry["run"]
-            assert "if ! python tools/publish_oac_hub.py" in dry["run"]
+            assert 'if ! HF_READONLY_TOKEN="${reader}" python tools/publish_oac_hub.py' in dry["run"]
             assert dry["run"].index("failed=0") < dry["run"].index("for profile in")
             assert dry["run"].index("failed=1") < dry["run"].index("done")
             assert dry["run"].rstrip().endswith('exit "${failed}"')
@@ -388,6 +388,50 @@ def test_only_publish_jobs_see_credentials_or_publish() -> None:
     assert "--profile oac-v2-model" in steps_text(v2_alignment)
     assert '--expect-parent "${MODEL_REVISION}"' in steps_text(v2_alignment)
     assert 'report["state"] != "NO_CHANGE"' in steps_text(v2_alignment)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="The verification step runs on Ubuntu")
+@pytest.mark.parametrize(("event", "release", "reader", "fail_v1"), [
+    ("pull_request", "false", False, False),
+    ("workflow_dispatch", "true", False, False),
+    ("workflow_dispatch", "false", False, True),
+    ("workflow_dispatch", "false", True, False),
+    ("workflow_dispatch", "false", True, True),
+])
+def test_reader_isolated_to_manual_private_v1_check(event, release, reader, fail_v1):
+    """Execute the workflow's shell with inert git and publisher functions."""
+    steps = workflow()["jobs"]["verify"]["steps"]
+    script = next(s["run"] for s in steps if s.get("name") == "Dry-run every closed profile against the Hub")
+    # A synthetic input even on the excluded event paths tests the shell guard
+    # independently of the GitHub expression checked above.
+    stubs = r"""
+git() {
+    [[ -z "${OAC_V1_READ_TOKEN:-}" && -z "${HF_READONLY_TOKEN:-}" ]] || exit 41
+    if [[ "$1" == rev-parse ]]; then printf '%s\n' "$SOURCE_REVISION"; fi
+}
+python() {
+    [[ "$1" == tools/publish_oac_hub.py && "$2" == --profile ]] || exit 42
+    [[ -z "${OAC_V1_READ_TOKEN:-}" ]] || exit 43
+    local access=anonymous
+    if [[ -n "${HF_READONLY_TOKEN:-}" ]]; then
+        [[ "${HF_READONLY_TOKEN:-}" == fixture-only ]] || exit 44
+        access=reader
+    fi
+    printf '%s %s\n' "$3" "$access"
+    if [[ "$3" == oac-v1-model && "$FAIL_V1" == yes ]]; then return 1; fi
+}
+"""
+    env = {"EVENT_NAME": event, "SOURCE_REVISION": SOURCE, "BASE_REVISION": BASE,
+           "RELEASE_PREFLIGHT": release, "FAIL_V1": "yes" if fail_v1 else "no",
+           "OAC_V1_READ_TOKEN": "fixture-only" if reader or event == "pull_request" or release == "true" else "",
+           "HF_READONLY_TOKEN": "unexpected-inherited-value"}
+    run = subprocess.run(["bash", "--noprofile", "--norc", "-c", stubs + script],
+                         env=env, text=True, capture_output=True, timeout=10)
+    assert run.returncode == int(fail_v1), run.stderr
+    assert run.stdout.splitlines() == [
+        "oac-v1-model " + ("reader" if reader else "anonymous"),
+        "oac-v1-dataset anonymous", "oac-v2-model anonymous",
+    ]
 
 
 def test_v2_staged_bytes_and_card_bind_the_protected_research_merge() -> None:
@@ -444,7 +488,7 @@ def test_staged_packages_at_head_are_the_closed_file_sets() -> None:
         assert all(files.values())
         if profile.key == "oac-v1-dataset":
             assert publisher.sha256_bytes(files["README.md"]) == (
-                "2e1de5e9a1f3160053c6a772d3233339825f2c8fb323b371fa40d4b9fb9915c8"
+                "ede54ce992512f598fd6501d7341325b61b808db651b3dee816dd163553d6cf4"
             )
         else:
             assert b"\r" not in files["README.md"]
@@ -735,35 +779,76 @@ def test_cli_card_writer_fetches_the_pin_from_the_git_revision(monkeypatch, tmp_
     assert "create_repo" not in api.names() and "create_commit" not in api.names()
 
 
-def test_dataset_adoption_checks_every_live_file_and_requires_metadata_repair():
+def prior_dataset_card(fixed: bytes) -> bytes:
+    header = b"---\ntags:\n  - szl-kind:evidence\n---\n\n"
+    return header + fixed.replace(b"  - szl-kind:evidence\r\n", b"", 1)
+
+
+def test_dataset_card_matches_reviewed_repair_and_preserves_original_body():
     from tools.prepare_oac_dataset_card import prepare
 
-    approval = publisher.parse_reviewed_adoption_approval(
-        (ROOT / "docs/oac-v1-dataset-holo-adoption-2026-11-30.json").read_bytes()
-    )
     staged = publisher.staged_package(DATASET, real_head())
-    live = {r["path"]: {"bytes": r["bytes"], "sha256": r["sha256"]}
-            for r in approval["files"] if r["kind"] == "live"}
-    assert publisher.evidence_for(staged) == live
-    api = FakeApi(DATASET, staged)
-    report, _ = run(DATASET, api, publish=False, staged=staged)
-    assert report["state"] == "NO_CHANGE" and report["multiple_metadata_headers"]
-    refused(DATASET, api, "multiple metadata headers", publish=True, staged=staged)
-    raw = staged["README.md"]
-    fixed = prepare(raw)
-    with pytest.raises(ValueError, match="changed"):
-        prepare(raw + b" ")
+    fixed = staged["README.md"]
+    raw = prior_dataset_card(fixed)
+    assert publisher.sha256_bytes(raw) == "2e1de5e9a1f3160053c6a772d3233339825f2c8fb323b371fa40d4b9fb9915c8"
+    assert prepare(raw) == prepare(fixed) == fixed
+    for altered in (raw + b" ", fixed + b" "):
+        with pytest.raises(ValueError, match="changed"):
+            prepare(altered)
     header, body = fixed.replace(b"\r\n", b"\n")[4:].split(b"\n---\n", 1)
     metadata = yaml.safe_load(header)
     assert metadata["license"] == "apache-2.0"
     assert {"synthetic", "transport-health", "szl-kind:evidence"} <= set(metadata["tags"])
+    assert metadata["tags"].count("szl-kind:evidence") == 1
     assert [x["split"] for x in metadata["configs"][0]["data_files"]] == [
         "train", "validation", "test",
     ]
     assert not body.lstrip().startswith(b"---\n")
     assert raw.replace(b"\r\n", b"\n").endswith(body)
+    previous = {**staged, "README.md": raw}
     with pytest.raises(publisher.PublicationRefused, match="outside replace_paths"):
-        publisher.plan_delta(DATASET, {**staged, "README.md": fixed}, staged)
+        publisher.plan_delta(DATASET, staged, previous)
+    refused(DATASET, FakeApi(DATASET, previous), "multiple metadata headers",
+            publish=True, staged=previous)
+
+
+def test_dataset_readback_binds_card_parent_inventory_and_all_source_bytes():
+    receipt = (ROOT / "docs/oac-v1-dataset-holo-adoption-2026-11-30.json").read_bytes()
+    approval = publisher.parse_reviewed_adoption_approval(receipt)
+    with pytest.raises(publisher.PublicationRefused, match="reviewed digest"):
+        publisher.parse_reviewed_adoption_approval(receipt + b" ")
+    staged = publisher.staged_package(DATASET, real_head())
+    previous = {**staged, "README.md": prior_dataset_card(staged["README.md"])}
+    git = FakeGit({BASE: tree(DATASET, previous), SOURCE: tree(DATASET, staged)})
+    api = FakeApi(DATASET, staged)
+    api.head = approval["reviewed_parent"]
+    api.revisions[api.head] = api.revisions.pop(PARENT)
+    report, _ = run(DATASET, api, publish=False, staged=staged, git=git)
+    assert report["state"] == "NO_CHANGE" and report["delta"] == []
+    assert report["multiple_metadata_headers"] is False
+    publisher.assert_dataset_release(DATASET, report, approval)
+
+    def verify(snapshot):
+        publisher.assert_expected_delta(
+            DATASET, BASE, SOURCE, snapshot, git=git, reviewed_parent=approval,
+        )
+
+    verify(report)
+    evidence = report["expected_delta_since"]
+    assert evidence["hub_equals_base"] is False
+    assert evidence["hub_drift"] == evidence["delta"] == ["README.md"]
+    assert evidence["reviewed_reconciliation"]["adopted_paths"] == ["README.md"]
+    changed = {"bytes": 1, "sha256": "0" * 64}
+    for override in (
+        {"parent_revision": PARENT},
+        {"hub_files": report["hub_files"] + ["extra"]},
+        {"hub_before": {**report["hub_before"], "LICENSE": changed}},
+        {"staged": {**report["staged"], "README.md": changed}},
+        {"staged": {**report["staged"], "dataset_receipt.json": changed}},
+    ):
+        with pytest.raises(publisher.PublicationRefused):
+            verify({**report, **override})
+    assert not {"create_repo", "create_commit"} & set(api.names())
 
 
 @pytest.mark.parametrize("change", ["base_card", "staged_card", "inventory", "kernel", "unsigned",

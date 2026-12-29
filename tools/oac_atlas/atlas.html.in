@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; img-src data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>OAC · Decision atlas</title>
+<style>
+*{box-sizing:border-box}html{background:#090e19;color:#edf3ff;color-scheme:dark;font:15px/1.5 system-ui,-apple-system,sans-serif}
+body{margin:0;background:radial-gradient(ellipse at 24% -10%,#162335,transparent 52%);min-height:100vh}
+main{max-width:1440px;margin:auto;padding:0 4vw 26px}header,.row,nav,.bar,.line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:73px;border-bottom:1px solid #253143}.brand{display:flex;align-items:center;gap:12px;font-weight:660;letter-spacing:.01em}
+.small,.tag,.meta,.micro,output{font:12px/1.5 ui-monospace,Consolas,monospace;color:#abbad1}
+.tag{display:flex;align-items:center;gap:9px}.tag:before{content:"";width:7px;height:7px;border-radius:50%;background:#62dfcc;box-shadow:0 0 12px #23b8bc66}
+header b{font-size:14px;letter-spacing:.14em}.rule{border-left:1px solid #435166;height:17px}
+h1{font-size:clamp(29px,3vw,44px);font-weight:560;letter-spacing:-.045em;line-height:1.1;margin:0 0 8px}
+.sub{color:#adbbce;margin:0;font-size:14px}.hero{padding:26px 0 24px}
+button,select{border:1px solid #33425c;background:#172234;border-radius:8px;color:#dce6f7;padding:10px 14px;cursor:pointer;font:inherit;font-size:13px;font-weight:550}
+button:hover,select:hover{background:#22334a;border-color:#617792}
+:focus-visible{outline:2px solid #8de6ff;outline-offset:3px}button:disabled{opacity:.5;cursor:wait}
+nav{justify-content:flex-start;gap:3px;background:#0a111d;border:1px solid #263448;padding:4px;border-radius:10px}
+nav button{background:transparent;border:0;color:#98aac3;padding:7px 13px}
+nav button[aria-pressed=true]{background:#2a3a50;color:#fff;box-shadow:0 2px 6px #01071355}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px}
+.stage,aside,details{background:#101a2a;border:1px solid #26354a;border-radius:17px;overflow:hidden}
+.stage{background:radial-gradient(ellipse at 52% 48%,#1a2b43,#0b1423 72%);display:flex;flex-direction:column}
+.bar{padding:18px 20px 0;flex-wrap:wrap}.micro{letter-spacing:.1em;text-transform:uppercase;font-size:11px}
+button.ghost{background:transparent;border:0;padding:6px 7px;color:#b8c8dc}
+button.ghost:hover{background:#26374e;color:white}
+#viewport{position:relative;flex:1;min-height:415px}
+canvas{display:block;position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}.note{text-align:center;color:#93a7c3;font-size:12px;padding:0 8px 16px}
+.legend{display:flex;gap:22px;flex-wrap:wrap;align-items:center;justify-content:center;border-top:1px solid #24334a;padding:16px 10px;background:#0d1625}
+.legend span{white-space:nowrap;font-size:13px;color:#cbd5e7}.legend strong{font-size:15px;margin-right:6px}
+.legend em{font:12px ui-monospace,monospace;color:#a3b5ce;margin-left:6px}
+aside{padding:22px}select{width:100%;margin:7px 0 8px;background:#152238}#conditions{min-height:37px;font-size:12px;color:#a8bad1}
+.result{padding:18px 0 17px;border-bottom:1px solid #29384e;border-top:1px solid #29384e;margin:12px 0 17px}
+#score{font:550 43px/1.16 system-ui;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+#label{font-size:13px;letter-spacing:.015em;font-weight:660;white-space:nowrap}
+#detail{font-size:12px;color:#b6c5d8;margin-top:7px;min-height:36px}
+label{font-size:13px;color:#d4e1f3}output{color:#f1f7ff;font-size:14px}
+input[type=range]{width:100%;accent-color:#8cdef3;margin:11px 0 16px;cursor:pointer}
+.btnrow{display:flex;gap:8px}.btnrow button{flex:1;padding:10px 4px}.hero .btnrow button{white-space:nowrap;flex:auto;padding:10px 15px}#boundary:disabled{cursor:default}
+@media(max-width:500px){.bar .micro{display:none}.hero .btnrow{width:100%}.hero .btnrow button{padding:10px 8px}.brand b{font-size:11px}}
+.primary{background:#bcf0ff;color:#0b2335;border-color:#bcf0ff}.primary:hover{background:#e0faff;border-color:white}
+#delta{padding-top:14px;min-height:50px;font-size:12px;color:#afc6e0;overflow-wrap:anywhere}
+footer{padding-top:14px}.foot{font-size:12px;color:#99adc7}details{border-radius:12px;background:#0d1624;margin-top:13px;font-size:13px;color:#bccce0;padding:12px 18px}
+summary{cursor:pointer;color:#d5e3f5}code{font-size:12px;overflow-wrap:anywhere}
+#message{color:#b2e5f9;font-size:13px}#message:empty{display:none}
+@media(max-width:960px){main{padding:0 18px 24px}.layout{grid-template-columns:minmax(0,1fr) 290px;gap:10px}aside{padding:17px}.bar{padding:14px 13px 0}.legend{gap:11px}.hero{flex-wrap:wrap}}
+@media(max-width:790px){.layout{grid-template-columns:1fr}#viewport{min-height:clamp(300px,84vw,470px)}.bar{gap:6px}.hero{padding:22px 0 16px}header{height:60px}.brand{font-size:13px;gap:8px}.tag{font-size:11px}.legend{gap:8px}.legend span{font-size:12px}.legend em{margin-left:2px}.legend strong{margin-right:3px}.note{font-size:11px}#conditions,#detail,#delta{min-height:0}footer .row{align-items:flex-start;flex-direction:column}nav button{padding:7px 10px}main{padding:0 12px 22px}.bar button{font-size:12px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><svg width="34" height="34" viewBox="0 0 40 40" fill="none" stroke-linejoin="round" stroke-width="2.2" aria-hidden="true"><path d="M3 13 20 4l17 9-17 9z" stroke="#bcf4ff"/><path d="m3 20 17 9 17-9" stroke="#70ded2"/><path d="m3 27 17 9 17-9" stroke="#849ff6"/></svg><b>OAC</b><span class="rule"></span>System Health Lab</div><span class="tag">Offline · v2</span></header>
+<div class="row hero"><div><h1>Decision atlas</h1><p class="sub">Explore how queue load and repeated failures change the synthetic advisory.</p></div>
+<div class="btnrow"><button id="csv">Export CSV</button><button id="quilt" title="Render 48 views for a Looking Glass Portrait quilt">Export 48 views</button></div></div>
+<div class="layout">
+<section class="stage" aria-label="Synthetic score explorer">
+<div class="bar"><nav aria-label="Projection"><button id="space" aria-pressed="true">3D view</button><button id="map" aria-pressed="false">2D grid</button></nav><span class="micro">441 samples</span><button id="reset" class="ghost">↺ Reset view</button></div>
+<div id="viewport"><canvas id="plot" tabindex="0" aria-label="Synthetic score by queue utilization and consecutive failures. Arrow keys select a grid point. The results are also available below."></canvas></div>
+<div class="note" id="hint">Drag to orbit · Select a sample or use the arrow keys · Height shows score</div>
+<div class="legend" id="legend"></div>
+</section>
+<aside aria-label="Sample inspector">
+<label for="preset" class="micro">Synthetic scenario</label>
+<select id="preset"><option>Reference</option><option>24 h silence</option><option>TLS off</option><option>Listener off</option></select>
+<div id="conditions"></div>
+<div class="result" aria-live="polite"><div class="micro">Attention score</div><div class="line"><span id="score"></span><span id="label"></span></div><div id="detail"></div></div>
+<div class="line"><label for="q">Queue utilization</label><output id="qout" for="q"></output></div>
+<input id="q" type="range" min="0" max="20" value="7" step="1">
+<div class="line"><label for="f">Consecutive failures</label><output id="fout" for="f"></output></div>
+<input id="f" type="range" min="0" max="20" value="5" step="1">
+<div class="btnrow"><button id="pin" class="primary">Pin sample</button><button id="boundary">Next change</button></div>
+<div id="delta">Pin a point, then change the scenario or choose another point to compare scores.</div>
+</aside>
+</div>
+<footer>
+<div class="row"><span class="foot">Synthetic research only · No live system connection or clinical authority</span><span id="message" role="status"></span></div>
+<details><summary>How to read this view and verify the source</summary>
+<p>Each marker is a recorded output from the OAC v2 Python kernel. Lines connect neighboring samples for orientation. Only sampled points can be selected. “Next change” moves to the nearest different advisory on the queue axis while holding failures fixed. Ties favor lower load. A pinned change is expressed in percentage points.</p>
+<p>The reference has the listener, TLS, peer allowlist, ledger and configuration checks enabled, with zero seconds since success. Each other scenario changes one input. These combinations illustrate the model and do not represent observed incidents. An attention score is a synthetic estimate. The model abstains when it cannot select a single label. Classification precedes rounding.</p>
+<p>Export 48 views renders an 8 × 6 off-axis quilt at 3360 × 3360 for a Looking Glass Portrait, starting at bottom left. The quilt shows the current 3D orientation and selected sample. It omits the interface and labels. Hardware calibration and display quality are unverified.</p>
+<p>Selected kernel score &nbsp; <code id="exact"></code></p><div id="hashes"></div>
+</details>
+</footer>
+</main>
+<script id="data" type="application/json">__OAC_DATA__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), data=JSON.parse($("data").textContent);
+const palette=["#5ce6cc","#ffce78","#b09bff"], names=["No alert","Abstain","Alert"], shapes=["●","◆","▲"];
+const plot=$("plot"), ctx=plot.getContext("2d"), clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+let az=.70,el=.43,flat=false,pin=null,hits=[],grab=null,frame=0;
+function sample(s,q,f) {
+  const r=data.cases[s],i=f*21+q;
+  return {s,q,f,i,v:r.scores[i]/1e12,k:Number(r.labels[i])};
+}
+function current(){return sample($("preset").selectedIndex,+$("q").value,+$("f").value)}
+function nearest(p){
+  for(let d=1;d<=20;d++)for(const q of [p.q-d,p.q+d])
+    if(q>=0&&q<=20&&sample(p.s,q,p.f).k!==p.k)return q;
+  return null;
+}
+function update(){
+  const p=current(),r=data.cases[p.s];
+  $("conditions").textContent="Listener "+(r.listener?"on":"off")+" · TLS "+(r.tls?"on":"off")+" · "+(r.seconds/3600)+" h since success";
+  $("score").textContent=(p.v*100).toFixed(2)+"%";
+  $("exact").textContent=p.v.toFixed(12);
+  $("label").textContent=shapes[p.k]+" "+names[p.k];$("label").style.color=palette[p.k];
+  $("detail").textContent=["Only the no-alert label is in the prediction set.","Both labels remain possible. The model defers this sample.","Only the alert label is in the prediction set."][p.k];
+  $("qout").textContent=p.q*5+"%"; $("fout").textContent=p.f;
+  $("pin").textContent=pin?"Clear pin":"Pin sample";
+  $("boundary").disabled=nearest(p)===null;
+  $("boundary").title=nearest(p)===null?"No other label at this failure count":"Nearest different advisory along the queue axis";
+  $("delta").textContent=pin?("Pinned · "+data.cases[pin.s].name+" · "+pin.q*5+"% queue · "+pin.f+" failures · "+(pin.v*100).toFixed(2)+"% → "+((p.v-pin.v)>=0?"+":"")+((p.v-pin.v)*100).toFixed(2)+" pp"):"Pin a point, then change the scenario or choose another point to compare scores.";
+  if($("boundary").disabled)$("delta").textContent+=" This row has one advisory.";
+  $("legend").replaceChildren();
+  names.forEach((name,i)=>{
+    const node=document.createElement("span"),icon=document.createElement("strong"),count=document.createElement("em");
+    icon.textContent=shapes[i];icon.style.color=palette[i];
+    count.textContent=Array.from(r.labels).filter(v=>+v===i).length;
+    node.append(icon,name,count);$("legend").append(node);
+  });
+  $("space").setAttribute("aria-pressed",String(!flat));$("map").setAttribute("aria-pressed",String(flat));
+  $("hint").textContent=flat?"Select a cell or use the arrow keys · Color and shape show advisory":"Drag to orbit · Select a sample or use the arrow keys · Height shows score";
+  schedule();
+}
+function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw()})}
+function draw(){
+  const w=plot.clientWidth,h=plot.clientHeight,d=Math.min(devicePixelRatio||1,2);
+  if(w<1||h<1)return;
+  plot.width=Math.round(w*d);plot.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);
+  hits=render(ctx,w,h,flat,0,false,current(),az,el);
+}
+function camera(x,y,z,a,e,offset){
+  const r=x*Math.cos(a)-z*Math.sin(a),t=x*Math.sin(a)+z*Math.cos(a);
+  const depth=t*Math.cos(e)-y*Math.sin(e),u=5.5/(5.5+depth);
+  return [(r-offset)*u+offset,-(y*Math.cos(e)+t*Math.sin(e))*u,depth];
+}
+function render(c,w,h,map,eye,tile,selected,a,e,frozen=pin){
+  const small=w<505,objects=[],font=small?10:12;
+  const span=Math.min(w-80,h-65);
+  const corners=[];
+  for(const x of [-1,1])for(const z of [-1,1])for(const y of [-.78,.78])
+    corners.push(camera(x,y,z,a,e,0));
+  const range=i=>[Math.min(...corners.map(p=>p[i])),Math.max(...corners.map(p=>p[i]))];
+  const [l,r]=range(0), [top,bottom]=range(1);
+  const scale=Math.min((w-(tile?68:small?70:130))/(r-l),(h-(tile?72:small?66:78))/(bottom-top));
+  const wide=tile?1:clamp((w-105)/((r-l)*scale),1,1.42);
+  const cx=w/2-wide*scale*(l+r)/2,cy=h/2-scale*(top+bottom)/2-3;
+  function at(q,f,v){
+    if(map)return {x:w/2+9+(q/20-.5)*span,y:h/2-7+(.5-f/20)*span,d:0};
+    const v3=camera(q/10-1,(v-.5)*1.56,f/10-1,a,e,eye);
+    return {x:cx+scale*v3[0]*wide,y:cy+scale*v3[1],d:v3[2]};
+  }
+  function line(A,B,col,weight=1){
+    c.strokeStyle=col;c.lineWidth=weight;c.beginPath();c.moveTo(A.x,A.y);c.lineTo(B.x,B.y);c.stroke();
+  }
+  function text(str,p,dx,dy,align="center"){
+    if(tile)return;
+    c.fillStyle="#a8bed5";c.font=font+"px ui-monospace,monospace";
+    c.textAlign=align;c.textBaseline="middle";
+    c.fillText(str,clamp(p.x+dx,align==="center"?c.measureText(str).width/2+3:2,w-3),clamp(p.y+dy,8,h-8));
+  }
+  function marker(p,size,k,colour){
+    c.beginPath();
+    if(k===0)c.arc(p.x,p.y,size,0,Math.PI*2);
+    if(k===1){c.moveTo(p.x,p.y-size*1.24);c.lineTo(p.x+size,p.y);c.lineTo(p.x,p.y+size*1.24);c.lineTo(p.x-size,p.y);c.closePath()}
+    if(k===2){c.moveTo(p.x,p.y-size*1.2);c.lineTo(p.x+size*1.07,p.y+size*.88);c.lineTo(p.x-size*1.07,p.y+size*.88);c.closePath()}
+    c.fillStyle=colour;c.fill();
+  }
+  function ring(p,rad,col){
+    c.beginPath();c.arc(p.x,p.y,rad,0,Math.PI*2);c.strokeStyle=col;c.lineWidth=1.7;c.stroke();
+  }
+  const grid=[];
+  for(let i=0;i<441;i++){
+    const x=sample(selected.s,i%21,Math.floor(i/21));
+    const p={...x,...at(x.q,x.f,x.v)};
+    grid.push(p);
+  }
+  if(!map){
+    for(let i=0;i<=20;i+=2){
+      line(at(i,0,0),at(i,20,0),"#709cc232");line(at(0,i,0),at(20,i,0),"#709cc232");
+    }
+    for(const x of [0,20])for(const z of [0,20]){
+      line(at(x,z,0),at(x,z,1),"#96b6d846");
+      for(let j=0;j<=4;j++)line(at(x,z,j/4),at(x===0?.3:19.7,z,j/4),"#a0cfeb70");
+    }
+    for(const j of [0,1]){
+      for(const i of [0,20]){
+        line(at(i,0,j),at(i,20,j),j?"#89b3d525":"#85aac86c");
+        line(at(0,i,j),at(20,i,j),j?"#89b3d525":"#85aac86c");
+      }
+    }
+    const ends=[[0,0],[20,0],[0,20],[20,20]].sort((a,b)=>at(...a,0).x-at(...b,0).x);
+    for(const u of [0,.5,1])text(Math.round(u*100)+"%",at(...ends[0],u),-7,0,"right");
+    const fEdge=Math.cos(a)>0?0:20,qEdge=Math.sin(a)>0?0:20;
+    const qEdgeMid=at(10,fEdge,0),fEdgeMid=at(qEdge,10,0);
+    text("QUEUE %",qEdgeMid,qEdgeMid.x<w/2?-12:12,23);
+    text("FAILURES",fEdgeMid,fEdgeMid.x<w/2?-12:12,23);
+    if(!small&&qEdge===0&&fEdge===0){
+      text("100%",at(20,fEdge,0),15,16);
+      text("20",at(qEdge,20,0),-15,16);
+    }
+    for(const p of grid){
+      if(p.f%4===0&&p.q%4===0)line(at(p.q,p.f,0),p,palette[p.k]+"27");
+    }
+    const faces=[];
+    for(const p of grid)if(p.q&&p.f){
+      const points=[p,grid[p.i-1],grid[p.i-22],grid[p.i-21]];
+      if(points.every(hit=>hit.k===p.k))faces.push({points,k:p.k,d:points.reduce((s,v)=>s+v.d,0)});
+    }
+    for(const {points,k} of faces.sort((a,b)=>b.d-a.d)){
+      c.beginPath();points.forEach((u,i)=>i?c.lineTo(u.x,u.y):c.moveTo(u.x,u.y));c.closePath();
+      c.fillStyle=palette[k]+"18";c.fill();
+    }
+    for(const p of grid){
+      for(const t of [p.q?grid[p.i-1]:null,p.f?grid[p.i-21]:null]){
+        if(t)line(t,p,p.k===t.k?palette[p.k]+(p.f===selected.f||p.q===selected.q?"94":"45"):"#99b5cd35",p.k===t.k?1.05:.75);
+      }
+    }
+  }else{
+    for(let n=0;n<=20;n+=5){
+      text(n*5+"%",at(n,0,0),0,20);text(n,at(0,n,0),-18,0);
+    }
+    text("QUEUE",at(10,0,0),0,40);
+    c.save();c.translate(w/2-span/2-29,h/2-7);c.rotate(-Math.PI/2);
+    c.fillStyle="#a8bed5";c.fillText("FAILURES",0,0);c.restore();
+    line(at(selected.q,0,0),at(selected.q,20,0),"#ffffff55");
+    line(at(0,selected.f,0),at(20,selected.f,0),"#ffffff55");
+  }
+  const size=map?span/59:clamp(scale/48,1.6,4.2);
+  for(const p of grid.slice().sort((a,b)=>b.d-a.d)){
+    const col=palette[p.k];
+    if(!map&&p.i%2===0)marker(p,size*1.9,p.k,col+"16");
+    marker(p,size*(map?1:5.5/(5.5+p.d)),p.k,col);
+    objects.push(p);
+  }
+  const point=grid[selected.i];
+  if(frozen&&(!map||frozen.i!==point.i)){
+    const b=at(frozen.q,frozen.f,frozen.v);
+    c.setLineDash([3,4]);line(b,point,"#eff4ffad",1.5);c.setLineDash([]);
+    ring(b,size+4,"#a8dcff");
+    if(!tile&&Math.hypot(b.x-point.x,b.y-point.y)>40)text("PIN",b,0,-17);
+  }
+  if(!map){
+    const foot=at(point.q,point.f,0);
+    line(foot,point,"#fff",1.7);ring(foot,4,"#e8ffffa5");
+  }
+  c.save();c.shadowBlur=12;c.shadowColor=palette[point.k];ring(point,Math.max(size+4,7),"#ffffff");c.restore();
+  marker(point,size+1.2,point.k,"white");
+  return objects;
+}
+function choose(q,f){$("q").value=clamp(q,0,20);$("f").value=clamp(f,0,20);update()}
+$("q").oninput=$("f").oninput=$("preset").onchange=update;
+$("space").onclick=()=>{flat=false;update()};$("map").onclick=()=>{flat=true;update()};
+$("reset").onclick=()=>{az=.70;el=.43;flat=false;update()};
+$("pin").onclick=()=>{pin=pin?null:current();update()};
+$("boundary").onclick=()=>{const p=current(),q=nearest(p);if(q!==null)choose(q,p.f)};
+plot.onkeydown=e=>{
+  const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]};
+  if(!Object.hasOwn(moves,e.key))return;
+  e.preventDefault();const p=current(),[dq,df]=moves[e.key];choose(p.q+dq,p.f+df);
+};
+plot.onpointerdown=e=>{
+  if(grab||e.button!==0)return;
+  plot.setPointerCapture(e.pointerId);grab={x:e.clientX,y:e.clientY,a:az,e:el,id:e.pointerId,moved:false};
+};
+plot.onpointermove=e=>{
+  if(!grab||e.pointerId!==grab.id)return;
+  let dx=e.clientX-grab.x,dy=e.clientY-grab.y;
+  if(Math.hypot(dx,dy)>4)grab.moved=true;
+  if(!flat&&grab.moved){az=grab.a+dx*.008;el=clamp(grab.e+dy*.006,.12,1.27);schedule()}
+};
+plot.onpointerup=e=>{
+  if(!grab||e.pointerId!==grab.id)return;
+  const tap=!grab.moved;grab=null;
+  if(!tap)return;
+  const r=plot.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  let pick=null,best=flat?18:15;
+  for(const p of hits){const d=Math.hypot(x-p.x,y-p.y);if(d<=best){best=d;pick=p}}
+  if(pick)choose(pick.q,pick.f);
+};
+plot.onpointercancel=plot.onlostpointercapture=()=>{grab=null};
+function save(blob,name){
+  const url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download=name;document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+$("csv").onclick=()=>{
+  const lines=["scenario,queue_utilization,consecutive_failures,seconds_since_last_success,listener_running,tls_enabled,peer_allowlist_configured,ledger_integrity_ok,configuration_valid,attention_score,advisory,synthetic,model_sha256"];
+  data.cases.forEach((r,s)=>{
+    for(let i=0;i<441;i++){
+      const p=sample(s,i%21,Math.floor(i/21));
+      lines.push([r.name,(p.q/20).toFixed(2),p.f,r.seconds,r.listener,r.tls,1,1,1,p.v.toFixed(12),data.states[p.k],true,data.hashes["model.json"]].join(","));
+    }
+  });
+  save(new Blob([lines.join("\r\n")+"\r\n"],{type:"text/csv"}),"oac-synthetic-v2.csv");
+};
+$("quilt").onclick=async()=>{
+  const b=$("quilt"),m=$("message"),p=current(),a=az,e=el;
+  const out=document.createElement("canvas");b.disabled=true;const savedPin=pin;
+  try{
+    out.width=3360;out.height=3360;
+    const c=out.getContext("2d",{alpha:false});
+    if(!c)throw Error();
+    for(let i=0;i<48;i++){
+      const x=(i%8)*420,y=(5-Math.floor(i/8))*560;
+      c.save();c.beginPath();c.rect(x,y,420,560);c.clip();c.translate(x,y);
+      c.fillStyle="#0b1423";c.fillRect(0,0,420,560);
+      render(c,420,560,false,(i/47-.5)*1.55,true,p,a,e,savedPin);
+      c.restore();
+      if(i%6===5){m.textContent="Rendering "+(i+1)+" / 48";await new Promise(resolve=>setTimeout(resolve,0))}
+    }
+    const blob=await new Promise(resolve=>out.toBlob(resolve,"image/png"));
+    if(!blob)throw Error();
+    save(blob,"oac-synthetic-v2-s"+p.s+"-q"+(5*p.q)+"-f"+p.f+"_qs8x6a0.75.png");
+    m.textContent="48 views rendered · Hardware verification pending";
+  }catch{m.textContent="Quilt unavailable. Use the interactive view or export CSV."}
+  finally{out.width=out.height=1;b.disabled=false}
+};
+for(const [name,digest] of Object.entries(data.hashes)){
+  const row=document.createElement("p"),code=document.createElement("code");
+  code.textContent=digest;row.append(name+" · SHA-256 ",code);$("hashes").append(row);
+}
+new ResizeObserver(schedule).observe(plot);update();
+</script>
+</body>
+</html>
