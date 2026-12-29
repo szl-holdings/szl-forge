@@ -1,6 +1,5 @@
 """Small, CPU-only negative tests for merge diagnostic; no model load."""
 import argparse
-import importlib.util
 import os
 from pathlib import Path
 import tempfile
