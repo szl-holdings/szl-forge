@@ -33,6 +33,26 @@ do not count as data.
 `PREFLIGHT_MODEL_NO_WEIGHTS` and `PREFLIGHT_TEACHER_NO_WEIGHTS` reject a
 missing or unsupported weight listing. Accepted layouts include standard
 Transformers single files, numbered shards with an index and all positions,
-and PEFT adapters with their configuration. These are filename checks.
-Architecture, actual weight bytes, shard index contents, dataset contents,
-adapter base compatibility and permission to publish require separate checks.
+and PEFT adapters with their configuration. Full models, shards and legacy .bin files receive filename checks only.
+
+## Root adapter integrity
+
+For a student or teacher with a root `adapter_model.safetensors`, preflight
+requires exactly one such file and one root `adapter_config.json`. This
+applies even if a full model is also listed. The Hub metadata at the configured
+commit must supply the LFS SHA-256 and matching positive file and LFS lengths.
+Preflight streams the file at the same commit using HfFileSystem with caching
+disabled. The response must match both the advertised size and digest. Tensor
+byte ranges must cover the entire body without gaps, overlaps or extra data.
+
+A successful check records `adapter.path`, `adapter.bytes`, `adapter.sha256`
+and `adapter.tensors` inside the corresponding model pin. A missing or
+invalid adapter stream or unsupported layout raises
+`PREFLIGHT_MODEL_ADAPTER_INTEGRITY` or `PREFLIGHT_TEACHER_ADAPTER_INTEGRITY`.
+An incomplete weight listing can fail earlier.
+
+Allow up to 1 GiB of network reads per adapter plus metadata and one EOF
+probe. Headers are limited to 8 MiB. The supported subset uses F32, F16
+or BF16 with one to eight positive dimensions. No model code is imported.
+The check does not validate adapter names or values, application to the
+base model, training rights, model quality or deployment readiness.
