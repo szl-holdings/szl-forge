@@ -449,7 +449,7 @@ def _source_contract_payload() -> dict[str, Any]:
         "state": "OBSERVED" if revision is not None else "UNKNOWN",
         "service": {
             "name": legacy.SERVICE_NAME,
-            "repository": "szl-holdings/szl-forge",
+            "repository": legacy.SOURCE_REPOSITORY,
             "revision": revision,
             "revision_source": (
                 f"Hugging Face Space variable {legacy.SOURCE_REVISION_ENV}"

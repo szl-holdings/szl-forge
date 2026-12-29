@@ -70,6 +70,7 @@ SZL_ASSETS: dict[str, tuple[str, str]] = {
     "/szl/szl-design-system.css": ("szl-design-system.css", "text/css; charset=utf-8"),
     "/szl/logos/szl_favicon.svg": ("logos/szl_favicon.svg", "image/svg+xml"),
 }
+SOURCE_REPOSITORY = "szl-holdings/szl-forge"
 SOURCE_REVISION_ENV = "SZL_GITHUB_SOURCE_REVISION"
 ARTIFACT_ROOT = Path("/opt/szl/model-artifacts")
 SERVICE_NAME = "szl-model-inference-lab"
@@ -692,6 +693,7 @@ def build_info_payload() -> dict[str, Any]:
         "service": SERVICE_NAME,
         "build": {
             "state": "OBSERVED" if revision_observed else "UNKNOWN",
+            "repository": SOURCE_REPOSITORY if revision_observed else None,
             "revision": revision,
             "revision_source": (
                 f"Hugging Face Space variable {SOURCE_REVISION_ENV}"
