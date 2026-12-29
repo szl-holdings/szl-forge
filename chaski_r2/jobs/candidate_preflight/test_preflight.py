@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import preflight as p
 
-GUARD_PATH = os.environ["FORGE_GUARD"]
+GUARD_PATH = os.environ.get("FORGE_GUARD", str(Path(__file__).resolve().parents[3] / "chaski" / "adapter_guard.py"))
 
 
 def encode_header(header, payload):
