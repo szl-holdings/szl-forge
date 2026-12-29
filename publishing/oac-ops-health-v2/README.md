@@ -1,11 +1,13 @@
 ---
 license: apache-2.0
 tags:
-  - synthetic-data
-  - operations
-  - observability
-  - logistic-regression
-  - standard-library
+- synthetic-data
+- operations
+- observability
+- logistic-regression
+- standard-library
+- szl-kind:card-only
+- szl-audit:2026-12-21
 ---
 
 # OAC Ops Health v2 — synthetic operational advisory
@@ -18,6 +20,25 @@ operator attention. Every authority flag is false: it cannot acknowledge a
 transport message, control a device, interpret a result, release a result, or
 make a care decision. Do not submit patient information, laboratory results,
 specimens, orders, or device identifiers.
+
+## What you can run
+
+The Hub classification below refers to the absence of a downloadable
+Transformers checkpoint. The package does include the Python scorer
+`ops_health.py`, a small table of fitted coefficients in `model.json`, a
+synthetic example and an unsigned receipt. Use the documented local example
+for synthetic inputs only. The audit's file count and byte count record the
+earlier snapshot.
+
+> **What this repository is (audited 2026-12-21).** No model weights are here. It holds 7 files, 80734 bytes in total, none of them weights. The name and the card describe work that was done elsewhere; the weights are not in this namespace. Source: the org-wide audit of all 401 SZLHOLDINGS repos, published at SZLHOLDINGS/wave-logs under mesh/2026-12-21/org-model-audit/.
+
+Calling `from_pretrained` on this repository will fail because the required weight files are absent.
+
+Do not treat this as an installation problem. If you need access to the model or want to ask about availability, open an issue in this repository. You can also check the sibling repositories under the same organization for related releases or published artifacts.
+
+<!-- szl:card-only-note v1 2026-12-24 -->
+
+> DISCLAIMER (LAP282, estate policy): This repository is a card-only placeholder. It does NOT contain servable model weights. Do not cite it as a runnable model; see family index for real artifacts.
 
 <!-- SZL-NATIVE-PRESENTATION:v1 -->
 <p><a href="https://huggingface.co/SZLHOLDINGS"><img src="https://raw.githubusercontent.com/szl-holdings/szl-brand/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/kit/logos/orbit-v2/suite/szl-icon-32.svg" alt="SZL Holdings" width="48" height="48" /></a></p>

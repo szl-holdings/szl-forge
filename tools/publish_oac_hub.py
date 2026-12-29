@@ -40,7 +40,7 @@ MAX_FILE_BYTES = 2 * 1024 * 1024
 REVIEWED_HUB_CLIENT = "1.23.0"
 REPORT_SCHEMA = "szl.oac-hub-publication/v1"
 REVIEWED_V1_CARD_APPROVAL_SHA256 = "81f1ec4d4905ab78c1b523b999efd69ab673a58354307de4f8e66a94c69c119c"
-REVIEWED_CARD_APPROVAL_SHA256 = "02e608662ac05761fbe85b5e34665c08a07d849dd8e2995fa260637c4b1dc511"
+REVIEWED_CARD_APPROVAL_SHA256 = "029b3b24b7aa5a2f463d8145cd48421ab585f66ce3ad0b808479c890d89d24e2"
 REVIEWED_DATASET_ADOPTION_SHA256 = "e5bf76e67c95efdef6df437f969ffb376f573cece57e9005819f931b06e2164f"
 REVIEWED_APPROVAL_DOCS = {
     "docs/oac-v1-card-parent-2026-12-20.json": REVIEWED_V1_CARD_APPROVAL_SHA256,
@@ -391,7 +391,7 @@ def assert_reviewed_card_reconciliation(
 ) -> None:
     """Verify the reviewed live card, protected base and staged candidate separately.
 
-    An unchanged package uses the prior two-way check. A v1 card edit also
+    An unchanged package uses the prior two-way check. A card edit also
     requires the independently pinned prior card. Neither a caller-supplied
     parent nor an unreviewed README is sufficient.
     """
@@ -400,9 +400,19 @@ def assert_reviewed_card_reconciliation(
     state = "EXACT_PRIOR_ACCEPTED_CARD_VERIFIED"
     if expected:
         prior = approval.get("prior_source_card")
-        if (profile != PROFILES["oac-v1-model"] or expected != ["README.md"]
-                or report.get("lookup") != "protected-main-attestation"
-                or report.get("target_observation") != "PRIVATE_ATTESTED"
+        private_v1 = (
+            profile == PROFILES["oac-v1-model"]
+            and report.get("lookup") == "protected-main-attestation"
+            and report.get("target_observation") == "PRIVATE_ATTESTED"
+        )
+        public_v2 = (
+            profile == PROFILES["oac-v2-model"]
+            and report.get("lookup") == "anonymous"
+            and report.get("target_observation") == "PUBLIC"
+            and report.get("resolved_repo_id") == profile.repo_id
+            and report.get("owner_notices_removed") is False
+        )
+        if (not (private_v1 or public_v2) or expected != ["README.md"]
                 or not isinstance(prior, dict)
                 or set(prior) != {"bytes", "sha256", "revision"}
                 or base.get("README.md") != {"bytes": prior["bytes"], "sha256": prior["sha256"]}):
@@ -420,7 +430,8 @@ def assert_reviewed_card_reconciliation(
         # The owner-approved record must describe the exact staged target.
         # Neither the release check nor the immutable Hub snapshot is relaxed.
         assert_card_evidence(profile, staged, report, approval)
-        state = "EXACT_V1_CARD_TRANSITION_VERIFIED"
+        state = ("EXACT_V1_CARD_TRANSITION_VERIFIED" if private_v1
+                 else "EXACT_V2_CARD_TRANSITION_VERIFIED")
     else:
         assert_card_evidence(profile, base, report, approval)
     report["expected_delta_since"]["reviewed_reconciliation"] = {

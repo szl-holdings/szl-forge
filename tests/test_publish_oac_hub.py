@@ -573,6 +573,78 @@ def test_expected_delta_refuses_a_hub_that_drifted_from_the_base() -> None:
     assert report["expected_delta_since"]["hub_drift"] == ["README.md"]
 
 
+def test_v2_owner_classification_is_metadata_and_disclosures_remain_visible():
+    card = (ROOT / V2_MODEL.staged_dir / "README.md").read_text(encoding="utf-8")
+    _, header, body = card.split("---\n", 2)
+    tags = yaml.safe_load(header)["tags"]
+    assert tags.count("szl-kind:card-only") == 1
+    assert tags.count("szl-audit:2026-12-21") == 1
+    # These lines must appear in the visible body before any HTML comments.
+    visible = body.split("<!-- SZL-NATIVE-PRESENTATION", 1)[0].splitlines()
+    assert sum(line.startswith("> **What this repository is (audited 2026-12-21).**") for line in visible) == 1
+    assert sum(line.startswith("> DISCLAIMER (LAP282, estate policy):") for line in visible) == 1
+
+
+def v2_transition(*, remove_notice=False, alter_artifact=False):
+    notice = b"> DISCLAIMER (LAP282, estate policy): Keep this."
+    prior = package(V2_MODEL, **{"README.md": NEW_CARD})
+    live = package(V2_MODEL, **{"README.md": CARD + b"\r\n" + notice + b"\r\n"})
+    candidate = dict(prior)
+    candidate["README.md"] = NEW_CARD + b"\n# Revised\n"
+    if not remove_notice:
+        candidate["README.md"] += notice + b"\n"
+    if alter_artifact:
+        # Leave Hub and candidate equal so the earlier path filter cannot
+        # mask drift in the prior protected tree.
+        prior["LICENSE"] += b"drift\n"
+    report, git, api = dry_run_since(V2_MODEL, base=prior, head=candidate, hub=live)
+    approval = {
+        "schema": "szl.oac-v2-reviewed-card-parent/v1", "profile": V2_MODEL.key,
+        "target": V2_MODEL.repo_id, "permitted_delta": ["README.md"],
+        "source_revision": SOURCE, "reviewed_parent": PARENT,
+        "prior_source_card": dict(revision=BASE, **publisher.evidence_for(prior)["README.md"]),
+        "live_inventory": report["hub_files"],
+        "files": [dict(kind=kind, revision=revision, path=path, **item)
+                  for kind, revision, data in (("live", PARENT, live), ("source", SOURCE, candidate))
+                  for path, item in publisher.evidence_for(data).items()],
+    }
+    return report, git, api, approval
+
+
+def test_exact_public_v2_transition_is_read_only_and_keeps_the_hub_difference():
+    report, git, api, approval = v2_transition()
+    publisher.assert_expected_delta(V2_MODEL, BASE, SOURCE, report, git=git, reviewed_parent=approval)
+    delta = report["expected_delta_since"]
+    assert delta["hub_equals_base"] is False
+    assert delta["hub_drift"] == delta["delta"] == ["README.md"]
+    assert delta["reviewed_reconciliation"]["state"] == "EXACT_V2_CARD_TRANSITION_VERIFIED"
+    assert report["owner_notices_removed"] is False
+    assert not {"create_commit", "create_repo"} & set(api.names())
+
+
+@pytest.mark.parametrize("fault", [
+    "lost_notice", "unchecked_notices", "artifact", "prior", "candidate", "parent",
+    "lookup", "private", "redirect", "inventory", "write", "live",
+])
+def test_v2_transition_refuses_unverified_inputs(fault):
+    report, git, api, approval = v2_transition(
+        remove_notice=fault == "lost_notice", alter_artifact=fault == "artifact"
+    )
+    if fault == "unchecked_notices": report.pop("owner_notices_removed")
+    if fault == "prior": approval["prior_source_card"]["sha256"] = "0" * 64
+    if fault == "candidate": report["staged"]["README.md"]["sha256"] = "0" * 64
+    if fault == "parent": approval["reviewed_parent"] = NEW
+    if fault == "lookup": report["lookup"] = "authenticated-fallback"
+    if fault == "private": report["target_observation"] = "PRIVATE_ATTESTED"
+    if fault == "redirect": report["resolved_repo_id"] = MODEL.repo_id
+    if fault == "inventory": report["hub_files"] = report["hub_files"] + ["extra"]
+    if fault == "write": report["mode"] = "publish"
+    if fault == "live": report["hub_before"]["README.md"]["sha256"] = "0" * 64
+    with pytest.raises(publisher.PublicationRefused):
+        publisher.assert_expected_delta(V2_MODEL, BASE, SOURCE, report, git=git, reviewed_parent=approval)
+    assert not {"create_commit", "create_repo"} & set(api.names())
+
+
 def reconciliation_fixture():
     accepted = package(V2_MODEL, **{"README.md": NEW_CARD})
     live = package(V2_MODEL)
