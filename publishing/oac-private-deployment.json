@@ -1,0 +1,9 @@
+{
+  "schema": "szl.oac-private-deployment/v1",
+  "source": "464abaf670db9ab4c7a6d7d499e5834d75d4745b",
+  "space_tree": "b14880a2ff788243375c71c390307298d83b7e61",
+  "hub_sha256": "d89ae4ec8c51db15a59a2b12f2fec95596f4ea41dd86a655d92a4cc24eeb855f",
+  "file_count": 35,
+  "run_id": 52434289346,
+  "job_id": 162201512825
+}
