@@ -5,9 +5,12 @@ from __future__ import annotations
 import builtins
 import hashlib
 import importlib.util
+import io
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -874,3 +877,154 @@ def test_environment_preflight_uses_the_same_contract(tmp_path, forbid_launch_im
     assert report["dataset_report"]["records"] == 32
     assert report["launch_contract"]["ok"] is False
 
+
+
+@pytest.mark.parametrize("lane", ["dense", "nemotron", "qwen35"])
+@pytest.mark.parametrize("short", [True, False])
+def test_direct_sft_student_before_dispatch(
+    tmp_path, forbid_launch_imports, monkeypatch, capsys, lane, short
+):
+    compat = TRAIN._compat()
+    model_id, revision = "ExampleOrg/student", STUDENT
+    if lane == "nemotron":
+        model_id, entry = next(iter(compat.NEMOTRON_BASES.items()))
+        revision = entry["revision"]
+    elif lane == "qwen35":
+        model_id = "ExampleOrg/Qwen3.5-student"
+    path = materialize(tmp_path, 32, extra={
+        "local_only": True, "student": {"id": model_id, "revision": revision},
+    })
+    monkeypatch.setenv("HF_TOKEN", "synthetic")
+    monkeypatch.setattr(TRAIN, "_compat", lambda: compat)
+    monkeypatch.setattr(compat, "_training_preflight", lambda: PREFLIGHT)
+    header = b'{"w":{"dtype":"F32","shape":[1],"data_offsets":[0,4]}}'
+    full = len(header).to_bytes(8, "little") + header + bytes(4)
+    body = full[:-1] if short else full
+    # A digest matching the delivered bytes cannot establish completeness.
+    lfs = SimpleNamespace(size=len(full), sha256=hashlib.sha256(body).hexdigest())
+    filename = "adapter_model.safetensors"
+    api = Mock()
+    api.model_info.return_value = SimpleNamespace(id=model_id, sha=revision, siblings=[
+        SimpleNamespace(rfilename="adapter_config.json"),
+        SimpleNamespace(rfilename=filename, size=len(full), lfs=lfs),
+    ])
+    stream = Mock(return_value=io.BytesIO(body))
+    monkeypatch.setattr(PREFLIGHT, "hf_api", lambda: api)
+    monkeypatch.setattr(PREFLIGHT, "_open_adapter", stream)
+
+    class Dispatched(Exception):
+        pass
+
+    def dispatch(name):
+        raise Dispatched(name)
+
+    monkeypatch.setattr(TRAIN, "_nemotron_wave", lambda: dispatch("nemotron"))
+    monkeypatch.setattr(TRAIN, "_qwen35_wave", lambda: dispatch("qwen35"))
+    args = ["--config", str(path)]
+    if short:
+        with pytest.raises(SystemExit) as exc:
+            TRAIN.main(args)
+        assert exc.value.code == 1
+        assert "PREFLIGHT_MODEL_ADAPTER_INTEGRITY" in capsys.readouterr().err
+    elif lane == "dense":
+        with pytest.raises(AssertionError, match="imported unsloth"):
+            TRAIN.main(args)
+    else:
+        with pytest.raises(Dispatched, match=lane):
+            TRAIN.main(args)
+    api.model_info.assert_called_once_with(model_id, revision=revision, files_metadata=True)
+    stream.assert_called_once_with(api, model_id, revision, filename)
+    assert stream.return_value.closed
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.fixture
+def pinned_student(monkeypatch):
+    api = Mock()
+    check = Mock(return_value={
+        "model": "ExampleOrg/student", "revision": STUDENT, "sha": STUDENT,
+        "adapter": {
+            "path": "adapter_model.safetensors", "bytes": 128,
+            "tensors": 1, "sha256": "f" * 64,
+        },
+    })
+    monkeypatch.setattr(PREFLIGHT, "hf_api", Mock(return_value=api))
+    monkeypatch.setattr(PREFLIGHT, "check_student_pin", check)
+    return TRAIN._compat(), api, check
+
+
+@pytest.mark.parametrize("adapter", [False, True])
+def test_student_receipt_is_bound_to_request(pinned_student, adapter):
+    compat, api, check = pinned_student
+    if not adapter:
+        del check.return_value["adapter"]
+    result = compat.verify_student("ExampleOrg/student", STUDENT, PREFLIGHT)
+    assert result == check.return_value
+    check.assert_called_once_with(api, "ExampleOrg/student", STUDENT)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("bytes", True), ("bytes", 0), ("tensors", True), ("tensors", -1),
+    ("path", "other.bin"), ("sha256", "F" * 64), ("sha256", "f" * 63),
+])
+def test_rejects_invalid_adapter_receipt(pinned_student, field, value):
+    compat, _, check = pinned_student
+    check.return_value["adapter"][field] = value
+    with pytest.raises(ValueError, match="^PREFLIGHT_MODEL_INVALID$"):
+        compat.verify_student("ExampleOrg/student", STUDENT, PREFLIGHT)
+    check.assert_called_once()
+
+
+@pytest.mark.parametrize("field,value", [
+    ("sha", "b" * 40), ("revision", "b" * 40), ("model", "ExampleOrg/other"),
+    ("adapter", None),
+])
+def test_rejects_invalid_student_receipt(pinned_student, field, value):
+    compat, _, check = pinned_student
+    check.return_value[field] = value
+    with pytest.raises(ValueError, match="^PREFLIGHT_MODEL_INVALID$"):
+        compat.verify_student("ExampleOrg/student", STUDENT, PREFLIGHT)
+    check.assert_called_once()
+
+
+@pytest.mark.parametrize("name,rev", [
+    (None, STUDENT), ("unqualified", STUDENT), ("ExampleOrg/student", "main"),
+    ("ExampleOrg/student", STUDENT[:7]),
+])
+def test_unpinned_student_never_contacts_provider(pinned_student, name, rev):
+    compat, _, check = pinned_student
+    with pytest.raises(ValueError, match="^PREFLIGHT_MODEL_INVALID$"):
+        compat.verify_student(name, rev, PREFLIGHT)
+    PREFLIGHT.hf_api.assert_not_called()
+    check.assert_not_called()
+
+
+@pytest.mark.parametrize("failure,expected", [
+    (PREFLIGHT.PreflightError("PREFLIGHT_MODEL_NO_WEIGHTS", "private"), "PREFLIGHT_MODEL_NO_WEIGHTS"),
+    (PREFLIGHT.PreflightError("private", "private"), "PREFLIGHT_MODEL_UNREADABLE"),
+    (OSError("private"), "PREFLIGHT_MODEL_UNREADABLE"),
+])
+def test_provider_diagnostics_are_redacted(pinned_student, failure, expected, monkeypatch, capsys):
+    compat, _, check = pinned_student
+    check.side_effect = failure
+    monkeypatch.setattr(compat, "_training_preflight", lambda: PREFLIGHT)
+    with pytest.raises(SystemExit):
+        compat.require_student_pin("ExampleOrg/student", STUDENT, TRAIN.fail_closed)
+    err = capsys.readouterr().err
+    assert expected in err and "private" not in err
+
+
+@pytest.mark.parametrize("missing", [True, False])
+def test_preflight_is_required_even_with_old_model_check(monkeypatch, capsys, missing):
+    compat = TRAIN._compat()
+    old = SimpleNamespace(check_model_pin=Mock(), hf_api=Mock())
+    loader = Mock(return_value=old)
+    if missing:
+        loader.side_effect = ImportError("private")
+    monkeypatch.setattr(compat, "_training_preflight", loader)
+    with pytest.raises(SystemExit):
+        compat.require_student_pin("ExampleOrg/student", STUDENT, TRAIN.fail_closed)
+    err = capsys.readouterr().err
+    assert "PREFLIGHT_UNAVAILABLE" in err and "private" not in err
+    old.hf_api.assert_not_called()
+    old.check_model_pin.assert_not_called()

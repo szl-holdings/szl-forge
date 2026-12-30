@@ -345,6 +345,7 @@ def _train_after_gates(decision: dict, config_path: Path) -> None:
         )
     except RuntimeError as exc:
         fail_closed(f"NEMOTRON_PIN: {exc}")
+    compat.require_student_pin(decision["student_id"], decision["student_revision"], fail_closed)
     if nemotron is not None:
         _nemotron_wave().train_after_gates(
             decision, args, compat, nemotron, _contract(), fail_closed,

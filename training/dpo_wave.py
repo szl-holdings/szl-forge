@@ -209,6 +209,12 @@ def main() -> None:
             "HF_TOKEN is not set; authenticated model and dataset access require it."
         )
 
+    model_pin = decision["model"]
+    if model_pin["kind"] == "hub":
+        compat.require_student_pin(model_pin["id"], model_pin["revision"], fail_closed)
+    elif model_pin["kind"] != "local":
+        fail_closed("DPO_ADMISSION_REJECTED: UNKNOWN_MODEL_SOURCE")
+
     try:
         from unsloth import FastLanguageModel
     except ImportError:
@@ -220,7 +226,6 @@ def main() -> None:
         fail_closed("CUDA is not available; this trainer requires one GPU.")
 
     load = compat.unsloth_load_kwargs(torch, load_in_4bit=True)
-    model_pin = decision["model"]
     load_kwargs = {}
     if model_pin["kind"] == "hub":
         model_name = model_pin["id"]

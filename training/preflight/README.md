@@ -56,3 +56,22 @@ probe. Headers are limited to 8 MiB. The supported subset uses F32, F16
 or BF16 with one to eight positive dimensions. No model code is imported.
 The check does not validate adapter names or values, application to the
 base model, training rights, model quality or deployment readiness.
+
+## Direct training entry points
+
+After local admission and credential checks, `train_wave.py` verifies the
+student at its exact Hub revision before dense, Nemotron or Qwen3.5 dispatch.
+`dpo_wave.py` does the same for a Hub model after admitting the preference
+corpus. A local DPO model keeps its existing file and SHA-256 checks.
+
+Ship the training directory with `launch_contract.py`, `trainer_compat.py`
+and the matching `preflight/` sources. Missing or outdated student checks
+stop the launch. Provider errors are reported by code. A previous preflight
+report cannot skip this read, so budget for a second stream on adapter runs.
+Local-only output still requires Hub access for Hub inputs.
+
+This guard checks the student only. Run the full preflight separately for
+the other pins and destination. Full checkpoints, shards and legacy binary
+weights get a listing check only. The loader fetches its own inputs and can
+use a local cache. This check cannot attest the bytes a loader consumes or
+authorize training, publishing or deployment.

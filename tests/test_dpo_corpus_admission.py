@@ -2,12 +2,14 @@
 """DPO must bind operator rights and disjoint inputs before model access."""
 from __future__ import annotations
 
+import builtins
 import hashlib
 import importlib.util
 import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -232,3 +234,59 @@ def test_text_prompt_cannot_delegate_input_to_chat_completions(tmp_path, manifes
     manifest["train_sha256"] = write_rows(tmp_path / "pairs.jsonl", [row])
     operator(tmp_path, manifest)
     reject(manifest, "DPO_CORPUS_INVALID")
+
+
+@pytest.mark.parametrize("source", ["hub", "local", "corrupt-local"])
+def test_direct_dpo_checks_the_admitted_model(
+    tmp_path, manifest, monkeypatch, capsys, source
+):
+    if source != "hub":
+        weights = tmp_path / "model.bin"
+        weights.write_bytes(b"fixture")
+        manifest["model"] = {
+            "path": weights.name, "sha256": hashlib.sha256(weights.read_bytes()).hexdigest(),
+        }
+        if source == "corrupt-local":
+            weights.write_bytes(b"changed")
+    operator(tmp_path, manifest)
+    cfg, out = tmp_path / "wave.json", tmp_path / "out"
+    cfg.write_text(json.dumps(manifest), encoding="utf-8")
+    monkeypatch.setenv("HF_TOKEN", "synthetic")
+    monkeypatch.setattr(sys, "argv", ["dpo_wave", "--config", str(cfg), "--out", str(out)])
+    api = Mock()
+    api.model_info.return_value = SimpleNamespace(
+        id="Synthetic/student", sha="a" * 40, siblings=[
+            SimpleNamespace(rfilename="adapter_config.json"),
+            SimpleNamespace(rfilename="adapter_model.safetensors", size=100, lfs=None),
+        ],
+    )
+    factory = Mock(return_value=api)
+    monkeypatch.setitem(sys.modules, "huggingface_hub", SimpleNamespace(HfApi=factory))
+    real_import = builtins.__import__
+
+    class ModelImport(Exception):
+        pass
+
+    def guard(name, *args, **kwargs):
+        if name in {"unsloth", "torch"}:
+            raise ModelImport(name)
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guard)
+    if source == "local":
+        with pytest.raises(ModelImport, match="unsloth"):
+            DPO.main()
+    else:
+        with pytest.raises(SystemExit) as exc:
+            DPO.main()
+        assert exc.value.code == 1
+        code = "PREFLIGHT_MODEL_ADAPTER_INTEGRITY" if source == "hub" else "ADMISSION_HASH_MISMATCH"
+        assert code in capsys.readouterr().err
+    if source == "hub":
+        factory.assert_called_once_with(token="synthetic")
+        api.model_info.assert_called_once_with(
+            "Synthetic/student", revision="a" * 40, files_metadata=True
+        )
+    else:
+        factory.assert_not_called()
+    assert not out.exists()

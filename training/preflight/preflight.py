@@ -188,6 +188,16 @@ def check_model_pin(api, model_id: str, revision: str, *, missing_code: str, mis
     return result
 
 
+def check_student_pin(api, model_id: str, revision: str) -> dict:
+    """Shared student check for full preflight and direct trainer launches."""
+    return check_model_pin(
+        api, model_id, revision,
+        missing_code="PREFLIGHT_MODEL_UNREADABLE",
+        mismatch_code="PREFLIGHT_MODEL_PIN_MISMATCH",
+        weights_code="PREFLIGHT_MODEL_NO_WEIGHTS",
+    )
+
+
 def check_dataset(api, dataset_id: str, revision: str) -> dict:
     """Read dataset files at the configured commit, not at the default branch."""
     revision = _require_configured_revision(revision, "PREFLIGHT_DATASET_PIN_MISMATCH", dataset_id)
@@ -234,14 +244,7 @@ def run_preflight(config_path: str) -> dict:
     api = hf_api()
     revision = check_target_identity(api, target_repo)
     family = check_artifact_family(api, target_repo, revision)
-    model_pin = check_model_pin(
-        api,
-        decision["student_id"],
-        decision["student_revision"],
-        missing_code="PREFLIGHT_MODEL_UNREADABLE",
-        mismatch_code="PREFLIGHT_MODEL_PIN_MISMATCH",
-        weights_code="PREFLIGHT_MODEL_NO_WEIGHTS",
-    )
+    model_pin = check_student_pin(api, decision["student_id"], decision["student_revision"])
     dataset_pin = check_dataset(api, decision["dataset_id"], decision["dataset_revision"])
     teacher_pin = None
     if decision["kind"] == "distill":

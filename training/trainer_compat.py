@@ -9,12 +9,78 @@ GPU and do not launch training jobs.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import math
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
+
+
+_INVALID_STUDENT = "PREFLIGHT_MODEL_INVALID"
+_STUDENT_CODES = frozenset((
+    "PREFLIGHT_MODEL_UNREADABLE", "PREFLIGHT_MODEL_PIN_MISMATCH",
+    "PREFLIGHT_MODEL_NO_WEIGHTS", "PREFLIGHT_MODEL_ADAPTER_INTEGRITY",
+    "PREFLIGHT_NO_TOKEN"))
+
+
+def _training_preflight():
+    """Use the checkout's verifier, independent of the launch directory."""
+    path = Path(__file__).resolve().parent / "preflight" / "preflight.py"
+    spec = importlib.util.spec_from_file_location("szl_training_preflight", path)
+    if spec is None or spec.loader is None:
+        raise ImportError("preflight unavailable")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def verify_student(model_id: str, revision: str, preflight) -> dict:
+    """Bind the verified result to the exact model about to be loaded."""
+    if (not isinstance(model_id, str)
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*", model_id)
+            or not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision)):
+        raise ValueError(_INVALID_STUDENT)
+    # Older checkouts can have check_model_pin without adapter verification.
+    check = getattr(preflight, "check_student_pin", None)
+    if not callable(check):
+        raise ValueError("PREFLIGHT_UNAVAILABLE")
+    try:
+        result = check(preflight.hf_api(), model_id, revision)
+    except preflight.PreflightError as exc:
+        code = getattr(exc, "code", None)
+        if type(code) is not str or code not in _STUDENT_CODES:
+            code = "PREFLIGHT_MODEL_UNREADABLE"
+        raise ValueError(code) from None
+    except Exception:
+        raise ValueError("PREFLIGHT_MODEL_UNREADABLE") from None
+    if (not isinstance(result, dict) or result.get("model") != model_id
+            or result.get("sha") != revision or result.get("revision") != revision):
+        raise ValueError(_INVALID_STUDENT)
+    if "adapter" in result:
+        adapter = result["adapter"]
+        if (not isinstance(adapter, dict) or adapter.get("path") != "adapter_model.safetensors"
+                or type(adapter.get("bytes")) is not int or adapter["bytes"] <= 0
+                or type(adapter.get("tensors")) is not int or adapter["tensors"] <= 0
+                or not isinstance(adapter.get("sha256"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", adapter["sha256"])):
+            raise ValueError(_INVALID_STUDENT)
+    return result
+
+
+def require_student_pin(model_id: str, revision: str, fail_closed) -> None:
+    """Stop before family dispatch or model imports without logging provider details."""
+    try:
+        preflight = _training_preflight()
+    except Exception:
+        fail_closed("PREFLIGHT_UNAVAILABLE")
+        return
+    try:
+        verify_student(model_id, revision, preflight)
+    except ValueError as exc:
+        fail_closed(f"STUDENT_PREFLIGHT_REJECTED: {exc}")
 
 
 def require_unused_receipt(path: Path) -> None:
