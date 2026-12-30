@@ -28,7 +28,7 @@ DEFAULT_CONTRACT = ROOT / "publishing" / "model-source-bindings.json"
 DEFAULT_REPORT = ROOT / "reports" / "model-source-bindings.json"
 FULL_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 BINDING_MODES = frozenset(
-    {"PUBLISH_GENERATED_BINDING", "VERIFY_IMMUTABLE_RELEASE"}
+    {"PUBLISH_GENERATED_BINDING", "PUBLISH_VERSIONED_BINDING", "VERIFY_IMMUTABLE_RELEASE"}
 )
 
 
@@ -980,6 +980,17 @@ def _publication_differences(
     ]
 
 
+def _generated_binding_path(artifact: dict[str, Any], release_id: str) -> str | None:
+    mode = artifact.get("binding_mode", "PUBLISH_GENERATED_BINDING")
+    if mode == "VERIFY_IMMUTABLE_RELEASE":
+        return None
+    if mode == "PUBLISH_VERSIONED_BINDING":
+        return f"bindings/{release_id}/publication.json"
+    if mode == "PUBLISH_GENERATED_BINDING":
+        return "publication.json"
+    raise BindingError(f"{artifact['repo_id']}: unsupported binding_mode")
+
+
 def prepare_one(
     api: HfApi,
     contract: dict[str, Any],
@@ -1060,6 +1071,7 @@ def prepare_one(
         "publication_sha256_basis": "GENERATED_CANONICAL_BINDING_JSON",
         "generated_binding_sha256": generated_sha256,
         "generated_binding_schema": publication["schema"],
+        "generated_binding_path": _generated_binding_path(artifact, release_id),
         "generated_binding_uploaded": False,
         "generated_binding_exact_byte_readback_verified": False,
         "generated_binding_hub_revision": None,
@@ -1093,6 +1105,7 @@ def _read_existing_publication(
     artifact: dict[str, Any],
     hub_revision: str,
     token: str,
+    publication_path: str,
 ) -> bytes | None:
     repo_id = artifact["repo_id"]
     if not isinstance(hub_revision, str) or not FULL_SHA_RE.fullmatch(hub_revision):
@@ -1117,12 +1130,12 @@ def _read_existing_publication(
         filenames.add(name)
     if not filenames.issuperset(artifact.get("required_hub_files", ())):
         raise BindingError(f"{repo_id}: publication parent inventory incomplete")
-    if "publication.json" not in filenames:
+    if publication_path not in filenames:
         return None
     return Path(
         hf_hub_download(
             artifact["repo_id"],
-            "publication.json",
+            publication_path,
             repo_type="model",
             revision=hub_revision,
             token=token,
@@ -1165,8 +1178,12 @@ def publish_prepared(
     release_id, intended_identity_bytes = _validate_generated_release(result, body)
     intended_publication = json.loads(body)
     hub_revision_before = result["hub_revision_before"]
+    publication_path = _generated_binding_path(artifact, release_id)
+    if publication_path is None:
+        raise BindingError("generated publication requires a destination")
+    result["generated_binding_path"] = publication_path
     existing = _read_existing_publication(
-        api, artifact, hub_revision_before, token
+        api, artifact, hub_revision_before, token, publication_path
     )
     if existing is not None:
         if existing == body:
@@ -1233,7 +1250,7 @@ def publish_prepared(
     )
     commit = api.upload_file(
         path_or_fileobj=io.BytesIO(body),
-        path_in_repo="publication.json",
+        path_in_repo=publication_path,
         repo_id=artifact["repo_id"],
         repo_type="model",
         revision="main",
@@ -1245,14 +1262,14 @@ def publish_prepared(
         ),
     )
     result["generated_binding_uploaded"] = True
-    revision = getattr(commit, "oid", None) or api.model_info(
-        artifact["repo_id"], token=token
-    ).sha
+    revision = getattr(commit, "oid", None)
+    if not isinstance(revision, str) or FULL_SHA_RE.fullmatch(revision) is None:
+        raise BindingError(f"{artifact['repo_id']}: upload returned no exact commit for readback")
     result["generated_binding_hub_revision"] = revision
     downloaded = Path(
         hf_hub_download(
             artifact["repo_id"],
-            "publication.json",
+            publication_path,
             repo_type="model",
             revision=revision,
             token=token,
