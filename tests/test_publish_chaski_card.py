@@ -83,6 +83,27 @@ def test_r2_source_binding_preserves_research_qualification() -> None:
     assert all(value is False for value in binding["authority"].values())
 
 
+def test_card_verification_is_isolated_from_the_release_queue() -> None:
+    import yaml
+
+    path = publisher.ROOT / ".github/workflows/publish-chaski-card.yml"
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert workflow["concurrency"]["group"] == (
+        "${{ github.event_name == 'pull_request' && "
+        "format('verify-chaski-family-cards-pr-{0}', github.event.pull_request.number) "
+        "|| 'publish-chaski-family-cards' }}"
+    )
+    assert workflow["concurrency"]["cancel-in-progress"] is False
+    verify, publish = (workflow["jobs"][name] for name in ("verify", "publish"))
+    assert verify["if"] == "${{ github.event_name == 'pull_request' }}"
+    assert "environment" not in verify
+    assert publish["if"] == "${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
+    assert publish["environment"] == "release"
+    assert publish["concurrency"] == {
+        "group": "hf-write/model/${{ matrix.repo_id }}", "cancel-in-progress": False,
+    }
+
+
 def test_r2_is_in_candidate_and_publication_workflow() -> None:
     import yaml
 
