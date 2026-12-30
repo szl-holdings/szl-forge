@@ -194,14 +194,16 @@ class Publisher(unittest.TestCase):
         asleep = self.private.runtime
         starting, running = copy.deepcopy(asleep), copy.deepcopy(asleep)
         starting.raw.update(stage='APP_STARTING', sha=None)
+        active = copy.deepcopy(asleep)
+        active.raw.update(stage='RUNNING_APP_STARTING')
         running.raw.update(stage='RUNNING')
         self.api.get_space_runtime.side_effect = [asleep, asleep, asleep, asleep,
-                                                  starting, running, running]
+                                                  starting, active, running, running]
         with patch.object(pub.time, 'sleep') as wait:
             self.runtime()
         self.assertEqual(self.receipt['status'], 'PRIVATE_CPU_RUNNING')
         self.api.restart_space.assert_called_once_with(repo_id=pub.TARGET, factory_reboot=False)
-        self.assertEqual(wait.call_count, 2)
+        self.assertEqual(wait.call_count, 3)
         self.assert_no_content_writes()
 
     def test_drift_at_final_read_refuses_start(self):

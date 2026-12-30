@@ -119,7 +119,8 @@ def checked_stage(raw, parent, allowed):
     require(isinstance(raw, dict) and raw.get('devMode') is False
             and raw.get('storage') is None and not raw.get('volumes'))
     stage = raw.get('stage')
-    require(stage in ('SLEEPING', 'APP_STARTING', 'RUNNING') and stage in allowed)
+    require(stage in ('SLEEPING', 'APP_STARTING', 'RUNNING_APP_STARTING', 'RUNNING')
+            and stage in allowed)
     hw = raw.get('hardware')
     require(isinstance(hw, dict) and hw.get('requested') == 'cpu-basic')
     if stage == 'RUNNING':
@@ -180,7 +181,7 @@ def runtime_operation(api, source, parent, prior, mode, files, receipt):
     receipt.update(phase='waiting_for_cpu')
     deadline = time.monotonic() + 240
     while time.monotonic() < deadline:
-        stage = runtime_state(api, parent, ('SLEEPING', 'APP_STARTING', 'RUNNING'))
+        stage = runtime_state(api, parent, ('SLEEPING', 'APP_STARTING', 'RUNNING_APP_STARTING', 'RUNNING'))
         receipt.update(observed_stage=stage)
         if stage == 'RUNNING':
             break
