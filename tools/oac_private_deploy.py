@@ -92,6 +92,88 @@ def variable(api):
     return revision(item.get('value') if isinstance(item, dict) else item.value)
 
 
+def checked_stage(raw, parent, allowed):
+    """Permit only a private CPU Basic deployment, including during cold start."""
+    require(isinstance(raw, dict) and raw.get('devMode') is False
+            and raw.get('storage') is None and not raw.get('volumes'))
+    stage = raw.get('stage')
+    require(stage in ('SLEEPING', 'STARTING', 'RUNNING') and stage in allowed)
+    hw = raw.get('hardware')
+    require(isinstance(hw, dict) and hw.get('requested') == 'cpu-basic')
+    if stage == 'RUNNING':
+        require(raw.get('sha') == parent and hw.get('current') == 'cpu-basic')
+    else:
+        # An inactive Space can have no assigned container. Never accept a conflicting one.
+        require(raw.get('sha') in (None, parent) and hw.get('current') in (None, 'cpu-basic'))
+    return stage
+
+
+def runtime_state(api, parent, allowed):
+    identity(api, parent)
+    runtime = api.get_space_runtime(TARGET)
+    verify_hardware(runtime, running=False)
+    return checked_stage(runtime.raw, parent, allowed)
+
+
+def reviewed_runtime(source, parent, prior, files):
+    import oac_deployed_preview as proof
+
+    record = json.loads(proof.RECORD.read_text(encoding='utf-8'))
+    proof.pin(record, parent)
+    require(record['source'] == prior and proof.package(record, source) == files)
+    proof.validate_deployment(record, proof.github('actions/runs/' + str(record['run_id'])),
+                              proof.github('actions/jobs/' + str(record['job_id'])))
+
+
+def runtime_operation(api, source, parent, prior, mode, files, receipt):
+    """Hub-only runtime check or one manual start. Never send a publisher to the app."""
+    require(mode in ('inspect_runtime', 'wake_sleeping'))
+    receipt.update(phase='verify_record', start_requested=False, content_changed=False,
+                   application_verified=False, visibility_change_authorized=False)
+    current(source)
+    reviewed_runtime(source, parent, prior, files)
+    receipt.update(phase='verify_private_cpu')
+    verify_entitlement(api.whoami())
+    stage = runtime_state(api, parent, ('SLEEPING', 'RUNNING'))
+    receipt.update(phase='check_binding_and_bytes', initial_stage=stage)
+    require(variable(api) == prior)
+    compare(api, parent, files)
+    current(source)
+    require(variable(api) == prior)
+    require(runtime_state(api, parent, (stage,)) == stage)
+    receipt.update(owned_files=len(files), phase='runtime_checked', observed_stage=stage)
+    if mode == 'inspect_runtime' or stage == 'RUNNING':
+        receipt.update(status='PRIVATE_RUNTIME_INVENTORY_VERIFIED')
+        return
+
+    # A Space restart has no provider-side conditional flag. Never retry it, or
+    # restart a paused, building, running, changed or otherwise ambiguous target.
+    api.auth_check(repo_id=TARGET, repo_type='space', write=True)
+    receipt.update(phase='before_start')
+    current(source)
+    require(variable(api) == prior)
+    runtime_state(api, parent, ('SLEEPING',))
+    receipt.update(phase='start_requested', start_requested=True)
+    api.restart_space(repo_id=TARGET, factory_reboot=False)
+    receipt.update(phase='waiting_for_cpu')
+    deadline = time.monotonic() + 240
+    while time.monotonic() < deadline:
+        stage = runtime_state(api, parent, ('SLEEPING', 'STARTING', 'RUNNING'))
+        receipt.update(observed_stage=stage)
+        if stage == 'RUNNING':
+            break
+        time.sleep(8)
+    else:
+        raise ValueError('runtime start unconfirmed')
+    receipt.update(phase='verify_started_content')
+    current(source)
+    compare(api, parent, files)
+    require(variable(api) == prior)
+    runtime_state(api, parent, ('RUNNING',))
+    current(source)
+    receipt.update(phase='runtime_checked', status='PRIVATE_CPU_RUNNING')
+
+
 def deploy(api, source, parent, prior, mode, files, add, receipt):
     require(mode in ('inspect', 'deploy', 'resume'))
     require(mode != 'deploy' or parent == ORIGINAL)
@@ -160,7 +242,11 @@ def main():
         token, _, _ = select_credential(resource=None, target_repo=TARGET, target_type='space',
                                          allow_create=False, environment=env)
         result.update(source=source, reviewed_parent=parent)
-        deploy(HfApi(token=token), source, parent, prior, mode, files, CommitOperationAdd, result)
+        api = HfApi(token=token)
+        if mode in ('inspect_runtime', 'wake_sleeping'):
+            runtime_operation(api, source, parent, prior, mode, files, result)
+        else:
+            deploy(api, source, parent, prior, mode, files, CommitOperationAdd, result)
         result['complete'] = True
         return 0
     except (Exception, SystemExit):

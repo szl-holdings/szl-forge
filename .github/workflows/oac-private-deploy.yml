@@ -5,6 +5,8 @@ on:
     paths:
       - .github/workflows/oac-private-deploy.yml
       - tools/oac_private_deploy.py
+      - tools/oac_deployed_preview.py
+      - publishing/oac-private-deployment.json
       - tests/test_oac_private_deploy.py
       - tools/verify_oac_private_space.py
       - tools/publish_hf_space.py
@@ -12,10 +14,10 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: Inspect, deploy to the pinned private Space, or finish a fully matching child
+        description: Inspect or deploy content, inspect the pinned runtime, or start only a verified sleeping CPU
         type: choice
         required: true
-        options: [inspect, deploy, resume]
+        options: [inspect, deploy, resume, inspect_runtime, wake_sleeping]
         default: inspect
       source_sha:
         description: Reviewed protected main revision
@@ -64,6 +66,9 @@ jobs:
           PY
 
   private:
+    permissions:
+      contents: read
+      actions: read
     if: >-
       github.event_name == 'workflow_dispatch' && github.repository == 'szl-holdings/szl-forge' &&
       github.ref == 'refs/heads/main' && github.ref_protected && github.sha == inputs.source_sha &&

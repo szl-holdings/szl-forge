@@ -121,6 +121,150 @@ class Publisher(unittest.TestCase):
         self.api.add_space_variable.assert_not_called()
         self.assertEqual(self.receipt['hub_revision'], CHILD)
 
+    def runtime(self, mode='wake_sleeping'):
+        with patch.object(pub, 'reviewed_runtime'):
+            pub.runtime_operation(self.api, SOURCE, PARENT, PRIOR, mode,
+                                  {'app.py': b'fixture'}, self.receipt)
+
+    def sleeping(self):
+        self.private.runtime.raw.update(stage='SLEEPING', sha=PARENT)
+
+    def assert_no_content_writes(self):
+        self.api.create_commit.assert_not_called()
+        self.api.add_space_variable.assert_not_called()
+        self.api.request_space_hardware.assert_not_called()
+        self.api.update_repo_settings.assert_not_called()
+        self.api.set_space_sleep_time.assert_not_called()
+
+    def test_sleeping_inventory_only(self):
+        self.sleeping()
+        self.private.runtime.raw['hardware']['current'] = None
+        self.private.runtime.raw.pop('sha')
+        self.runtime('inspect_runtime')
+        self.assertEqual(self.receipt['status'], 'PRIVATE_RUNTIME_INVENTORY_VERIFIED')
+        self.assertEqual(self.receipt['observed_stage'], 'SLEEPING')
+        self.assertFalse(self.receipt['application_verified'])
+        self.helper.return_value.read.assert_called_once_with('app.py')
+        self.api.restart_space.assert_not_called()
+        self.assert_no_content_writes()
+
+    def test_running_is_never_restarted(self):
+        self.private.runtime.raw['sha'] = PARENT
+        self.runtime()
+        self.assertFalse(self.receipt['start_requested'])
+        self.api.restart_space.assert_not_called()
+        self.assert_no_content_writes()
+
+    def test_refuse_unreviewed_runtime(self):
+        self.sleeping()
+        for field, bad in [('stage', 'PAUSED'), ('stage', 'BUILDING'), ('stage', 'STARTING'),
+                           ('stage', 'RUNTIME_ERROR'), ('sha', CHILD), ('devMode', 0),
+                           ('volumes', ['disk']), ('storage', 'large'),
+                           ('hardware', {'current': 'cpu-basic', 'requested': 'gpu'}),
+                           ('hardware', {'current': 'gpu', 'requested': 'cpu-basic'}),
+                           ('hardware', {})]:
+            with (self.subTest(field=field, value=bad), self.assertRaises(ValueError),
+                  patch.dict(self.private.runtime.raw, {field: bad})):
+                self.runtime()
+        self.api.restart_space.assert_not_called()
+        self.assert_no_content_writes()
+
+    def test_running_requires_explicit_identity_and_hardware(self):
+        self.private.runtime.raw['sha'] = PARENT
+        for update in ({'sha': None}, {'hardware': {'requested': 'cpu-basic'}}):
+            with (self.assertRaises(ValueError), patch.dict(self.private.runtime.raw, update)):
+                self.runtime()
+        self.api.restart_space.assert_not_called()
+
+    def test_start_once_then_check_the_active_package(self):
+        self.sleeping()
+        def start(**kwargs):
+            self.private.runtime.raw.update(stage='RUNNING', sha=PARENT)
+        self.api.restart_space.side_effect = start
+        self.runtime()
+        self.api.restart_space.assert_called_once_with(repo_id=pub.TARGET, factory_reboot=False)
+        self.assertEqual(self.helper.return_value.read.call_count, 2)
+        self.assertEqual(self.receipt['status'], 'PRIVATE_CPU_RUNNING')
+        self.assertFalse(self.receipt['application_verified'])
+        self.assert_no_content_writes()
+
+    def test_drift_at_final_read_refuses_start(self):
+        self.sleeping()
+        for update in [{'stage': 'RUNNING'}, {'stage': 'PAUSED'}, {'sha': CHILD}]:
+            active = copy.deepcopy(self.private.runtime)
+            active.raw.update(update)
+            self.api.get_space_runtime.side_effect = [self.private.runtime, self.private.runtime, active]
+            with self.subTest(update=update), self.assertRaises(ValueError):
+                self.runtime()
+        self.api.restart_space.assert_not_called()
+        self.assert_no_content_writes()
+
+    def test_record_checked_before_live_calls(self):
+        with (patch.object(pub, 'reviewed_runtime', side_effect=ValueError),
+              self.assertRaises(ValueError)):
+            pub.runtime_operation(self.api, SOURCE, PARENT, PRIOR, 'wake_sleeping',
+                                  {'app.py': b'fixture'}, self.receipt)
+        self.api.space_info.assert_not_called()
+        self.api.restart_space.assert_not_called()
+
+    def test_deployment_record_and_binding(self):
+        import oac_deployed_preview as proof
+        files = {'app.py': b'fixture'}
+        with (patch.object(proof, 'RECORD') as record, patch.object(proof, 'pin') as pin,
+              patch.object(proof, 'package', return_value=files),
+              patch.object(proof, 'github', side_effect=[{'run': 1}, {'job': 2}]),
+              patch.object(proof, 'validate_deployment') as validate):
+            item = dict(source=PRIOR, run_id=1, job_id=2)
+            record.read_text.return_value = pub.json.dumps(item)
+            pub.reviewed_runtime(SOURCE, PARENT, PRIOR, files)
+            pin.assert_called_once_with(item, PARENT)
+            validate.assert_called_once_with(item, {'run': 1}, {'job': 2})
+            with self.assertRaises(ValueError):
+                pub.reviewed_runtime(SOURCE, PARENT, CHILD, files)
+            with self.assertRaises(ValueError):
+                pub.reviewed_runtime(SOURCE, PARENT, PRIOR, {})
+
+    def test_bad_bytes_or_variable_prevent_start(self):
+        self.sleeping()
+        self.helper.return_value.read.return_value = b'changed'
+        with self.assertRaises(ValueError):
+            self.runtime()
+        self.helper.return_value.read.return_value = b'fixture'
+        self.variable['value'] = CHILD
+        with self.assertRaises(ValueError):
+            self.runtime()
+        self.api.restart_space.assert_not_called()
+        self.assert_no_content_writes()
+
+    def test_no_replay_after_provider_failure_or_timeout(self):
+        self.sleeping()
+        self.api.restart_space.side_effect = TimeoutError()
+        with self.assertRaises(TimeoutError):
+            self.runtime()
+        self.api.restart_space.assert_called_once()
+        self.assertTrue(self.receipt['start_requested'])
+        self.assert_no_content_writes()
+
+    def test_start_timeout_remains_unverified(self):
+        self.sleeping()
+        with (patch.object(pub.time, 'monotonic', side_effect=[0, 241]), self.assertRaises(ValueError)):
+            self.runtime()
+        self.api.restart_space.assert_called_once()
+        self.assertNotIn('status', self.receipt)
+        self.assertFalse(self.receipt['application_verified'])
+
+    def test_post_start_runtime_drift_is_not_success(self):
+        self.sleeping()
+        def start(**kwargs):
+            self.private.runtime.raw.update(stage='RUNNING', sha=CHILD)
+        self.api.restart_space.side_effect = start
+        with self.assertRaises(ValueError):
+            self.runtime()
+        self.api.restart_space.assert_called_once()
+        self.assertNotIn('status', self.receipt)
+        self.assert_no_content_writes()
+
 
 if __name__ == '__main__':
     unittest.main()
+
