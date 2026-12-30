@@ -47,6 +47,13 @@ class ConverterContractTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 launcher.inventory(root)
 
+    def test_fifo_is_rejected_without_waiting_for_writer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fifo = Path(tmp) / "input"
+            os.mkfifo(fifo)
+            with self.assertRaises(ValueError):
+                launcher.digest(fifo)
+
     def test_bad_manifest_never_invokes_converter(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
