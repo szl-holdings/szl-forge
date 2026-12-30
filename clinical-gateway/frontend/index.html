@@ -804,7 +804,10 @@
             const status = operation === "transport-status" ? reply?.transports : reply?.status;
             if (reply?.ok !== true || reply.operation !== operation ||
                 status?.transport_id !== id || typeof status.running !== "boolean" ||
-                (stopping && status.running)) {
+                (status.kind === "file-drop" && status.pending_files === undefined) ||
+                (status.pending_files !== undefined && (!Number.isSafeInteger(status.pending_files) ||
+                  status.pending_files < 0 || status.pending_files > 4096)) ||
+                (stopping && (status.running || status.pending_files > 0))) {
               throw new Error("Unconfirmed transport response.");
             }
             return reply;
@@ -812,7 +815,12 @@
           if (!current()) return;
           const status = operation === "transport-status" ? payload.transports : payload.status;
           const inactive = stopping ? "Stopped · unvalidated" : "Receiver inactive · stop unconfirmed";
-          setPill(ui.transportPill, status.running ? "Running · unvalidated" : inactive, "warn");
+          if (status.pending_files > 0) {
+            const action = status.running ? "Running · unvalidated" : "Draining · retry stop";
+            setPill(ui.transportPill, action + " · pending files " + status.pending_files, "warn");
+          } else {
+            setPill(ui.transportPill, status.running ? "Running · unvalidated" : inactive, "warn");
+          }
         } catch (error) {
           if (!current()) return;
           const reply = error.payload;

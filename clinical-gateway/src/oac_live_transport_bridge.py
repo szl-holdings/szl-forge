@@ -7,7 +7,7 @@ existing kernel.  They are not a device-control plane.  An MLLP receiver can
 only return an HL7 acknowledgement after the kernel reports durable ingest.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 import hashlib
@@ -290,6 +290,7 @@ class TransportStatus:
     listener_port: int | None
     transport_security: str
     operational_mode: str = LIVE_SHADOW_MODE
+    pending_files: int = field(default=0, kw_only=True)
     site_validated: bool = False
     clinical_use_authorized: bool = False
     device_commands_enabled: bool = False
@@ -312,6 +313,7 @@ class TransportStatus:
             "listener_port": self.listener_port,
             "transport_security": self.transport_security,
             "operational_mode": self.operational_mode,
+            "pending_files": self.pending_files,
             "site_validated": self.site_validated,
             "clinical_use_authorized": self.clinical_use_authorized,
             "device_commands_enabled": self.device_commands_enabled,
@@ -439,6 +441,9 @@ class BaseTransport:
     def running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
 
+    def _pending_file_count(self) -> int:
+        return 0
+
     def _worker_loop(self) -> None:
         while True:
             if self._stop_event.is_set():
@@ -534,6 +539,7 @@ class BaseTransport:
                 last_seen_utc=self._last_seen,
                 listener_port=getattr(self, "bound_port", None),
                 transport_security=self.transport_security,
+                pending_files=self._pending_file_count(),
                 profile_assertion=self.profile_assertion,
             )
 
@@ -579,7 +585,59 @@ class FileDropTransport(BaseTransport):
             config.get("max_file_bytes"), DEFAULT_MAX_FRAME_BYTES, 1, MAX_MAX_FRAME_BYTES, "max_file_bytes"
         )
         self._candidates: dict[str, tuple[int, int, float]] = {}
-        self._pending_files: dict[str, tuple[_WorkItem, bytes, tuple[int, int]]] = {}
+        # Size rejections have no worker item. Keep only a streaming digest
+        # for them so a failed move cannot retain an oversized payload.
+        self._pending_files: dict[str, tuple[_WorkItem | None, bytes, tuple[int, int]]] = {}
+        self._drain_lock = threading.Lock()
+        # A moved rejection still needs its receipt. This is a subset of
+        # _pending_files and never stores another copy of the payload.
+        self._pending_receipts: dict[str, tuple[Path, str]] = {}
+
+    def overlaps(self, other: FileDropTransport) -> bool:
+        def covers(parent: FileDropTransport, child: FileDropTransport) -> bool:
+            if not child.watch_dir.is_relative_to(parent.watch_dir):
+                return False
+            return (child.watch_dir == parent.watch_dir or "**" in parent.pattern
+                    or len(Path(parent.pattern).parts) > 1)
+
+        return covers(self, other) or covers(other, self)
+
+    @staticmethod
+    def _fingerprint(path: Path, size: int) -> bytes:
+        digest = hashlib.sha256()
+        with path.open("rb") as stream:
+            remaining = size
+            while remaining:
+                chunk = stream.read(min(remaining, 65536))
+                if not chunk:
+                    raise OSError("source changed while reading")
+                remaining -= len(chunk)
+                digest.update(chunk)
+            if stream.read(1):
+                raise OSError("source grew while reading")
+        return digest.digest()
+
+    def _pending_file_count(self) -> int:
+        # Called under the metrics lock. File IO never holds that lock.
+        return len(self._pending_files)
+
+    def _forget_pending(self, key: str) -> None:
+        with self._metrics_lock:
+            self._pending_files.pop(key, None)
+
+    def finalize_stopped_files(self) -> bool:
+        # Only the receiver owns these paths while it is alive. After both
+        # threads exit, concurrent stop requests must not move the same file.
+        if self.has_live_threads() or not self._drain_lock.acquire(blocking=False):
+            return False
+        try:
+            # One pass per stop, limited by the existing pending capacity.
+            # Never read the inbox for new work or call the ingest callback.
+            for key in list(self._pending_files):
+                self._finalize_pending(key)
+            return not self._pending_files
+        finally:
+            self._drain_lock.release()
 
     def _destination(self, root: Path, payload: bytes) -> Path:
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
@@ -591,50 +649,85 @@ class FileDropTransport(BaseTransport):
         shutil.move(str(path), str(destination))
         return destination
 
-    def _quarantine(self, path: Path, payload: bytes, code: str) -> bool:
+    def _write_receipt(self, destination: Path, receipt: str) -> bool:
         try:
-            destination = self._move(path, self.quarantine_dir, payload)
-            destination.with_suffix(".json").write_text(
-                json.dumps(
-                    {
-                        "code": _safe_code(code, "INGEST_REJECTED"),
-                        "quarantined_at": _utc_now_iso(),
-                        "operational_mode": LIVE_SHADOW_MODE,
-                        "site_validated": False,
-                    },
-                    sort_keys=True,
-                ),
-                encoding="utf-8",
-            )
+            sidecar = destination.with_suffix(".json")
+            if sidecar.is_symlink() or not _is_under(sidecar, self.quarantine_dir):
+                self._set_error("FILE_QUARANTINE_FAILED")
+                return False
+            sidecar.write_text(receipt, encoding="utf-8")
             return True
         except OSError as exc:
             self._set_error("FILE_QUARANTINE_FAILED", exc)
             return False
 
+    def _quarantine(self, path: Path, payload: bytes, code: str, *, key: str) -> bool:
+        try:
+            destination = self._move(path, self.quarantine_dir, payload)
+        except OSError as exc:
+            self._set_error("FILE_QUARANTINE_FAILED", exc)
+            return False
+        receipt = json.dumps(
+            {
+                "code": _safe_code(code, "INGEST_REJECTED"),
+                "quarantined_at": _utc_now_iso(),
+                "operational_mode": LIVE_SHADOW_MODE,
+                "site_validated": False,
+            },
+            sort_keys=True,
+        )
+        if self._write_receipt(destination, receipt):
+            return True
+        self._pending_receipts[key] = (destination, receipt)
+        return False
+
     def _finalize_pending(self, key: str) -> None:
         item, payload, snapshot = self._pending_files[key]
-        if not item.completion.is_set():
+        if item is not None and not item.completion.is_set():
+            return
+
+        def unchanged(candidate: Path) -> bool:
+            if item is None:
+                return self._fingerprint(candidate, snapshot[0]) == payload
+            with candidate.open("rb") as stream:
+                return stream.read(len(payload) + 1) == payload
+
+        if key in self._pending_receipts:
+            # The source was already moved. Never touch a replacement at its
+            # old name and never write a receipt for different bytes.
+            destination, receipt = self._pending_receipts[key]
+            try:
+                if (destination.is_symlink() or not _is_under(destination, self.quarantine_dir)
+                        or destination.stat().st_size != snapshot[0] or not unchanged(destination)):
+                    self._set_error("FILE_QUARANTINE_CHANGED")
+                    return
+            except OSError as exc:
+                self._set_error("FILE_QUARANTINE_FAILED", exc)
+                return
+            if self._write_receipt(destination, receipt):
+                self._pending_receipts.pop(key)
+                self._forget_pending(key)
             return
         path = Path(key)
         try:
             if path.is_symlink() or not _is_under(path, self.watch_dir):
                 self._set_error("FILE_CHANGED_AFTER_SUBMIT")
-                self._pending_files.pop(key, None)
+                self._forget_pending(key)
                 return
             stat = path.stat()
-            if (stat.st_size, stat.st_mtime_ns) != snapshot or path.read_bytes() != payload:
+            if (stat.st_size, stat.st_mtime_ns) != snapshot or not unchanged(path):
                 # Never archive or quarantine a producer's replacement file.
                 self._set_error("FILE_CHANGED_AFTER_SUBMIT")
-                self._pending_files.pop(key, None)
+                self._forget_pending(key)
                 return
         except FileNotFoundError:
             self._set_error("FILE_SOURCE_MISSING_AFTER_SUBMIT")
-            self._pending_files.pop(key, None)
+            self._forget_pending(key)
             return
         except OSError as exc:
             self._set_error("FILE_FINALIZE_READ_FAILED", exc)
             return
-        outcome = item.outcome
+        outcome = item.outcome if item is not None else IngestOutcome(False, "INVALID_FILE_SIZE")
         if outcome is None:
             self._set_error("INGEST_OUTCOME_MISSING")
             return
@@ -644,9 +737,9 @@ class FileDropTransport(BaseTransport):
             except OSError as exc:
                 self._set_error("FILE_ARCHIVE_FAILED", exc)
                 return  # Retry finalization, never the already-completed ingest.
-        elif not self._quarantine(path, payload, outcome.code):
+        elif not self._quarantine(path, payload, outcome.code, key=key):
             return
-        self._pending_files.pop(key, None)
+        self._forget_pending(key)
 
     def run_loop(self) -> None:
         self.watch_dir.mkdir(parents=True, exist_ok=True)
@@ -692,8 +785,16 @@ class FileDropTransport(BaseTransport):
                     continue
                 if now - prior[2] < self.settle_seconds:
                     continue
+                invalid_size = not 0 < stat.st_size <= self.max_file_bytes
                 try:
-                    payload = path.read_bytes()
+                    if invalid_size:
+                        payload = self._fingerprint(path, stat.st_size)
+                    else:
+                        with path.open("rb") as stream:
+                            payload = stream.read(self.max_file_bytes + 1)
+                        if len(payload) != stat.st_size:
+                            self._candidates.pop(key, None)
+                            continue
                 except OSError as exc:
                     self._set_error("FILE_READ_FAILED", exc)
                     continue
@@ -705,9 +806,11 @@ class FileDropTransport(BaseTransport):
                 if (after_read.st_size, after_read.st_mtime_ns) != snapshot:
                     self._candidates[key] = (after_read.st_size, after_read.st_mtime_ns, now)
                     continue
-                if not payload or len(payload) > self.max_file_bytes:
+                if invalid_size:
                     self._record_rejection("INVALID_FILE_SIZE")
-                    self._quarantine(path, payload, "INVALID_FILE_SIZE")
+                    with self._metrics_lock:
+                        self._pending_files[key] = (None, payload, snapshot)
+                    self._finalize_pending(key)
                     self._candidates.pop(key, None)
                     continue
                 item = self._enqueue(
@@ -721,7 +824,8 @@ class FileDropTransport(BaseTransport):
                 self._candidates.pop(key, None)
                 if isinstance(item, IngestOutcome):
                     continue  # Queue refusal leaves the unsubmitted source intact.
-                self._pending_files[key] = (item, payload, snapshot)
+                with self._metrics_lock:
+                    self._pending_files[key] = (item, payload, snapshot)
                 if not item.completion.wait(self.ingest_timeout):
                     self._set_error("INGEST_WAIT_TIMEOUT")
                     continue  # Outcome unknown: neither reject nor enqueue again.
@@ -1403,6 +1507,11 @@ class LiveTransportRuntime:
                 transport = self._create_transport(
                     transport_id, kind, config, str(source_id), resolved_binding, resolved_state_dir
                 )
+                if isinstance(transport, FileDropTransport) and any(
+                    isinstance(other, FileDropTransport) and transport.overlaps(other)
+                    for other in self._transports.values()
+                ):
+                    raise TransportFailure("file-drop directory is already reserved")
             except Exception:
                 self._stop_signals.pop(transport_id, None)
                 raise
@@ -1419,7 +1528,9 @@ class LiveTransportRuntime:
         return transport.status()
 
     def _release_if_drained(self, transport_id: str, transport: BaseTransport) -> bool:
-        if transport.has_live_threads():
+        if transport.has_live_threads() or (
+            isinstance(transport, FileDropTransport) and not transport.finalize_stopped_files()
+        ):
             transport._set_error("TRANSPORT_DRAIN_PENDING")
             return False
         with self._lock:
