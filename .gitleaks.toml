@@ -64,3 +64,17 @@ paths = [
   # README curl example: content-type header only, no credentials
   '''^spaces/szl-model-inference-lab/README\.md$''',
 ]
+
+# A public tokenizer.json SHA-256 pin, independently checked against Qwen/Qwen3.5-0.8B
+# revision 2fc06364715b967f1860aea9cf38778875588b17 (HF job 6b34809262d8b2d468ce620b).
+# Restrict this false positive to the exact historical commit, path and full line.
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Public R2 tokenizer SHA-256 pin at its original commit and path"
+condition = "AND"
+commits = ["e55c9bd43a424074627a8fdbf7cfcceaa17e567b"]
+paths = ['''^chaski_r2/jobs/candidate_probe/cloud_candidate_job\.py$''']
+regexTarget = "line"
+regexes = ['''^TOKENIZER = "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42"$''']
