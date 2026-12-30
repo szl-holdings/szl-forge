@@ -1,11 +1,13 @@
 """Preflight unit tests using fake Hub clients - no network, no GPU, no writes."""
 import hashlib
+import io
 import json
 import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -37,6 +39,24 @@ class FakeFile:
         self.rfilename = rfilename
 
 
+def _tiny_adapter():
+    header = {
+        "b": {"shape": [1, 2], "dtype": "BF16", "data_offsets": [4, 8]},
+        "a": {"shape": [1], "dtype": "F32", "data_offsets": [0, 4]},
+    }
+    raw = json.dumps(header).encode()
+    raw += b" " * (-len(raw) % 8)
+    return len(raw).to_bytes(8, "little") + raw + bytes(8)
+
+
+def _weight(name, payload):
+    file = FakeFile(name)
+    if name == "adapter_model.safetensors":
+        file.size = len(payload)
+        file.lfs = SimpleNamespace(size=len(payload), sha256=hashlib.sha256(payload).hexdigest())
+    return file
+
+
 class FakeApi:
     """HEAD and a pinned commit are different objects.
 
@@ -46,6 +66,7 @@ class FakeApi:
     """
 
     def __init__(self, files, resolved_id=None, shas=None, *, models=None, datasets=None):
+        self.payload = _tiny_adapter()
         self.calls = []
         self._files = files
         self.weights = ["config.json", "model.safetensors"]
@@ -71,6 +92,7 @@ class FakeApi:
         return type("I", (), {"id": self._resolved_id or repo, "sha": self.head})()
 
     def model_info(self, mid, revision=None, **kwargs):
+        self.requested_metadata = kwargs.get("files_metadata")
         self.calls.append(("model_info", mid, revision))
         if "UNREADABLE" in mid:
             raise RuntimeError("404")
@@ -83,7 +105,7 @@ class FakeApi:
             raise RuntimeError(f"404 {mid}@{revision}")
         return type("I", (), {
             "sha": found[revision], "id": mid,
-            "siblings": [FakeFile(name) for name in self.weights] if self.weights else None,
+            "siblings": [_weight(name, self.payload) for name in self.weights] if self.weights else None,
         })()
 
     def dataset_info(self, did, revision=None, files_metadata=False, **kwargs):
@@ -322,7 +344,7 @@ class TestProviderEvidence(unittest.TestCase):
         api = FakeApi(["config.json"])
         original = api.model_info
 
-        def model(mid, revision):
+        def model(mid, revision, **kwargs):
             if mid == "ExampleOrg/teacher":
                 return mock.Mock(id=mid, sha=TEACHER, siblings=[FakeFile("config.json")])
             return original(mid, revision=revision)
@@ -359,7 +381,7 @@ class TestProviderEvidence(unittest.TestCase):
         api = FakeApi(["config.json"])
         original = api.model_info
 
-        def model(mid, revision):
+        def model(mid, revision, **kwargs):
             if mid == "ExampleOrg/teacher":
                 return mock.Mock(id="ExampleOrg/alias", sha=TEACHER)
             return original(mid, revision=revision)
@@ -389,6 +411,105 @@ class TestProviderEvidence(unittest.TestCase):
                 api.weights = names
                 self._reject(api, "PREFLIGHT_MODEL_NO_WEIGHTS")
 
+    def test_pinned_root_adapter_stream(self):
+        api = FakeApi(["config.json"])
+        api.weights = ["adapter_config.json", "adapter_model.safetensors"]
+        stream = io.BytesIO(api.payload)
+        with mock.patch.object(preflight, "_open_adapter", return_value=stream) as read:
+            report = self._run(api)
+        read.assert_called_once_with(api, "ExampleOrg/student", STUDENT, "adapter_model.safetensors")
+        self.assertTrue(api.requested_metadata)
+        self.assertTrue(stream.closed)
+        self.assertEqual(report["base_model_pin"]["adapter"], {
+            "path": "adapter_model.safetensors", "bytes": len(api.payload),
+            "sha256": hashlib.sha256(api.payload).hexdigest(), "tensors": 2,
+        })
+
+    def test_bad_adapter_bytes_even_with_a_full_model(self):
+        api = FakeApi(["config.json"])
+        api.weights = ["adapter_config.json", "adapter_model.safetensors", "model.safetensors"]
+        payload = api.payload
+        for body in (b"", payload[:-1], payload + b"x", payload[:-1] + b"x"):
+            with self.subTest(size=len(body)), mock.patch.object(
+                preflight, "_open_adapter", return_value=io.BytesIO(body)
+            ):
+                self._reject(api, "PREFLIGHT_MODEL_ADAPTER_INTEGRITY")
+
+    def test_short_response_with_matching_digest(self):
+        api = FakeApi(["config.json"])
+        api.weights = ["adapter_config.json", "adapter_model.safetensors"]
+        short = api.payload[:-1]
+        original = api.model_info
+
+        def altered(*args, **kwargs):
+            info = original(*args, **kwargs)
+            info.siblings[1].lfs.sha256 = hashlib.sha256(short).hexdigest()
+            return info
+
+        api.model_info = altered
+        with mock.patch.object(preflight, "_open_adapter", return_value=io.BytesIO(short)):
+            self._reject(api, "PREFLIGHT_MODEL_ADAPTER_INTEGRITY")
+
+    def test_invalid_metadata_precedes_stream(self):
+        for size, lfs in ((0, None), (True, True), (30, 31), (2**30 + 1, 2**30 + 1), (100, None)):
+            api = FakeApi(["config.json"])
+            weight = _weight("adapter_model.safetensors", api.payload)
+            weight.size = size
+            if lfs is None:
+                weight.lfs = None
+            else:
+                weight.lfs.size = lfs
+            api.model_info = mock.Mock(return_value=SimpleNamespace(
+                id="ExampleOrg/student", sha=STUDENT,
+                siblings=[FakeFile("adapter_config.json"), weight]))
+            with self.subTest(size=size), mock.patch.object(preflight, "_open_adapter") as read:
+                self._reject(api, "PREFLIGHT_MODEL_ADAPTER_INTEGRITY")
+                read.assert_not_called()
+
+    def test_duplicate_adapter_rejected(self):
+        api = FakeApi(["config.json"])
+        api.weights = ["adapter_config.json", "adapter_model.safetensors", "adapter_model.safetensors"]
+        with mock.patch.object(preflight, "_open_adapter") as read:
+            self._reject(api, "PREFLIGHT_MODEL_ADAPTER_INTEGRITY")
+            read.assert_not_called()
+
+    def test_teacher_adapter_is_checked_independently(self):
+        api = FakeApi(["config.json"], models={
+            "ExampleOrg/student": {STUDENT: STUDENT}, "ExampleOrg/teacher": {TEACHER: TEACHER},
+        })
+        api.weights = ["adapter_config.json", "adapter_model.safetensors"]
+        with mock.patch.object(preflight, "_open_adapter", side_effect=[
+            io.BytesIO(api.payload), OSError("reader unavailable"),
+        ]) as read:
+            self._reject(api, "PREFLIGHT_TEACHER_ADAPTER_INTEGRITY", kind="distill",
+                         teacher={"id": "ExampleOrg/teacher", "revision": TEACHER})
+            self.assertEqual(read.call_args.args[1:3], ("ExampleOrg/teacher", TEACHER))
+
+    def test_reject_bad_headers_even_with_correct_hash_and_size(self):
+        verify = preflight._adapter_verifier().verify_stream
+        entry = {"shape": [2], "dtype": "F16", "data_offsets": [0, 4]}
+        bad = [
+            b"not JSON", b'{"x":1,"x":2}', b'{"__metadata__":{}}', b'{"x":NaN}',
+            json.dumps({"a": entry, "b": entry}).encode(),
+            json.dumps({"a": entry, "__metadata__": {"key": False}}).encode(),
+            json.dumps({"a": entry}).encode() + b"\t",
+        ]
+        for field, value in (("shape", [True]), ("shape", [-2]), ("shape", [1, 1]),
+                             ("dtype", []), ("dtype", "X"), ("data_offsets", [1, 5]),
+                             ("data_offsets", [False, 4]), ("data_offsets", [0, 3])):
+            bad.append(json.dumps({"a": {**entry, field: value}}).encode())
+        for raw in bad:
+            b = len(raw).to_bytes(8, "little") + raw + bytes(4)
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                verify(io.BytesIO(b), len(b), hashlib.sha256(b).hexdigest())
+
+    def test_untrusted_prefix_never_drives_a_large_read(self):
+        b = (2**62).to_bytes(8, "little") + bytes(64)
+        stream = io.BytesIO(b)
+        with self.assertRaises(ValueError):
+            preflight._adapter_verifier().verify_stream(stream, len(b), hashlib.sha256(b).hexdigest())
+        self.assertEqual(stream.tell(), 8)
+
     def test_complete_adapter_and_shard_listings(self):
         for names in (["adapter_config.json", "adapter_model.safetensors"],
                       ["model.safetensors.index.json", "model-00001-of-00002.safetensors",
@@ -396,7 +517,8 @@ class TestProviderEvidence(unittest.TestCase):
             with self.subTest(names=names):
                 api = FakeApi(["config.json"])
                 api.weights = names
-                self.assertEqual(self._run(api)["verdict"], "PASS")
+                with mock.patch.object(preflight, "_open_adapter", return_value=io.BytesIO(api.payload)):
+                    self.assertEqual(self._run(api)["verdict"], "PASS")
 
 
 if __name__ == "__main__":

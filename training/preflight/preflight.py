@@ -12,7 +12,8 @@ Checks (all fail-closed, typed):
      and the resolved sha must be that commit. The default branch is not a pin.
   4. dataset pin: the dataset read uses the configured commit, and that commit
      must contain data files. Latest default-branch metadata is not a pin.
-  5. approved use: the config must carry the wave's honesty contract fields.
+  5. root adapter_model.safetensors: verify bytes, digest and tensor spans.
+  6. approved use: the config must carry the wave's honesty contract fields.
 
 The shared launch contract runs before any Hub read. A config that fails
 rights, pins, holdout separation, or the 32-example floor never reaches the
@@ -119,12 +120,56 @@ def _weight_listing(files: set[str]) -> bool:
     return False
 
 
+def _adapter_verifier():
+    path = os.path.join(os.path.dirname(__file__), "adapter_integrity.py")
+    spec = importlib.util.spec_from_file_location("szl_adapter_integrity", path)
+    if spec is None or spec.loader is None:
+        raise ValueError("adapter verifier unavailable")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _open_adapter(api, model_id, revision, filename):
+    from huggingface_hub import HfFileSystem
+
+    fs = HfFileSystem(token=api.token, endpoint=api.endpoint, skip_instance_cache=True)
+    return fs.open(f"{model_id}/{filename}", "rb", revision=revision, block_size=0, cache_type="none")
+
+
+def _check_adapter(api, model_id, revision, siblings, names, code):
+    """Bind the independent byte check to the model_info response at this pin."""
+    filename = "adapter_model.safetensors"
+    if names.count(filename) != 1 or names.count("adapter_config.json") != 1:
+        fail(code, "ambiguous or incomplete root adapter")
+    entry = siblings[names.index(filename)]
+    size = getattr(entry, "size", None)
+    lfs = getattr(entry, "lfs", None)
+    digest = getattr(lfs, "sha256", None)
+    lfs_size = getattr(lfs, "size", None)
+    if (type(size) is not int or type(lfs_size) is not int or size != lfs_size
+            or not isinstance(digest, str) or not re.fullmatch("[a-f0-9]{64}", digest)):
+        fail(code, "adapter length or SHA-256 metadata missing or inconsistent")
+    try:
+        verifier = _adapter_verifier()
+        if not 10 < size <= verifier.MAX_BYTES:
+            fail(code, "adapter size outside the supported range")
+        with _open_adapter(api, model_id, revision, filename) as stream:
+            result = verifier.verify_stream(stream, size, digest)
+    except PreflightError:
+        raise
+    except Exception:
+        # Provider exceptions may contain temporary URLs. Keep diagnostics bounded.
+        fail(code, "could not verify the complete pinned adapter and tensor layout")
+    return {"path": filename, **result}
+
+
 def check_model_pin(api, model_id: str, revision: str, *, missing_code: str, mismatch_code: str,
                     weights_code: str) -> dict:
     """Read the configured commit. A bare repo read returns the default branch."""
     revision = _require_configured_revision(revision, mismatch_code, model_id)
     try:
-        info = api.model_info(model_id, revision=revision)
+        info = api.model_info(model_id, revision=revision, files_metadata=True)
     except Exception as e:
         fail(missing_code, f"{model_id}@{revision}: {e}")
     resolved = getattr(info, "sha", None)
@@ -136,7 +181,11 @@ def check_model_pin(api, model_id: str, revision: str, *, missing_code: str, mis
     names = [getattr(item, "rfilename", None) for item in siblings]
     if not all(isinstance(name, str) for name in names) or not _weight_listing(set(names)):
         fail(weights_code, f"{model_id}@{revision} has no complete supported weight listing")
-    return {"model": model_id, "sha": resolved, "revision": revision}
+    result = {"model": model_id, "sha": resolved, "revision": revision}
+    if "adapter_model.safetensors" in names:
+        code = weights_code.removesuffix("_NO_WEIGHTS") + "_ADAPTER_INTEGRITY"
+        result["adapter"] = _check_adapter(api, model_id, revision, siblings, names, code)
+    return result
 
 
 def check_dataset(api, dataset_id: str, revision: str) -> dict:
