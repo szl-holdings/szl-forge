@@ -157,7 +157,8 @@ class Publisher(unittest.TestCase):
 
     def test_refuse_unreviewed_runtime(self):
         self.sleeping()
-        for field, bad in [('stage', 'PAUSED'), ('stage', 'BUILDING'), ('stage', 'STARTING'),
+        for field, bad in [('stage', 'PAUSED'), ('stage', 'BUILDING'), ('stage', 'APP_STARTING'),
+                           ('stage', 'STOPPED'), ('stage', 'RUNNING_APP_STARTING'),
                            ('stage', 'RUNTIME_ERROR'), ('sha', CHILD), ('devMode', 0),
                            ('volumes', ['disk']), ('storage', 'large'),
                            ('hardware', {'current': 'cpu-basic', 'requested': 'gpu'}),
@@ -186,6 +187,21 @@ class Publisher(unittest.TestCase):
         self.assertEqual(self.helper.return_value.read.call_count, 2)
         self.assertEqual(self.receipt['status'], 'PRIVATE_CPU_RUNNING')
         self.assertFalse(self.receipt['application_verified'])
+        self.assert_no_content_writes()
+
+    def test_provider_startup_sequence(self):
+        self.sleeping()
+        asleep = self.private.runtime
+        starting, running = copy.deepcopy(asleep), copy.deepcopy(asleep)
+        starting.raw.update(stage='APP_STARTING', sha=None)
+        running.raw.update(stage='RUNNING')
+        self.api.get_space_runtime.side_effect = [asleep, asleep, asleep, asleep,
+                                                  starting, running, running]
+        with patch.object(pub.time, 'sleep') as wait:
+            self.runtime()
+        self.assertEqual(self.receipt['status'], 'PRIVATE_CPU_RUNNING')
+        self.api.restart_space.assert_called_once_with(repo_id=pub.TARGET, factory_reboot=False)
+        self.assertEqual(wait.call_count, 2)
         self.assert_no_content_writes()
 
     def test_drift_at_final_read_refuses_start(self):

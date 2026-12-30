@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Exercise the pinned SDK with a synthetic transport and no network."""
+from pathlib import Path
+import sys
+import unittest
+
+import httpx
+from huggingface_hub import HfApi, set_client_factory
+from huggingface_hub.utils import get_session
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
+import oac_private_deploy as pub
+
+
+class RuntimeTransport(unittest.TestCase):
+    def test_one_bounded_non_factory_request_even_on_redirect(self):
+        seen = []
+
+        def reply(request):
+            seen.append(request)
+            if len(seen) != 1:
+                self.fail('restart request was replayed')
+            return httpx.Response(307, headers={'Location': '/second'}, json={})
+
+        set_client_factory(lambda: pub.runtime_client(transport=httpx.MockTransport(reply)))
+        with self.assertRaises(httpx.HTTPError):
+            HfApi(token=False).restart_space(repo_id=pub.TARGET, factory_reboot=False)
+        self.assertFalse(get_session().follow_redirects)
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0].method, 'POST')
+        self.assertEqual(str(seen[0].url), 'https://huggingface.co/api/spaces/' + pub.TARGET + '/restart')
+        self.assertTrue(all(v == 15.0 for v in seen[0].extensions['timeout'].values()))
+
+
+if __name__ == '__main__':
+    unittest.main()

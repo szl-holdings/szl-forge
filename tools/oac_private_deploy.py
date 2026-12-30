@@ -92,12 +92,18 @@ def variable(api):
     return revision(item.get('value') if isinstance(item, dict) else item.value)
 
 
+def runtime_client(*, transport=None):
+    import httpx
+    # Process-local configuration for the guarded runtime modes only.
+    return httpx.Client(follow_redirects=False, timeout=15.0, transport=transport)
+
+
 def checked_stage(raw, parent, allowed):
     """Permit only a private CPU Basic deployment, including during cold start."""
     require(isinstance(raw, dict) and raw.get('devMode') is False
             and raw.get('storage') is None and not raw.get('volumes'))
     stage = raw.get('stage')
-    require(stage in ('SLEEPING', 'STARTING', 'RUNNING') and stage in allowed)
+    require(stage in ('SLEEPING', 'APP_STARTING', 'RUNNING') and stage in allowed)
     hw = raw.get('hardware')
     require(isinstance(hw, dict) and hw.get('requested') == 'cpu-basic')
     if stage == 'RUNNING':
@@ -158,7 +164,7 @@ def runtime_operation(api, source, parent, prior, mode, files, receipt):
     receipt.update(phase='waiting_for_cpu')
     deadline = time.monotonic() + 240
     while time.monotonic() < deadline:
-        stage = runtime_state(api, parent, ('SLEEPING', 'STARTING', 'RUNNING'))
+        stage = runtime_state(api, parent, ('SLEEPING', 'APP_STARTING', 'RUNNING'))
         receipt.update(observed_stage=stage)
         if stage == 'RUNNING':
             break
@@ -239,6 +245,9 @@ def main():
         mode = env['ACTION']
         current(source)
         files = package(source)
+        if mode in ('inspect_runtime', 'wake_sleeping'):
+            from huggingface_hub import set_client_factory
+            set_client_factory(runtime_client)
         token, _, _ = select_credential(resource=None, target_repo=TARGET, target_type='space',
                                          allow_create=False, environment=env)
         result.update(source=source, reviewed_parent=parent)
