@@ -216,7 +216,12 @@ def stage_hf(repo, revision, names, destination, metadata_path):
           metadata_path, 4 * 1024 * 1024)
     metadata = read_json(metadata_path.read_bytes())
     require(metadata.get("sha") == revision, "Hub metadata revision mismatch")
-    entries = {x["rfilename"]: x for x in metadata["siblings"]}
+    entries = {}
+    for item in metadata["siblings"]:
+        name = item["rfilename"]
+        require(isinstance(name, str) and name not in entries,
+                "duplicate or invalid Hub sibling filename")
+        entries[name] = item
     require(all(name in entries for name in names), "required file absent in pinned revision")
     result = {}
     for name, local, known_sha, cap in names.values():
