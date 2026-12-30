@@ -9,6 +9,7 @@
   "artifacts": [
     {
       "repo_id": "SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent",
+      "binding_mode": "PUBLISH_VERSIONED_BINDING",
       "artifact_class": "fine_tuned_model",
       "promotion_state": "NOT_PROMOTED_LIMITED_EVIDENCE",
       "source_path": "receiptagent",

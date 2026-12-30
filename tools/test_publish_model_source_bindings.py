@@ -283,7 +283,10 @@ class PublishModelSourceBindingsTests(unittest.TestCase):
         }
         khipu = artifacts["SZLHOLDINGS/SZL-Khipu-1.5B"]
 
-        self.assertEqual("PUBLISH_VERSIONED_BINDING", artifacts["SZLHOLDINGS/SZL-Khipu-1.5B-GGUF"]["binding_mode"])
+        self.assertEqual(
+            {key for key, item in artifacts.items() if item.get("binding_mode") == "PUBLISH_VERSIONED_BINDING"},
+            {"SZLHOLDINGS/SZL-Khipu-1.5B-GGUF", "SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent"},
+        )
         self.assertEqual("fine_tuned_model", khipu["artifact_class"])
         self.assertEqual("VERIFY_IMMUTABLE_RELEASE", khipu["binding_mode"])
         self.assertEqual(
