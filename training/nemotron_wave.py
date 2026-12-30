@@ -23,7 +23,7 @@ def nemotron_sft_config(sft_config_cls, values: dict, output_dir: str, precision
         logging_steps=values.get("logging_steps", 10),
         save_steps=values.get("save_steps", 200),
         save_strategy=values.get("save_strategy", "steps"),
-        save_total_limit=3,
+        save_total_limit=values.get("save_total_limit", 3),
         max_steps=values.get("max_steps", -1),
         packing=values["pack"],
         max_length=values["seqlen"],
@@ -118,7 +118,8 @@ def build_nemotron_trainer(
 
 
 def train_after_gates(
-    decision: dict, args: dict, compat, base: dict, contract, fail_closed
+    decision: dict, args: dict, compat, base: dict, contract, fail_closed,
+    *, configure_checkpointing,
 ) -> None:
     """LoRA or QLoRA SFT on a pinned Nemotron-H base (transformers + peft + TRL)."""
 
@@ -202,8 +203,11 @@ def train_after_gates(
             f"launch requires {contract.MIN_ACCEPTED_EXAMPLES}"
         )
     print("nemotron lora targets: " + ",".join(evidence["lora_targets"]))
+    resume_checkpoint = configure_checkpointing(trainer, args, decision["config"])
     print("training start")
-    train_output = trainer.train()
+    train_output = trainer.train(
+        resume_from_checkpoint=None if resume_checkpoint is None else str(resume_checkpoint)
+    )
     trainer.save_model(str(args["out"]))
     tokenizer.save_pretrained(str(args["out"]))
     notice_path = compat.write_nvidia_notice(args["out"], base)
@@ -225,6 +229,11 @@ def train_after_gates(
         "pack": args["pack"],
         "seed": args["seed"],
         "max_steps": args["max_steps"],
+        "save_steps": args["save_steps"],
+        "save_total_limit": args["save_total_limit"],
+        "save_strategy": args["save_strategy"],
+        "resume_from_checkpoint": args["resume_from_checkpoint"],
+        "resumed_from": None if resume_checkpoint is None else resume_checkpoint.name,
         "steps": int(trainer.state.global_step),
         "nemotron": {**evidence, "notice_path": notice_path},
         "launch_contract": contract.SCHEMA,

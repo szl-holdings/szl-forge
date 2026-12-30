@@ -43,6 +43,68 @@ class ModelLabObservationTests(unittest.TestCase):
     def run_observe(self):
         return observer.observe(self.path, fetch=self.fetch, compare=self.compare)
 
+    def building_then(self, *responses):
+        fetch = mock.Mock(side_effect=[b'{"stage":"RUNNING_BUILDING"}', *responses])
+        with mock.patch("time.sleep") as sleep:
+            report = observer.observe(self.path, fetch=fetch, compare=self.compare)
+        self.assertEqual(fetch.call_args_list, [
+            mock.call(observer.METADATA_URL, observer.METADATA_LIMIT)
+        ] * (len(responses) + 1))
+        self.assertEqual(sleep.call_args_list, [mock.call(15)] * len(responses))
+        self.assertEqual(report["metadata_attempts"], len(responses) + 1)
+        for field in ("provider_writes", "release_admitted", "model_inference_verified"):
+            self.assertFalse(report[field])
+        return report
+
+    def test_last_poll_uses_only_new_running_revision(self):
+        old = json.dumps({"stage": "RUNNING_BUILDING", "sha": "a" * 40}).encode()
+        report = self.building_then(old, old, old, json.dumps(self.metadata).encode())
+        self.assertEqual(report["provider_stage"], "RUNNING")
+        self.assertEqual(report["hf_repository_revision"], REVISION)
+        self.assertTrue(report["source_match_only"])
+        self.assertEqual(self.called, [(self.path, observer.SPACE, REVISION)])
+
+    def test_persistent_rolling_build_holds_after_five_reads(self):
+        report = self.building_then(*[b'{"stage":"RUNNING_BUILDING"}'] * 4)
+        self.assertEqual(report["state"], "HOLD")
+        self.assertEqual(report["reason"], "PROVIDER_NOT_RUNNING")
+        self.assertEqual(report["provider_stage"], "RUNNING_BUILDING")
+        self.assertIsNone(report["hf_repository_revision"])
+        self.assertFalse(self.called)
+
+    def test_stops_on_invalid_revision_or_nonrolling_stage(self):
+        for response, reason in (
+            (b'{"stage":"RUNNING","sha":"main"}', "IMMUTABLE_HF_REVISION_UNAVAILABLE"),
+            (b'{"stage":"SLEEPING"}', "PROVIDER_NOT_RUNNING"),
+            (b'{"stage":"BUILDING"}', "PROVIDER_NOT_RUNNING"),
+        ):
+            with self.subTest(response=response):
+                report = self.building_then(response)
+                self.assertEqual(report["state"], "HOLD")
+                self.assertEqual(report["reason"], reason)
+                self.assertFalse(self.called)
+
+    def test_invalid_or_unavailable_poll_cannot_reuse_prior_stage(self):
+        for response, reason in (
+            (observer.parity.RemoteUnavailable("HTTP_429"), "RUNTIME_METADATA_HTTP_429"),
+            (b'{"stage":"RUNNING","stage":"PAUSED"}', "RUNTIME_METADATA_INVALID"),
+            (b'{"stage":"RUNNING","data":1e999}', "RUNTIME_METADATA_INVALID"),
+            (b'[]', "RUNTIME_METADATA_INVALID"),
+        ):
+            with self.subTest(reason=reason):
+                report = self.building_then(response)
+                self.assertEqual(report["state"], "UNAVAILABLE")
+                self.assertEqual(report["reason"], reason)
+                self.assertIsNone(report["provider_stage"])
+                self.assertFalse(self.called)
+
+    def test_no_retry_after_confirmed_drift(self):
+        self.parity = {"state": "DRIFT", "reason": "REMOTE_SOURCE_DIGEST_DRIFT"}
+        report = self.building_then(json.dumps(self.metadata).encode())
+        self.assertEqual(report["state"], "DRIFT")
+        self.assertFalse(report["source_match_only"])
+        self.assertEqual(self.called, [(self.path, observer.SPACE, REVISION)])
+
     def test_positive_remains_unsigned_source_only(self):
         report = self.run_observe()
         self.assertEqual(report["state"], "REPOSITORY_BYTES_MATCH_ONLY")

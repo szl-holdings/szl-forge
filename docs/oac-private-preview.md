@@ -1,6 +1,6 @@
 # Private OAC preview verification
 
-The public demo currently bundles files from both models. Restricting a model
+The former public demo bundled files from both models. Restricting a model
 repository alone cannot withdraw a public copy. Treat existing exposure and any
 retained history as a separate owner decision.
 
@@ -40,11 +40,38 @@ are uploaded by this observer. The result is a point-in-time synthetic
 observation. It grants no publication, visibility change, device control,
 clinical or production authority.
 
+## When protected main advances
+
+Keep `reviewed_source` equal to the reviewed dispatch commit in every mode.
+Use `current` when the application identifies that commit. For an older
+deployment, review the successful private deployment job and the
+[deployment record](../publishing/oac-private-deployment.json) together.
+The record binds the deployed Forge commit, the complete Space tree, the
+file count, the run and job IDs, and SHA-256 of the lowercase 40-character
+Hub commit ID encoded as ASCII without a newline. Supply that exact Hub
+commit ID as `reviewed_parent`.
+
+* `inspect_deployed` checks the successful first-attempt deployment job,
+  protected main, ancestry, both Git trees, checkout bytes and four anonymous
+  denials. It never receives the Space reader. DEPLOYMENT_RECORD_MATCHED
+  describes historical evidence and the anonymous checks only.
+* `verify_deployed` requires that same audit to succeed in this run, then
+  checks the live private Space. The expected application identity remains
+  the original deployed Forge commit. Only VERIFIED_PRIVATE_PREVIEW from
+  the authenticated step qualifies as a successful private probe.
+
+A missing reader, expired deployment record or changed package blocks
+verification. After a separately authorized deployment, update the record
+through review using its PRIVATE_CONTENT_VERIFIED output. Never change the
+Space revision variable just to follow an unrelated merge.
+
 ## Offline checks
 
 Run `python -I -B tests/test_oac_private_space.py -v` in any checkout.
 Run `python -I -B tests/oac_private_space_integration.py -v` in a full
 checkout containing both pinned artifact revisions. The dedicated workflow
-requires both commands on Python 3.11 and 3.12. The integration test uses
+also runs `python -I -B tests/test_oac_deployed_preview.py -v`. All three
+commands run on Python 3.11 and 3.12. The integration test uses
 the actual HTTP application on loopback with a simulated private edge and
 fixture reader. Missing historical evidence fails verification.
+
