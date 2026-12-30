@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Candidate-only R2 GGUF diagnostic launcher. Read README before any use."""
+"""Candidate-only R2 GGUF diagnostic launcher. Read GGUF_CANDIDATE.md first."""
 import argparse
 import hashlib
 import importlib.metadata
@@ -209,6 +209,9 @@ def run(args):
             receipt["actual_outputs_sha256"][name] = digest(destination)
             need(expected[name] is None or expected[name] == receipt["actual_outputs_sha256"][name],
                  "output hash mismatch: " + name)
+        need(all(digest(output / name) == value
+                 for name, value in receipt["actual_outputs_sha256"].items()),
+             "output changed during conversion")
         need(inventory(model) == model_hashes and inventory(source) == source_hashes,
              "input or converter changed during conversion")
         need(digest(merge_path) == manifest["merge_receipt_sha256"]
