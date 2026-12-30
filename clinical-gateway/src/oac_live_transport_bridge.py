@@ -271,6 +271,26 @@ class _WorkItem:
     metadata: dict[str, Any]
     completion: threading.Event
     outcome: IngestOutcome | None = None
+    rejections_at_admission: int = 0
+    enqueued_ns: int = 0
+
+
+class _InboundQueue(queue.Queue[_WorkItem]):
+    """Keep timing and counts on the same bounded FIFO, without a second payload store."""
+
+    def _put(self, item: _WorkItem) -> None:
+        # Queue holds its mutex here, after any producer wait for a free slot.
+        item.enqueued_ns = time.monotonic_ns()
+        super()._put(item)
+
+    def snapshot(self) -> tuple[int, int, int | None]:
+        # Never acquire the transport metrics lock inside the queue mutex.
+        with self.mutex:
+            depth = len(self.queue)
+            oldest_ms = None
+            if depth:
+                oldest_ms = (time.monotonic_ns() - self.queue[0].enqueued_ns) // 1_000_000
+            return depth, self.unfinished_tasks - depth, oldest_ms
 
 
 @dataclass
@@ -295,6 +315,9 @@ class TransportStatus:
     clinical_use_authorized: bool = False
     device_commands_enabled: bool = False
     profile_assertion: str = "configured-profile-not-site-validated"
+    queue_in_flight: int = 0
+    queue_oldest_wait_ms: int | None = None
+    queue_success_after_rejection: bool | None = None
 
     def asdict(self) -> dict[str, Any]:
         return {
@@ -308,6 +331,9 @@ class TransportStatus:
             "queue_rejected": self.queue_rejected,
             "queue_depth": self.queue_depth,
             "queue_capacity": self.queue_capacity,
+            "queue_in_flight": self.queue_in_flight,
+            "queue_oldest_wait_ms": self.queue_oldest_wait_ms,
+            "queue_success_after_rejection": self.queue_success_after_rejection,
             "last_error": self.last_error,
             "last_seen_utc": self.last_seen_utc,
             "listener_port": self.listener_port,
@@ -354,6 +380,7 @@ class BaseTransport:
         self._messages_succeeded = 0
         self._messages_failed = 0
         self._queue_rejected = 0
+        self._queue_success_after_rejection: bool | None = None
         self._admissions_in_progress = 0
         self._last_error: str | None = None
         self._last_seen: str | None = None
@@ -361,7 +388,7 @@ class BaseTransport:
         self._launch_lock = threading.Lock()
         self._startup_event = threading.Event()
         self._startup_error: str | None = None
-        self._inbound_queue: queue.Queue[_WorkItem] = queue.Queue(maxsize=self._queue_capacity)
+        self._inbound_queue = _InboundQueue(maxsize=self._queue_capacity)
         self._worker = threading.Thread(
             target=self._worker_loop,
             name=f"oac-transport-worker-{_redacted_token(transport_id, 10)}",
@@ -473,12 +500,14 @@ class BaseTransport:
                     self._messages_total += 1
                     if outcome.ok:
                         self._messages_succeeded += 1
+                        if self._queue_rejected and item.rejections_at_admission == self._queue_rejected:
+                            self._queue_success_after_rejection = True
                         self._last_seen = _utc_now_iso()
                     else:
                         self._messages_failed += 1
+                    self._inbound_queue.task_done()
                 item.outcome = outcome
                 item.completion.set()
-                self._inbound_queue.task_done()
 
     def _enqueue(
         self,
@@ -489,6 +518,8 @@ class BaseTransport:
         with self._metrics_lock:
             if self._stop_event.is_set():
                 return IngestOutcome(False, "TRANSPORT_STOPPING")
+            # A delayed producer must not clear a rejection recorded after it started.
+            item.rejections_at_admission = self._queue_rejected
             self._admissions_in_progress += 1
         try:
             self._inbound_queue.put(item, timeout=self._queue_put_timeout)
@@ -497,6 +528,7 @@ class BaseTransport:
                 self._messages_total += 1
                 self._messages_failed += 1
                 self._queue_rejected += 1
+                self._queue_success_after_rejection = False
                 self._last_error = "INGEST_QUEUE_FULL"
             return IngestOutcome(False, "INGEST_QUEUE_FULL")
         finally:
@@ -524,6 +556,7 @@ class BaseTransport:
 
     def status(self) -> TransportStatus:
         with self._metrics_lock:
+            depth, in_flight, oldest_ms = self._inbound_queue.snapshot()
             return TransportStatus(
                 transport_id=self.transport_id,
                 kind=self.transport_kind,
@@ -533,7 +566,10 @@ class BaseTransport:
                 messages_succeeded=self._messages_succeeded,
                 messages_failed=self._messages_failed,
                 queue_rejected=self._queue_rejected,
-                queue_depth=self._inbound_queue.qsize(),
+                queue_depth=depth,
+                queue_in_flight=in_flight,
+                queue_oldest_wait_ms=oldest_ms,
+                queue_success_after_rejection=self._queue_success_after_rejection,
                 queue_capacity=self._queue_capacity,
                 last_error=self._last_error,
                 last_seen_utc=self._last_seen,

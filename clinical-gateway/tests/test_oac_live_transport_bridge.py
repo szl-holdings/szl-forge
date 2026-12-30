@@ -554,6 +554,46 @@ class TransportBackpressureTests(unittest.TestCase):
             peer.join(2)
         self.assertFalse(transport.has_live_threads())
 
+    def test_repeated_overflow_needs_a_new_success_each_time(self) -> None:
+        from oac_live_transport_bridge import BaseTransport
+
+        release = threading.Event()
+        entered = threading.Event()
+
+        def ingest(raw, metadata):
+            if raw == b"blocked":
+                entered.set()
+                release.wait(10)
+            return {"ok": raw != b"denied"}
+
+        stop = threading.Event()
+        transport = BaseTransport("synthetic", {"queue_capacity": 1, "queue_put_timeout": 0},
+                                  ingest, stop_event=stop)
+        transport._worker.start()
+        try:
+            for count in (1, 2):
+                release.clear()
+                entered.clear()
+                first = transport._enqueue(b"blocked", {})
+                self.assertTrue(entered.wait(3))
+                second = transport._enqueue(b"queued", {})
+                result = transport._enqueue(b"overflow", {})
+                self.assertEqual(result, IngestOutcome(False, "INGEST_QUEUE_FULL"))
+                self.assertEqual(transport.status().queue_rejected, count)
+                self.assertIs(transport.status().queue_success_after_rejection, False)
+                release.set()
+                self.assertTrue(first.completion.wait(3))
+                self.assertTrue(second.completion.wait(3))
+                self.assertFalse(transport._submit(b"denied", {}, wait=True, timeout=3).ok)
+                self.assertIs(transport.status().queue_success_after_rejection, False)
+                self.assertTrue(transport._submit(b"new", {}, wait=True, timeout=3).ok)
+                self.assertIs(transport.status().queue_success_after_rejection, True)
+        finally:
+            release.set()
+            stop.set()
+            transport._worker.join(4)
+        self.assertFalse(transport._worker.is_alive())
+
     def test_real_listener_saturation_and_recovery(self) -> None:
         entered, release = threading.Event(), threading.Event()
         seen = []
@@ -594,14 +634,25 @@ class TransportBackpressureTests(unittest.TestCase):
             self.assertTrue(entered.wait(3))
             queued = send("QUEUED")
             self.assertTrue(wait_for(lambda: transport.status().queue_depth == 1, timeout=3))
+            full = transport.status()
+            self.assertEqual((full.queue_depth, full.queue_in_flight, full.queue_rejected), (1, 1, 0))
+            self.assertIsNone(full.queue_success_after_rejection)
+            self.assertGreaterEqual(full.queue_oldest_wait_ms, 0)
             rejected = ack(send("FULL"))
+            self.assertIs(transport.status().queue_success_after_rejection, False)
             self.assertIn(b"MSA|AE|FULL|INGEST_QUEUE_FULL", rejected)
             self.assertNotIn(b"MSA|AA|", rejected)
             self.assertEqual(transport.status().messages_succeeded, 0)
             release.set()
             self.assertIn(b"MSA|AA|WORKING|INGESTED", ack(first))
             self.assertIn(b"MSA|AA|QUEUED|INGESTED", ack(queued))
+            # Both previous AAs belong to admissions started before the failure.
+            drained = transport.status()
+            self.assertIs(drained.queue_success_after_rejection, False)
+            self.assertEqual((drained.queue_depth, drained.queue_in_flight), (0, 0))
+            self.assertIsNone(drained.queue_oldest_wait_ms)
             self.assertIn(b"MSA|AA|RESUMED|INGESTED", ack(send("RESUMED")))
+            self.assertIs(transport.status().queue_success_after_rejection, True)
         finally:
             release.set()
             for client in clients:
