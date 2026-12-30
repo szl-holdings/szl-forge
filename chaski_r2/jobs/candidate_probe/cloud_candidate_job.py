@@ -263,8 +263,11 @@ def extract_llama(archive, target):
     with tarfile.open(archive, "r:gz") as tar:
         for member in tar:
             path = PurePosixPath(member.name)
-            require(not path.is_absolute() and ".." not in path.parts and len(path.parts) >= 2,
+            require(not path.is_absolute() and ".." not in path.parts and path.parts,
                     "unsafe archive path")
+            if len(path.parts) == 1:
+                require(member.isdir(), "unsafe archive root")
+                continue
             relative = PurePosixPath(*path.parts[1:]).as_posix()
             if relative != "convert_hf_to_gguf.py" and not relative.startswith(prefixes):
                 continue

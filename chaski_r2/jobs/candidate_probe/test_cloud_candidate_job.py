@@ -26,7 +26,10 @@ def write_tar(path, entries):
     with tarfile.open(path, "w:gz") as archive:
         for name, content, kind in entries:
             info = tarfile.TarInfo(name)
-            if kind == "link":
+            if kind == "dir":
+                info.type = tarfile.DIRTYPE
+                archive.addfile(info)
+            elif kind == "link":
                 info.type = tarfile.SYMTYPE
                 info.linkname = "../../escape"
                 archive.addfile(info)
@@ -141,6 +144,17 @@ class ArchiveTests(unittest.TestCase):
     def test_rejects_incomplete_tree(self):
         write_tar(self.archive, self.good[:2])
         with self.assertRaisesRegex(RuntimeError, "incomplete converter tree"):
+            job.extract_llama(self.archive, self.dest)
+
+
+    def test_accepts_archive_root_directory(self):
+        write_tar(self.archive, [("source/", b"", "dir")] + self.good)
+        job.extract_llama(self.archive, self.dest)
+        self.assertTrue((self.dest / "convert_hf_to_gguf.py").is_file())
+
+    def test_rejects_nondirectory_archive_root(self):
+        write_tar(self.archive, [("source", b"bad", "file")] + self.good)
+        with self.assertRaisesRegex(RuntimeError, "unsafe archive root"):
             job.extract_llama(self.archive, self.dest)
 
 
