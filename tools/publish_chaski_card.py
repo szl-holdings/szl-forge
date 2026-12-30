@@ -16,6 +16,7 @@ import json
 import os
 import re
 import time
+import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -495,6 +496,46 @@ def _readback_bytes(
     return observed
 
 
+def _read_prior_assets(profile: CardProfile, revision: str) -> dict[str, bytes]:
+    """Read the declared public Forge blobs without using the Hub credential."""
+    assets = {}
+    for name, path in profile.source_files.items():
+        relative = path.relative_to(ROOT).as_posix()
+        url = f"https://raw.githubusercontent.com/{SOURCE_REPOSITORY}/{revision}/{relative}"
+        try:
+            with urllib.request.urlopen(url, timeout=10) as response:
+                if response.geturl() != url or response.status != 200:
+                    raise PublicationError("unexpected response for prior Forge card")
+                data = response.read(100_001)
+        except (OSError, ValueError) as exc:
+            raise PublicationError("prior Forge card unavailable") from exc
+        if len(data) > 100_000:
+            raise PublicationError("prior Forge card exceeds size limit")
+        assets[name] = data
+    return assets
+
+
+def _check_existing_card(profile: CardProfile, observed: Mapping[str, bytes]) -> None:
+    """Detect edits predating the parent snapshot. The binding is not a signature."""
+    if set(observed) != set(profile.source_files) | {SOURCE_BINDING_PATH}:
+        raise PublicationError("incomplete controlled card readback")
+    assets = {path: observed[path] for path in profile.source_files}
+    raw = observed[SOURCE_BINDING_PATH]
+    try:
+        revision = json.loads(raw)["source"]["revision"]
+    except (KeyError, TypeError, ValueError, RecursionError) as exc:
+        raise PublicationError("invalid existing card binding") from exc
+    if not isinstance(revision, str) or not FULL_SHA.fullmatch(revision):
+        raise PublicationError("invalid existing card revision")
+    expected = build_source_binding(
+        profile=profile, source_revision=revision, source_assets=evidence_for(assets)
+    )
+    if raw != expected or _read_prior_assets(profile, revision) != assets:
+        raise PublicationError(
+            f"{profile.repo_id} has card edits or binding changes requiring reconciliation"
+        )
+
+
 def _current_target_matches(
     *,
     api: Any,
@@ -514,8 +555,11 @@ def _current_target_matches(
             revision=revision,
         )
     )
-    if not set(target_assets).issubset(files):
+    present = set(target_assets).intersection(files)
+    if not present:
         return revision, None
+    if present != set(target_assets):
+        raise PublicationError("partial controlled card requires reconciliation")
     observed = _readback_bytes(
         repo_id=profile.repo_id,
         revision=revision,
@@ -523,6 +567,7 @@ def _current_target_matches(
         paths=target_assets,
     )
     if observed != dict(target_assets):
+        _check_existing_card(profile, observed)
         return revision, None
     return revision, observed
 

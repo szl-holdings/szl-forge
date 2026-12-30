@@ -116,6 +116,13 @@ class ProviderHarness:
         self.files = set(publication.targets) | {"model.safetensors"}
         self.observed = dict(publication.targets)
         self.observed["README.md"] += b"old provider card\n"
+        if publication.module.__name__.endswith("publish_chaski_card"):
+            self.prior = {name: self.observed[name] for name in publication.assets}
+            self.observed["szl-source-binding.json"] = publication.module.build_source_binding(
+                profile=publication.profile,
+                source_revision="e" * 40,
+                source_assets=publication.module.evidence_for(self.prior),
+            )
         self.repo_info_calls: list[dict[str, Any]] = []
         self.repo_info_heads: list[Any] = []
         self.list_calls: list[dict[str, Any]] = []
@@ -218,6 +225,13 @@ class ProviderHarness:
         provider.__version__ = "1.23.0"
         monkeypatch.setitem(sys.modules, "huggingface_hub", provider)
         monkeypatch.setattr(module, "_readback_bytes", self.readback)
+        if module.__name__.endswith("publish_chaski_card"):
+            def read_prior(profile: Any, revision: str) -> dict[str, bytes]:
+                assert profile == self.publication.profile
+                assert revision == "e" * 40
+                return dict(self.prior)
+
+            monkeypatch.setattr(module, "_read_prior_assets", read_prior, raising=False)
         retry = module.publish_with_bounded_retry
 
         def retry_without_sleep(operation: Any, **kwargs: Any) -> Any:
@@ -274,10 +288,106 @@ def test_absent_controlled_file_still_retains_observed_parent(
     provider = ProviderHarness(publication)
     provider.files.remove("szl-source-binding.json")
     provider.install(monkeypatch)
+    if publication.module.__name__.endswith("publish_chaski_card"):
+        with pytest.raises(publication.module.PublicationError, match="partial controlled"):
+            provider.publish()
+        assert provider.create_calls == []
+        assert provider.readback_calls == []
+        provider.assert_single_pinned_observation()
+        return
     assert provider.publish()[3] is True
     assert len(provider.create_calls) == 1
     provider.assert_single_pinned_observation()
     assert [call["revision"] for call in provider.readback_calls] == [COMMITTED_HEAD]
+
+
+def test_empty_card_still_retains_observed_parent(
+    publication: Any, monkeypatch: Any
+) -> None:
+    provider = ProviderHarness(publication)
+    provider.files.difference_update(CONTROLLED_PATHS)
+    provider.install(monkeypatch)
+    assert provider.publish()[3] is True
+    assert len(provider.create_calls) == 1
+    assert [c["revision"] for c in provider.readback_calls] == [COMMITTED_HEAD]
+    provider.assert_single_pinned_observation()
+
+
+@pytest.mark.parametrize(
+    "publication", [row for row in PROFILES if row[0] == "publish_chaski_card"],
+    indirect=True, ids=lambda row: row[1],
+)
+@pytest.mark.parametrize(
+    "change",
+    ["README.md", "holo-banner.svg", "broken", "wrong_target", "bad_revision",
+     "coordinated_edit", "unavailable", "missing_card", "missing_banner"],
+)
+def test_chaski_preserves_edits_present_before_the_initial_read(
+    publication: Any, monkeypatch: Any, change: str
+) -> None:
+    provider = ProviderHarness(publication)
+    key = "szl-source-binding.json"
+    if change in publication.assets:
+        provider.observed[change] += b"independent Hub edit\n"
+    elif change == "coordinated_edit":
+        provider.observed["README.md"] += b"independent edit\n"
+        assets = {name: provider.observed[name] for name in publication.assets}
+        provider.observed[key] = publication.module.build_source_binding(
+            profile=publication.profile, source_revision="e" * 40,
+            source_assets=publication.module.evidence_for(assets),
+        )
+    elif change == "unavailable":
+        provider.prior = {}
+    elif change in {"missing_card", "missing_banner"}:
+        provider.files.remove("README.md" if change == "missing_card" else "holo-banner.svg")
+    elif change == "broken":
+        provider.observed[key] = b"{"
+    else:
+        record = json.loads(provider.observed[key])
+        if change == "wrong_target":
+            record["target"]["repo_id"] = "example/elsewhere"
+        else:
+            record["source"]["revision"] = None
+        provider.observed[key] = (json.dumps(record, indent=2, sort_keys=True) + "\n").encode()
+    provider.install(monkeypatch)
+    with pytest.raises(publication.module.PublicationError, match="reconciliation|invalid existing"):
+        provider.publish()
+    assert provider.create_calls == []
+    provider.assert_single_pinned_observation()
+    expected = [] if change.startswith("missing_") else [INITIAL_HEAD]
+    assert [c["revision"] for c in provider.readback_calls] == expected
+
+
+@pytest.mark.parametrize("failure", [None, "timeout", "redirect", "size", "status"])
+def test_chaski_history_reads_only_the_declared_immutable_assets(
+    monkeypatch: Any, failure: str | None
+) -> None:
+    from io import BytesIO
+    from tools import publish_chaski_card as publisher
+
+    profile = publisher.resolve_profile("chaski-r4")
+    requested = []
+
+    def read(url: str, *, timeout: int) -> Any:
+        requested.append(url)
+        assert 0 < timeout <= 10
+        if failure == "timeout":
+            raise TimeoutError
+        reply = BytesIO(b"x" * 100_001 if failure == "size" else b"fixture")
+        reply.status = 404 if failure == "status" else 200
+        reply.geturl = lambda: "https://example.invalid/" if failure == "redirect" else url
+        return reply
+
+    monkeypatch.setattr(publisher.urllib.request, "urlopen", read)
+    if failure:
+        with pytest.raises(publisher.PublicationError):
+            publisher._read_prior_assets(profile, SOURCE_REVISION)
+    else:
+        assert publisher._read_prior_assets(profile, SOURCE_REVISION) == {
+            "README.md": b"fixture", "holo-banner.svg": b"fixture",
+        }
+    prefix = f"https://raw.githubusercontent.com/szl-holdings/szl-forge/{SOURCE_REVISION}/chaski_r4/card/"
+    assert requested == [prefix + "README.md"] + ([] if failure else [prefix + "holo-banner.svg"])
 
 
 def test_matching_card_is_noop_without_commit(
