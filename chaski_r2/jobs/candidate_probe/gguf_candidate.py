@@ -51,7 +51,7 @@ def clean_path(value, kind):
 
 
 def digest(path):
-    fd = os.open(str(path), os.O_RDONLY | os.O_NOFOLLOW)
+    fd = os.open(str(path), os.O_RDONLY | os.O_NOFOLLOW | getattr(os, "O_NONBLOCK", 0))
     try:
         before = os.fstat(fd)
         need(stat.S_ISREG(before.st_mode) and before.st_nlink == 1, "nonregular or hard-linked file: " + str(path))
