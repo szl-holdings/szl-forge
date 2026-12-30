@@ -47,6 +47,20 @@ class ConverterContractTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 launcher.inventory(root)
 
+    def test_hardlinked_merge_receipt_requires_verified_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pending = root / "receipt.pending"
+            original = root / "receipt.json"
+            staged = root / "staged-receipt.json"
+            pending.write_bytes(b'{"diagnostic_only":true}')
+            os.link(pending, original)
+            with self.assertRaises(ValueError):
+                launcher.digest(original)
+            with staged.open("xb") as target:
+                target.write(original.read_bytes())
+            self.assertEqual(launcher.digest(staged), __import__("hashlib").sha256(original.read_bytes()).hexdigest())
+
     def test_fifo_is_rejected_without_waiting_for_writer(self):
         with tempfile.TemporaryDirectory() as tmp:
             fifo = Path(tmp) / "input"
