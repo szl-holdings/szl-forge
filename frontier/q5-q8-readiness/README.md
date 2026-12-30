@@ -24,3 +24,14 @@ Checked JSON is `*.manifest.json`. `training/q5_q8_lanes.py` rejects a record
 that raises the caps, reuses `chaski` or `chaski-r4`, or sets
 `launch_authorized`. `training/q5_q8_dry_run.py` takes two CPU steps on a
 tiny random config. Q7's step is contrastive.
+
+The offline validator preserves the Q7 exclusion with its dataset observation
+and the Q8 exclusion with its recorded reason. Additional holds apply to a
+whole Hub repository, including case variants, Q6 build inputs and Q7 source
+datasets. An overlap stops readiness. This check covers declared identities.
+It cannot establish the origin of unlabelled bytes or grant training rights.
+
+A ready Q5 record must declare the three reviewed synthetic files with their
+original roles, row counts, digests and unknown rights state. The repository
+test reads all three files to check those counts and digests. A missing
+heldout can still be reported as blocked.

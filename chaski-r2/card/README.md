@@ -367,7 +367,7 @@ The 2026-09-25 adapter bake-off reported 5/5 draft contracts; 6/6 refusal prefix
 
 ## SZL Card Graphs - 2026-11-25
 
-Cutting-edge estate visualization rendered directly from receipt artifacts. No fabricated numbers. 
+Estate visualization rendered directly from receipt artifacts. No fabricated numbers. 
 
 ![chaski-r2](assets/szl-card/training-2026-11-25.png)
 

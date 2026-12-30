@@ -188,8 +188,63 @@ def validate_partition(pre, applied, assets):
         raise VisibilityError("apply evidence does not cover the preflight decision")
 
 
+# A separate owner decision, excluded from both the public list and the batch.
+# The digest binds exactly one typed dataset ID and one Hub commit. Do not log either.
+BATCH_SCOPE = "PRIVATE_UNDECLARED_PUBLIC"
+DATASET_SCOPE = "PRIVATE_PINNED_DATASET"
+BATCH_POLICY_COMMIT = "b1baf976f40f0fda7232a782b0bf5f926e787ae8"
+DATASET_POLICY_COMMIT = "08ae82783f1ed2a72632ca5a0a9f1048d3642b1f"
+DATASET_POLICY_SHA256 = "298b44b116e332cc04efe8c905796f6565ef5868546661ccd54dd8f95decb3ad"
+DATASET_COMMITMENT = "e9f79deddcf9717a0ce779b1f8ac5307cbbd4d69eec03cceed4f6482718d0979"
+
+
+def target_digest(key: str, revision: str) -> str:
+    return hashlib.sha256(f"{key}\n{revision}\n".encode("ascii")).hexdigest()
+
+
+def resolve_bundle(args):
+    if args.scope == BATCH_SCOPE:
+        return load_bundle(Path(args.action), Path(args.rollback), args.policy_commit)
+    if (args.scope != DATASET_SCOPE or args.policy_commit != DATASET_POLICY_COMMIT
+            or os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
+            or os.environ.get("GITHUB_REF") != "refs/heads/main"
+            or os.environ.get("GITHUB_REF_PROTECTED") != "true"
+            or os.environ.get("GITHUB_REPOSITORY") != "szl-holdings/szl-forge"
+            or os.environ.get("GITHUB_RUN_ATTEMPT") != "1"
+            or not re.fullmatch(r"[0-9a-f]{40}", os.environ.get("GITHUB_SHA", ""))
+            or os.environ.get("GITHUB_SHA") != os.environ.get("REVIEWED_SOURCE")):
+        raise VisibilityError("protected dataset scope required")
+    # Still validate both immutable bulk files. Never derive a subset of them.
+    _, _, batch = load_bundle(Path(args.action), Path(args.rollback), BATCH_POLICY_COMMIT)
+    active, digest = policy.load_json(ROOT / "publishing/estate-visibility-policy.json", "policy")
+    if digest != DATASET_POLICY_SHA256:
+        raise VisibilityError("reviewed policy changed")
+    allowed, pending = policy.load_policy(active)
+    manifest = read_json(Path(args.manifest))
+    rows_by_asset(manifest, [], expected_private=None)
+    keys = []
+    for row in manifest["rows"]:
+        if row["type"] != "dataset":
+            continue
+        key = "dataset/" + row["asset"]
+        revision = row.get("hub_revision")
+        if (KEY_PATTERN.fullmatch(key) and isinstance(revision, str)
+                and re.fullmatch(r"[0-9a-f]{40}", revision)
+                and target_digest(key, revision) == DATASET_COMMITMENT):
+            if key in allowed or key in pending or key in batch:
+                raise VisibilityError("reviewed dataset scope overlaps existing policy")
+            if row["private"] is not (args.phase == "verify"):
+                raise VisibilityError("unexpected dataset visibility")
+            keys.append(key)
+    if len(keys) != 1:
+        raise VisibilityError("expected exactly one reviewed dataset revision")
+    common = {"assets": keys, "policy_commit": DATASET_POLICY_COMMIT,
+              "commitment": DATASET_COMMITMENT, "scope": DATASET_SCOPE}
+    return ({**common, "action": "private"}, {**common, "restore_visibility": "public"}, keys)
+
+
 def preflight(args: argparse.Namespace) -> int:
-    action, rollback, assets = load_bundle(Path(args.action), Path(args.rollback), args.policy_commit)
+    action, rollback, assets = resolve_bundle(args)
     token = token_or_fail(args.token_env)
     manifest = read_json(Path(args.manifest))
     before = rows_by_asset(manifest, assets, expected_private=None if args.allow_already_private else False)
@@ -233,7 +288,7 @@ def set_visibility_private(api: HfApi, token: str, kind: str, repo_id: str, repo
 
 
 def apply(args: argparse.Namespace) -> int:
-    action, rollback, assets = load_bundle(Path(args.action), Path(args.rollback), args.policy_commit)
+    action, rollback, assets = resolve_bundle(args)
     token = token_or_fail(args.token_env)
     pre = read_json(Path(args.preflight))
     if not isinstance(pre, dict) or pre.get("schema") != RECEIPT_SCHEMA or pre.get("phase") != "PREFLIGHT" or pre.get("status") != "PASS":
@@ -313,7 +368,7 @@ def apply(args: argparse.Namespace) -> int:
 
 
 def verify(args: argparse.Namespace) -> int:
-    action, rollback, assets = load_bundle(Path(args.action), Path(args.rollback), args.policy_commit)
+    action, rollback, assets = resolve_bundle(args)
     token = token_or_fail(args.token_env)
     pre = read_json(Path(args.preflight))
     applied = read_json(Path(args.applied))
@@ -322,6 +377,12 @@ def verify(args: argparse.Namespace) -> int:
     validate_partition(pre, applied, assets)
     manifest = read_json(Path(args.manifest))
     after = rows_by_asset(manifest, assets, expected_private=True)
+    if args.scope == DATASET_SCOPE:
+        expected_before = [dict(snapshot(after)[0], private=False)]
+        if (pre.get("before") != expected_before or pre["before"][0]["private"] is not False
+                or applied.get("applied") != assets or applied.get("already_private") != []
+                or type(applied.get("written_count")) is not int or applied["written_count"] != 1):
+            raise VisibilityError("dataset evidence changed after preflight")
     api = HfApi(token=token)
     identity = api.whoami() or {}
     actor = str(identity.get("name") or "").strip()
@@ -352,6 +413,7 @@ def verify(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--phase", choices=("preflight", "apply", "verify"), required=True)
+    parser.add_argument("--scope", choices=(BATCH_SCOPE, DATASET_SCOPE), default=BATCH_SCOPE)
     parser.add_argument("--manifest", required=True)
     parser.add_argument("--action", required=True)
     parser.add_argument("--rollback", required=True)
