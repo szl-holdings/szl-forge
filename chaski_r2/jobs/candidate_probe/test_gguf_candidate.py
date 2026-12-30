@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Synthetic converter-launcher rejection tests; no model or converter is run."""
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import tempfile
@@ -59,7 +60,7 @@ class ConverterContractTests(unittest.TestCase):
                 launcher.digest(original)
             with staged.open("xb") as target:
                 target.write(original.read_bytes())
-            self.assertEqual(launcher.digest(staged), __import__("hashlib").sha256(original.read_bytes()).hexdigest())
+            self.assertEqual(launcher.digest(staged), hashlib.sha256(original.read_bytes()).hexdigest())
 
     def test_fifo_is_rejected_without_waiting_for_writer(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -69,7 +70,6 @@ class ConverterContractTests(unittest.TestCase):
                 launcher.digest(fifo)
 
     def test_synthetic_success_records_outputs_without_claiming_readiness(self):
-        import hashlib
         import json
         import platform
         import subprocess
