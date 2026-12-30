@@ -37,7 +37,7 @@ class ConverterContractTests(unittest.TestCase):
             self.assertEqual(set(launcher.inventory(root)), {"source"})
             link = root / "link"
             link.symlink_to(original)
-            with self.assertRaises(ValueError):
+            with self.assertRaises(OSError):
                 launcher.inventory(root)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
