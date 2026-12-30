@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import oac_private_deploy as pub
+from publish_space import PublicationRefused
 
 PARENT, SOURCE, CHILD, PRIOR = pub.ORIGINAL, 'a'*40, 'b'*40, 'c'*40
 
@@ -197,13 +198,63 @@ class Publisher(unittest.TestCase):
         active = copy.deepcopy(asleep)
         active.raw.update(stage='RUNNING_APP_STARTING')
         running.raw.update(stage='RUNNING')
-        self.api.get_space_runtime.side_effect = [asleep, asleep, asleep, asleep,
-                                                  starting, active, running, running]
+        def launch(**kwargs):
+            startup = []
+            for runtime in (asleep, starting, active):
+                item = copy.copy(self.private)
+                item.runtime = runtime
+                startup.append(item)
+            self.api.space_info.side_effect = lambda *a, **kw: startup.pop(0) if startup else self.private
+            self.private.runtime = running
+            self.api.get_space_runtime.return_value = running
+        self.api.restart_space.side_effect = launch
         with patch.object(pub.time, 'sleep') as wait:
             self.runtime()
         self.assertEqual(self.receipt['status'], 'PRIVATE_CPU_RUNNING')
         self.api.restart_space.assert_called_once_with(repo_id=pub.TARGET, factory_reboot=False)
         self.assertEqual(wait.call_count, 3)
+        self.assert_no_content_writes()
+
+    def test_wait_for_exact_metadata_then_strict_confirmation(self):
+        self.sleeping()
+        def launch(**kwargs):
+            snapshots = []
+            for raw in (None, {'stage': 'BUILDING'}, {'stage': 'APP_STARTING', 'sha': None},
+                        {'stage': 'RUNNING_BUILDING'}, {'stage': 'RUNNING'}):
+                item = copy.copy(self.private)
+                item.runtime = Record(raw=raw) if raw else None
+                snapshots.append(item)
+            self.private.runtime.raw['stage'] = 'RUNNING'
+            self.api.space_info.side_effect = lambda *a, **kw: snapshots.pop(0) if snapshots else self.private
+        self.api.restart_space.side_effect = launch
+        with patch.object(pub.time, 'sleep') as wait:
+            self.runtime()
+        self.assertEqual(wait.call_count, 5)
+        self.assertEqual(self.receipt['status'], 'PRIVATE_CPU_RUNNING')
+        self.api.restart_space.assert_called_once()
+        self.assert_no_content_writes()
+
+    def test_transitional_contradictions_fail_closed(self):
+        for update in [{'stage': 'PAUSED'}, {'stage': 'RUNTIME_ERROR'}, {'stage': 'other'},
+                       {'stage': 'BUILDING', 'sha': CHILD}, {'devMode': True}, {'devMode': 0},
+                       {'hardware': {'requested': 'a10g-small'}}, {'storage': 'large'}]:
+            self.sleeping()
+            with (self.subTest(change=update), patch.dict(self.private.runtime.raw, update),
+                  self.assertRaises((ValueError, PublicationRefused))):
+                pub.startup_ready(self.api, PARENT, self.receipt)
+        self.api.restart_space.assert_not_called()
+
+    def test_readiness_signal_cannot_replace_the_strict_runtime_check(self):
+        self.sleeping()
+        def launch(**kwargs):
+            self.private.runtime.raw['stage'] = 'RUNNING'
+            self.private.runtime.raw.pop('devMode')
+        self.api.restart_space.side_effect = launch
+        with self.assertRaises(ValueError):
+            self.runtime()
+        self.assertEqual(self.receipt['phase'], 'verify_started_cpu')
+        self.assertNotIn('status', self.receipt)
+        self.api.restart_space.assert_called_once()
         self.assert_no_content_writes()
 
     def test_drift_at_final_read_refuses_start(self):

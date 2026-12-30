@@ -34,3 +34,11 @@ storage or sleep settings.
    Full application verification still requires the dedicated Space reader
    and [verify_deployed](oac-private-preview.md). No publisher is sent to
    the application and no runtime state alone qualifies the service for use.
+
+After an accepted start the Hub can expose intermediate metadata while it
+allocates a container. Only the post-start wait observes those transitions.
+It requires the original private revision to report RUNNING. It then checks
+the separate runtime endpoint for the exact revision and CPU Basic settings
+both before and after repeating the content comparison. Missing evidence
+at the deadline or a contradictory observation fails the operation. A
+read-only inspection can confirm a later recovery without another start.
