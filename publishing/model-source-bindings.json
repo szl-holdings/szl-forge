@@ -200,6 +200,7 @@
     },
     {
       "repo_id": "SZLHOLDINGS/SZL-Khipu-1.5B-GGUF",
+      "binding_mode": "PUBLISH_VERSIONED_BINDING",
       "artifact_class": "quantized_model",
       "promotion_state": "NOT_PROMOTED_OPERATIONAL_RESEARCH_DEMO",
       "source_path": "khipu",

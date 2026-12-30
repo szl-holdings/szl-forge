@@ -283,6 +283,7 @@ class PublishModelSourceBindingsTests(unittest.TestCase):
         }
         khipu = artifacts["SZLHOLDINGS/SZL-Khipu-1.5B"]
 
+        self.assertEqual("PUBLISH_VERSIONED_BINDING", artifacts["SZLHOLDINGS/SZL-Khipu-1.5B-GGUF"]["binding_mode"])
         self.assertEqual("fine_tuned_model", khipu["artifact_class"])
         self.assertEqual("VERIFY_IMMUTABLE_RELEASE", khipu["binding_mode"])
         self.assertEqual(
@@ -1319,6 +1320,77 @@ class PublicationHashSemanticsTests(unittest.TestCase):
                     api, artifact, result, body,
                     source_revision="c" * 40, token="synthetic",
                 )
+        api.upload_file.assert_not_called()
+
+    def test_versioned_successor_preserves_legacy_and_retries_at_the_same_path(self):
+        artifact, result, body = self.prepare()
+        artifact["binding_mode"] = "PUBLISH_VERSIONED_BINDING"
+        path = f"bindings/{result['release_id']}/publication.json"
+        files = {"publication.json": b'{"release":"historical"}'}
+        api = mock.Mock()
+        api.model_info.side_effect = lambda *args, revision, **kw: _publication_parent(
+            artifact, *files, revision=revision
+        )
+
+        def upload(**kwargs):
+            self.assertEqual(kwargs["parent_commit"], "a" * 40)
+            self.assertEqual(kwargs["path_in_repo"], path)
+            files[path] = kwargs["path_or_fileobj"].getvalue()
+            return SimpleNamespace(oid="d" * 40)
+
+        def download(repo_id, filename, *, revision, **kwargs):
+            self.assertEqual(filename, path)
+            self.assertEqual(revision, "d" * 40)
+            return local_path
+
+        api.upload_file.side_effect = upload
+        with tempfile.TemporaryDirectory() as temp:
+            local_path = Path(temp) / "readback"
+            local_path.write_bytes(body)
+            with mock.patch.object(bindings, "hf_hub_download", side_effect=download):
+                initial = bindings.publish_prepared(
+                    api, artifact, result.copy(), body, source_revision="c" * 40, token="test"
+                )
+                retry = bindings.publish_prepared(
+                    api, artifact, {**result, "hub_revision_before": "d" * 40}, body,
+                    source_revision="c" * 40, token="test",
+                )
+        api.upload_file.assert_called_once()
+        self.assertEqual(files, {"publication.json": b'{"release":"historical"}', path: body})
+        self.assertEqual(initial["generated_binding_path"], path)
+        self.assertTrue(initial["generated_binding_exact_byte_readback_verified"])
+        self.assertFalse(retry["generated_binding_uploaded"])
+        self.assertTrue(retry["release_identity_readback_verified"])
+
+    def test_upload_requires_a_commit_pinned_readback(self):
+        artifact, result, body = self.prepare()
+        artifact["binding_mode"] = "PUBLISH_VERSIONED_BINDING"
+        api = mock.Mock()
+        api.model_info.return_value = _publication_parent(artifact, "publication.json")
+        api.upload_file.return_value = SimpleNamespace(oid=None)
+        with (
+            mock.patch.object(bindings, "hf_hub_download") as download,
+            self.assertRaisesRegex(bindings.BindingError, "upload returned no exact commit"),
+        ):
+            bindings.publish_prepared(api, artifact, result, body, source_revision="c" * 40, token="test")
+        api.model_info.assert_called_once()
+        download.assert_not_called()
+        self.assertTrue(result["generated_binding_uploaded"])
+        self.assertFalse(result["generated_binding_exact_byte_readback_verified"])
+
+    def test_versioned_path_conflict_is_never_overwritten(self):
+        artifact, result, body = self.prepare()
+        artifact["binding_mode"] = "PUBLISH_VERSIONED_BINDING"
+        path = f"bindings/{result['release_id']}/publication.json"
+        api = mock.Mock()
+        api.model_info.return_value = _publication_parent(artifact, path)
+        with (
+            mock.patch.object(bindings, "hf_hub_download", return_value="unused") as download,
+            mock.patch.object(Path, "read_bytes", return_value=b'{"release_id":"other"}'),
+            self.assertRaisesRegex(bindings.BindingError, "release identity conflict"),
+        ):
+            bindings.publish_prepared(api, artifact, result, body, source_revision="c" * 40, token="test")
+        self.assertEqual(download.call_args.args[1], path)
         api.upload_file.assert_not_called()
 
     def test_generated_upload_requires_release_identity(self):
