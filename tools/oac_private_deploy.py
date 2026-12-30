@@ -92,10 +92,26 @@ def variable(api):
     return revision(item.get('value') if isinstance(item, dict) else item.value)
 
 
-def runtime_client(*, transport=None):
+def runtime_client(receipt, *, transport=None):
     import httpx
-    # Process-local configuration for the guarded runtime modes only.
-    return httpx.Client(follow_redirects=False, timeout=15.0, transport=transport)
+
+    def limit(request):
+        url = request.url
+        require((url.scheme, url.host, url.port) == ('https', 'huggingface.co', None))
+        if request.method in ('GET', 'HEAD'):
+            return
+        require(request.method == 'POST' and str(url) == 'https://huggingface.co/api/spaces/' + TARGET + '/restart'
+                and receipt.get('phase') == 'start_requested' and receipt.get('start_requested') is True
+                and not receipt.get('start_sent'))
+        # One permit per invocation, including when the SDK refreshes its client.
+        receipt['start_sent'] = True
+
+    def reject_redirect(response):
+        if 300 <= response.status_code < 400:
+            response.raise_for_status()
+
+    return httpx.Client(follow_redirects=False, timeout=15.0, transport=transport,
+                        event_hooks={'request': [limit], 'response': [reject_redirect]})
 
 
 def checked_stage(raw, parent, allowed):
@@ -247,7 +263,7 @@ def main():
         files = package(source)
         if mode in ('inspect_runtime', 'wake_sleeping'):
             from huggingface_hub import set_client_factory
-            set_client_factory(runtime_client)
+            set_client_factory(lambda: runtime_client(result))
         token, _, _ = select_credential(resource=None, target_repo=TARGET, target_type='space',
                                          allow_create=False, environment=env)
         result.update(source=source, reviewed_parent=parent)
