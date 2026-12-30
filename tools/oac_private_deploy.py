@@ -138,6 +138,34 @@ def runtime_state(api, parent, allowed):
     return checked_stage(runtime.raw, parent, allowed)
 
 
+def startup_ready(api, parent, receipt):
+    """Observe startup progress only. Never grant a pass from partial provider data."""
+    receipt.update(phase='observe_startup', observed_stage='PENDING')
+    runtime = identity(api, parent).runtime
+    if runtime is None:
+        return False
+    raw = runtime.raw
+    require(isinstance(raw, dict))
+    stage = raw.get('stage')
+    known = ('SLEEPING', 'BUILDING', 'RUNNING_BUILDING', 'APP_STARTING',
+             'RUNNING_APP_STARTING', 'RUNNING')
+    if stage not in known:
+        receipt['observed_stage'] = 'UNEXPECTED'
+        raise ValueError('unexpected startup stage')
+    receipt['observed_stage'] = stage
+    verify_hardware(runtime, running=False)
+    require(raw.get('devMode') is None or raw['devMode'] is False)
+    require(raw.get('storage') is None and not raw.get('volumes')
+            and raw.get('sha') in (None, parent))
+    hw = raw.get('hardware')
+    if hw is not None:
+        require(isinstance(hw, dict) and hw.get('requested') in (None, 'cpu-basic')
+                and hw.get('current') in (None, 'cpu-basic'))
+    # Use the same launch signal as the existing content publisher. A second
+    # independent runtime read must still pass all strict checks before success.
+    return stage == 'RUNNING' and raw.get('sha') == parent
+
+
 def reviewed_runtime(source, parent, prior, files):
     import oac_deployed_preview as proof
 
@@ -181,13 +209,13 @@ def runtime_operation(api, source, parent, prior, mode, files, receipt):
     receipt.update(phase='waiting_for_cpu')
     deadline = time.monotonic() + 240
     while time.monotonic() < deadline:
-        stage = runtime_state(api, parent, ('SLEEPING', 'APP_STARTING', 'RUNNING_APP_STARTING', 'RUNNING'))
-        receipt.update(observed_stage=stage)
-        if stage == 'RUNNING':
+        if startup_ready(api, parent, receipt):
             break
         time.sleep(8)
     else:
         raise ValueError('runtime start unconfirmed')
+    receipt.update(phase='verify_started_cpu')
+    runtime_state(api, parent, ('RUNNING',))
     receipt.update(phase='verify_started_content')
     current(source)
     compare(api, parent, files)
