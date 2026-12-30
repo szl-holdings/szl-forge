@@ -21,7 +21,7 @@ class RuntimeTransport(unittest.TestCase):
         def reply(request):
             seen.append(request)
             if len(seen) != 1:
-                self.fail('restart request was replayed')
+                self.fail('unexpected request sequence: ' + repr([item.method for item in seen]))
             return httpx.Response(307, headers={'Location': '/second'}, json={})
 
         set_client_factory(lambda: pub.runtime_client(receipt, transport=httpx.MockTransport(reply)))
