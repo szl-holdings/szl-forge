@@ -135,6 +135,12 @@ plus 9 [`claude-code` skills](skills/).
 
 ---
 
+## Reproducible training research
+
+- [24 - Reproducible grouped evaluation](recipes/24-grouped-evaluation.md) - synthetic CPU study; not production qualification.
+
+---
+
 ## 🧩 The two products
 
 SZL ships **two products on one governed substrate**. Each platform is composed of internal
