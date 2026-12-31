@@ -1,4 +1,4 @@
-import hashlib, json, math, statistics, pathlib, sys
+import json, math
 from fractions import Fraction
 # Synthetic crossed repeated-measurements. No model weights or training corpus.
 # Each group has a latent offset; repeated observations are dependent.
