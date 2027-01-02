@@ -1,43 +1,1583 @@
 {
  "assets": [
   {
+   "asset": "SZLHOLDINGS/SZLHOLDINGS",
+   "hub_revision": "cd75a01b18206f224c7e9c1bcebbd5aab483f691",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/a11oy-code-sft-v1",
+   "hub_revision": "f7604352e458fda70bcb7c76511a87e2b3fb88f6",
+   "type": "dataset"
+  },
+  {
    "asset": "SZLHOLDINGS/a11oy-verifiable-corpus",
-   "hub_revision": "aab3ddb27cc4bd0face50bb3e844e7b9d14985a8",
+   "hub_revision": "22e9551b3063a01e4dad5e0b3b65222fcba3685e",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/absrl-reward-squad2-v1",
+   "hub_revision": "07806f56577f3ec3ea0b73b8baf973cdcd59ca0f",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/abstention-curriculum-v2",
+   "hub_revision": "0fa0ed833f7b8868899b7594647e9d115e364c48",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/abstention-doctrine-sft-v1",
+   "hub_revision": "b0df21f12da773dad2a06158e91834c8a1471e0f",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/acoustic-governance-sft-api-v1",
+   "hub_revision": "783da7afa91c05691486f5e68bf8e74693ffaf55",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/acoustic-governance-sft-v1",
+   "hub_revision": "877a16e0d9b10d290f5ed6360d637348e8f32b87",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/ai-mindmeld-study",
+   "hub_revision": "8fd910df1fac8cdcb23ba62b4b498aa00cea299a",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/alloy-sovereign-eval-runs",
+   "hub_revision": "d1f043b1c0ac5b32b156bc75577657b1763c48ff",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/anatomy-alive-harness",
+   "hub_revision": "214041b606d5bf0fbb8709fb51d0bd6ac18b42f7",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/anatomy-brain-datasets-corpus-v1",
+   "hub_revision": "abf391ee8a9b533069e428840bd7471177bbeba7",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/ancient-math-reasoning-sft-v1",
+   "hub_revision": "8e08e9bacb0bada55ff32462b997b838ea059f10",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/axiom-invariant-corpus-v1",
+   "hub_revision": "785312ca84fe77f548dc743172da0e874834da76",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/axiom-invariant-corpus-v2",
+   "hub_revision": "77bde33fe3215c35e2b733609f86ee66fe420504",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/axiom-invariants-sft-v1",
+   "hub_revision": "8355ce2d3e6127fa4d8b7cc36f65c2ffccaee86f",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/axiom-invariants-sft-v2",
+   "hub_revision": "75e7e260c11fe79bd05f7bc436a80ed5f95d802f",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/brain-synthesized-corpus",
+   "hub_revision": "c14fde66c3bd63e48850b2ed7c8aabcb26377bee",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/canonical-formulas-v1",
+   "hub_revision": "c74b1532d872318c05b893ee9627540d93e0736a",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/certified-puzzles-frontier-bank-v1",
+   "hub_revision": "0c2bf76939fd13b6e66151a3f09a3b5f9d7703f3",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/clinical-abstention-corpus-v1",
+   "hub_revision": "9013f1d7d92e34e2aa91550b3b62f1751f8df280",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/clinical-abstention-sft-api-v1",
+   "hub_revision": "c649312998fc95f7f5be7908a1ae890e69c7f851",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/clinical-abstention-sft-api-v2",
+   "hub_revision": "d53fd5bd04e5f9e18671eb532defd28b21915f24",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/cookie-dpo-v1",
+   "hub_revision": "1a0717262423984cc6fc4f8bc27ebcd12132a87c",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/cram-sudoku-extreme",
+   "hub_revision": "af8fb4c295eda2c2852e3341b8aa7d28835df36b",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/cram-sudoku-extreme-sft-v1",
+   "hub_revision": "4279e571e9385b3a0fd731b3f1deffb102af22d6",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/creativity-sft-api-v2",
+   "hub_revision": "b6d94f3d9c9d28e78bdad97b46fbf542a5d8a773",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/creativity-sft-v1",
+   "hub_revision": "2db12be5917c744d72cc0591c10d0cdcd82c448a",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/doctrine-abstention-dpo-v1",
+   "hub_revision": "550a7b7711ca0f21866b9a9cc62840bf1e61724f",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/doctrine-abstention-dpo-v2",
+   "hub_revision": "675539071749e237b7b97d0624c88aa83102f043",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/doctrine-corpus-v2",
+   "hub_revision": "11db06fcf357e150c868a3b6ae1af5383c6e063c",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/doctrine-v10-v11",
+   "hub_revision": "a493888988408d242fcd1e82bbfa15493ba7df2c",
    "type": "dataset"
   },
   {
    "asset": "SZLHOLDINGS/energy-attested-runs",
-   "hub_revision": "543991bc0476c4325bf44bf701125ee6f0e269ae",
+   "hub_revision": "efd4d154cc93f7592747b1229798683121320a99",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/estate-graph",
+   "hub_revision": "422a2a85fa8365fb353e77a8066d8e1034344e70",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/estate-knowledge-corpus-v1",
+   "hub_revision": "7ed25aff040de67a9f2fca5c8eb4291643050b3a",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/estate-receipts-index",
+   "hub_revision": "b9121a61b81f8c7da0e657573f2d15fee853d53b",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/estate-release-cards",
+   "hub_revision": "167afbd9677953005ff3865f5ed7414174535f50",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/formula-proving-ground",
+   "hub_revision": "bb32273c3ecf2107b2fb8a8c0675c3b810500704",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/free-energy-reasoning-sft-v1",
+   "hub_revision": "43a663a5ac445de7e9947f225dc672d6efddba5c",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/frontier-54-runs",
+   "hub_revision": "eeda76583628162763ede9ad188ae340329b8d07",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/frontier-mix-v6-rebalanced",
+   "hub_revision": "17455afb719ba57a2d56a883242d6eac02cc19b9",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/frontier-rewards",
+   "hub_revision": "0812d8cf4be1f543fbc5b77f33ba399e0d62620e",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/governed-distill-4b-sft-v1",
+   "hub_revision": "5b7c4bc8918acc0cf31187149311f9520944f355",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/governed-distill-4b-sft-v2",
+   "hub_revision": "2c98faa46d62532fe84d3097809b0350611224fa",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/governed-distill-4b-sft-v3",
+   "hub_revision": "0346e8b4391d85d016f0a9c5e57bd9af0d5fa683",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/governed-distill-4b-sft-v3-topup",
+   "hub_revision": "e9152cefd9e26b81ad801e77bdd70aea81ce16a0",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/governed-distill-sft-v1",
+   "hub_revision": "6821501faf8e6fc012c7e4cf3db777f4ff17ed5e",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/governed-grounded-sft-v1",
+   "hub_revision": "b74137fdfc610e662be70d1f839d7e2f5804a65e",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/governed-receipts-bench",
+   "hub_revision": "beb38c64287657a14030bcceb3c86299bf398468",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/high-value-systems-corpus-v1",
+   "hub_revision": "00065cb69a0e058911bf3dec8daa884b9363a9f3",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/k-verify-benchmark-v1",
+   "hub_revision": "72a0793b0e588eed30f0f3a2c10dadbd6e0b3e40",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/kamachikuna",
+   "hub_revision": "be1966a8b0134857f96aa808522755dbfaebd1e8",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/kernel-receipt-regression-attn-maskmod-blockkv-v1",
+   "hub_revision": "2d9b7ba5b6de1fe8d2a455fb62bc2fe7f0cd1a6b",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/khipu-heritage-eval-v1",
+   "hub_revision": "6fd89d5b095e884392384ef50b3385ec8bca2476",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/khipu-scholar-eval-v1",
+   "hub_revision": "51035daf83d2940d7b13bf068438deeab5a9c5d1",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/khipu-scholars-sft-v2",
+   "hub_revision": "c17d572a52d7dc3ccee22692eae94580f3a862f4",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/khipu-structure-eval-v1",
+   "hub_revision": "337bb2cb30b86334444454a5380d874fb7e4d2b2",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/khipu-structure-sft-v1",
+   "hub_revision": "a16c43a7241052cf8400acc246c7e7a74b1deae0",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/khipu-structure-sft-v2",
+   "hub_revision": "94d0e2e374c9f17c706f63d6d9a7874e9511af4d",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/khipu-v2-abstention-curriculum",
+   "hub_revision": "fb5e20558efb1acefaa99882f1dd06f572afdbff",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/khipu-yachay-research-v0",
+   "hub_revision": "e988cba57745034d8a649848e4f7d5ea5ffbed16",
    "type": "dataset"
   },
   {
    "asset": "SZLHOLDINGS/killinchu-osint-corpus",
-   "hub_revision": "562e4fdfb1cb0eb4fbbc3d879c1466d60bea493b",
+   "hub_revision": "5d1ec3560dfabc68695b3a7787a0efa23e2a3ff9",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/killinchu-osint-sft-api-v1",
+   "hub_revision": "58d5e6f9f8483c310d044b6f213aa2ca84d37f6e",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/lean-invariants-sft-v1",
+   "hub_revision": "cba1f2491b260f89fbefb66a6c156a4a17612f65",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/lean-math-sft-v1",
+   "hub_revision": "b99bf84075f800a1e2f1886d1d005a90a2854e6d",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/lean-math-sft-v2",
+   "hub_revision": "b7759146d022b820afda07610c416700ed12cdda",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/lean-proof-corpus-v1",
+   "hub_revision": "47fba7fae1bcfb0f6e2bbf0b3164083a2c0387c3",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/lean-proofs-v1",
+   "hub_revision": "cd04f78ae49ce03bcf7525015f7195b92f58a6df",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/lean-theorem-tree",
+   "hub_revision": "e4a8e7e8c0cf0cf31fbcad586d7bf948549720f3",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/lutar-axioms-sft-v1",
+   "hub_revision": "1de7468a9dcf867201ef1dd6f62634e0d19126c9",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/materials-frontier-sft-v1",
+   "hub_revision": "766b0677916cd4b1eba48b76cc5ba11dd435c437",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/measurement-honesty-v1",
+   "hub_revision": "4abc378853083e4a6f153fca8e2373a8ad2e47cd",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/mesh-liveness",
+   "hub_revision": "d7e1df0dd77089a30963b50e7c7c053eb1ce7cc7",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/model-bom",
+   "hub_revision": "44d954c13c8125b338c32acdc681e37c859cb985",
    "type": "dataset"
   },
   {
    "asset": "SZLHOLDINGS/model-eval-receipts",
-   "hub_revision": "85955a5ad97fb0ceed32c5a8638bc76214ebf65a",
+   "hub_revision": "63a18b4484909ab0f015a1ab278c8c2d9e5d2c19",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/muhu-methodology-sft-v2",
+   "hub_revision": "fb0645d89d5b82042f1aa6db27c18cba5c5beb41",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/muhu-methodology-sft-v3",
+   "hub_revision": "93d9c4a66aa707712448039b4e5c6aab6e305cd7",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/oac-clinical-transport-observability-synthetic",
+   "hub_revision": "f3cb4db78a4c1fd087ec2805d051c83a00a42c06",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/ouroboros-arxiv-preprint",
+   "hub_revision": "b33513396d436246d89f817756a794af2b5ca90c",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/papers-sft-v1",
+   "hub_revision": "77d689958794926c9e0f06785407501716e22589",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/physics-bench-micro",
+   "hub_revision": "7dbfa5450c017335171598d225cd4ae465adafcf",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/physics-curriculum-train",
+   "hub_revision": "ff44df761e7e173f9ec552334bbb4f74b1935e2d",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/physics-tutor-sft-api-v1",
+   "hub_revision": "8fa96571d649b3536065469dffafb73e01332e65",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/prime-principle",
+   "hub_revision": "8c54288220ced62c356c24e98505e29d019cb4f0",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/provenance-native-corpus-v1",
+   "hub_revision": "f7383605b2a09dba61a729b7d88eff2e71e6859e",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/quant-curriculum-v1",
+   "hub_revision": "94122c4f2fc3945272689e50d461684365a3849e",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/rag-corpus-v1",
+   "hub_revision": "36ff4307279422617f3e2df4eae05c27ee24ab09",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/rag-corpus-v2",
+   "hub_revision": "973cd036913e8d2c86dfa8847c9f79d5e40da5dd",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/readiness-runs",
+   "hub_revision": "6bb089476b41e3967315d77726954dd26c5ef7eb",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/reasoning-puzzles-sft-v1",
+   "hub_revision": "1119e205acbae6b0fc517af92fc5aab1048542ec",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/receipted-unsloth",
+   "hub_revision": "62f30786a116585de4c5c72376d4b276c8498c2f",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/release-assets",
+   "hub_revision": "08954d76a3a1fc7a3765d3cd21cb5afcfa11a5f5",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/ring-curriculum-v1",
+   "hub_revision": "90a11c05139cd7dab42e1a9e7fd0b7081c13d87d",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/ring-curriculum-v2",
+   "hub_revision": "a8885f12930d1c000a9cb616ad165228b56ba1a7",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/ring-curriculum-v3",
+   "hub_revision": "8c9c455355e5817ede32e89053db71dc6a86fb4b",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/ring-ouro-curriculum-v1",
+   "hub_revision": "ef641e35c62a7870e2ec8229193da927656c1d21",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/sorry-discharge-challenges-v1",
+   "hub_revision": "c9b29dffb9fe595e2f673bb66ec8052049c53260",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/specialized-domains-corpus-v1",
+   "hub_revision": "698c46ea8a51371b84f4af9fe2d68a8639dd2d49",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/stack400-runs",
+   "hub_revision": "c9e9c53941d704cb1d0b2a46bdf8ace5f9ca8467",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-1-doctrine-sft",
+   "hub_revision": "6a2832cf893b267db78c017a084271a00a1f393e",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-agentic-reflex-v1",
+   "hub_revision": "3e01b8983e7bd1a9a9c1b5f3d67c2ffbbcabc641",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-artifacts",
+   "hub_revision": "25ed7254e583894df1c70d7dadd912ff45cd8731",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-distill-abstention-v1",
+   "hub_revision": "b76fdaad0c8b0a3a5f3a876d2b433c5f1261535c",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-distill-abstention-v1-sft",
+   "hub_revision": "c244e3d4316ab880f84dd697cd6489f4a0dc9f72",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-distill-abstention-v2-sft",
+   "hub_revision": "2e4bb53373076272c8cbbcdba79b7cfcabdd8e97",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-estate-graph",
+   "hub_revision": "8fbc4cbe5812cccfeea504c2f11c71bff90b62fc",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-frontier-covenant",
+   "hub_revision": "fd636b5c40f91735ab980f4083305aab96e5827b",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-frontier-evaluation-receipts",
+   "hub_revision": "adc65b724562cc1fe64072ecb1ffcaf352370807",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-frontier-sft-mix-v2",
+   "hub_revision": "64159df179f544d457cf062267349bd79be66aec",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-frontier-sft-mix-v3",
+   "hub_revision": "4763290428d0740595b5973259859e93a9c264c1",
    "type": "dataset"
   },
   {
    "asset": "SZLHOLDINGS/szl-lake",
-   "hub_revision": "2d28c5205e986b9d58f706413ef9474c906dc79a",
+   "hub_revision": "4edaa668eff0d9bc8b9ca2952acc0ab65d3c00dd",
    "type": "dataset"
   },
   {
+   "asset": "SZLHOLDINGS/szl-marketing-factbase",
+   "hub_revision": "51a7b1a6581cf276694c50a03dad4d23a9f9784d",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-papers-sft-v1",
+   "hub_revision": "3029b7a448c157d564651fb6d2c23f47abd4b79f",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-quant-abstention-sft-v1",
+   "hub_revision": "b4cd75905c3499217b9ee4c4edd5a9a20e849ba3",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-quant-sft-v1",
+   "hub_revision": "15988380058570085831b6f7b11b0c2de300bcfc",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-science-forum-corpus",
+   "hub_revision": "2b845300dc0108c49925ed8df2de04c9e5dc3357",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-second-brain-frontier-candidates",
+   "hub_revision": "b7a059b52c8e3f9871cbaf21609531416ed27e27",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-second-brain-holo-card",
+   "hub_revision": "d3bbf7a92bc9b84031239a328f76e7c09f17f9d3",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-second-brain-inrepo",
+   "hub_revision": "88e21807dfe9cc9dffc363236192e8327b66085c",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-skills-ci-evidence",
+   "hub_revision": "f032f53585e7be9b51877e734d503a5fa8512b69",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-training-receipts",
+   "hub_revision": "616994dbdbc8267ab346ed66d2b7c4f5322b2e03",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-x402-seller-card",
+   "hub_revision": "ec36a69fe756713f624174e55e4efbbbd5d923bb",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/thesis-corpus-v18",
+   "hub_revision": "259d1adae7714d50f0168fc95f453b5bdec3d0ca",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/thesis-formula-index",
+   "hub_revision": "27a990b12749d192254e8d27928bd9aca07a8ad2",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/thesis-v18-formal-verification",
+   "hub_revision": "4b3bcbac0c526048c679defb3e38ecd907a6dcb8",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/training-ledger",
+   "hub_revision": "8d500e695dceac06d7bf003f1a58b652309d3cba",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/uds-bundles-v1",
+   "hub_revision": "f549be40ce1dde055f1c4a68c62af1b38393bd6d",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/uds-governance-receipts",
+   "hub_revision": "0fa284f1e809b48008d7043a7cdc89a79a9dbf83",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/uds-spans-receipts",
+   "hub_revision": "135a20839c8d6105e7669c3c022dd0a785920ecf",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/unified-corpus-v2",
+   "hub_revision": "cab11a77fc42acd256195714f81a4df689edb4d7",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/verticals-sft-v1",
+   "hub_revision": "8a4aed1584801da3d8e488781d9485808c6e84fd",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/vgl-repro-cd-20261116",
+   "hub_revision": "bbee8fd41e3d8a2a1f04e07ba5014890b860d8b6",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/vgl-repro-ga-20261116",
+   "hub_revision": "1a213010e3ab0290a9ac19cc70902ae536e009ea",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/vgl-sft-certified-puzzles-v1",
+   "hub_revision": "415adcd5efe4d381ca669944c4e02543603dff3c",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/vgl-sweep-cd-20261116",
+   "hub_revision": "4735d1149e78b191d04714b12dca736102cb2d30",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/vgl-sweep-ga-20261116",
+   "hub_revision": "e994e2d1f51a060af77725e736d0f30f0f4d818e",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/vgl-triang-20261116",
+   "hub_revision": "64f6d5f857e261d2d8fc04a4225c4b2a96865252",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/why-we-lead",
+   "hub_revision": "eaa642d54de163065337e333ecfb00fa8b760c26",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/wink-observatory-data",
+   "hub_revision": "5059b22f7f50a80f1e0f4fc8d85ee3dd44084239",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/world-science-sft-api-v1",
+   "hub_revision": "37366014916a98dadeba5fdf009d8cd27c3baac7",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/world-science-sft-v1",
+   "hub_revision": "d65730c95bed0cec56d05a3b08827eb25cfb2521",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/yuyay-v3-axis-labels-v1",
+   "hub_revision": "988526bfab672f34410756ba2eaec3a2a921d910",
+   "type": "dataset"
+  },
+  {
+   "asset": "SZLHOLDINGS/YARQA-ATTN",
+   "hub_revision": "8db034c7b82e3d71a74a66ca4b493ff601c315b3",
+   "type": "kernel"
+  },
+  {
+   "asset": "SZLHOLDINGS/governed-inference-meter",
+   "hub_revision": "a243679d1428bd9e75028e16674eb6399a52236e",
+   "type": "kernel"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-block-kv",
+   "hub_revision": "8a9ed80a88dcb5891e313b880d559ddf549d27d3",
+   "type": "kernel"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-blocked",
+   "hub_revision": "5d1908a10140319fc3574ba4336cf1a072c4f07a",
+   "type": "kernel"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-formulas",
+   "hub_revision": "520b0ac5cfdb1f7236c391bb91828bb3b0e0a5ef",
+   "type": "kernel"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-governed-norm",
+   "hub_revision": "f218bbfaf0cfcc2a3225d6269210f3a4441b7195",
+   "type": "kernel"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-govsign",
+   "hub_revision": "32f8f05ba9e8dbc164deee5ec964196854f2838b",
+   "type": "kernel"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-invariants",
+   "hub_revision": "cd92ead33d89a05634b7e22c0756e96f3a3282be",
+   "type": "kernel"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-kernels",
+   "hub_revision": "f3933d09f1b202c82e1f693eeef82e66f2bf0be2",
+   "type": "kernel"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-lambda-gate",
+   "hub_revision": "d83a94a5168518a02670a15c0053dcd919ef02c7",
+   "type": "kernel"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-maskmod",
+   "hub_revision": "557cfefd91b0d52ddaa0f6e17bb9cc4065b374d4",
+   "type": "kernel"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-ouroboros",
+   "hub_revision": "4648aae26c0fc5052e9f2a3860421573e36b9c90",
+   "type": "kernel"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-provctl",
+   "hub_revision": "12a332647650a4f64bcfe8ec45a0d85bfc3ac8e7",
+   "type": "kernel"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-receipt-attn",
+   "hub_revision": "8d593934dda2e3939d2de181adf19ffbe0775813",
+   "type": "kernel"
+  },
+  {
+   "asset": "SZLHOLDINGS/A11OY-MINI",
+   "hub_revision": "d5b973129e39317cc0070d033041aa0248068526",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/ChaskaLLM",
+   "hub_revision": "3a818f145515e6047ca1b4f1b6ad67295d3eb794",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/KHIPU-R2",
+   "hub_revision": "dfe63caa7f249b902d3afba3a733c47dacde4246",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/KHIPU-R2-estate-sft-v1",
+   "hub_revision": "3fe9a2bba7aeb01962936dd2c2c3c445c5523768",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/MiniEmbed-Nano",
+   "hub_revision": "857bd15b672f126bd182c5b41a2ec20b5a869039",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/Moons-Nano",
+   "hub_revision": "877bb7c877361fd45a79e5863bd97fe6ba80cecc",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/Nemotron-Mini-4B-Instruct-st",
+   "hub_revision": "23c0542f84bcf21d9baa5b27034f440b288f77f6",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/ReceiptAgent-Nano",
+   "hub_revision": "195b64b37424a24e0ad93dfc125a7adf2d2d3127",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Acoustic-Governance-1.7B",
+   "hub_revision": "2d728bcc47093e4cf40818a2e09a26e90da7102f",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Creative-1.7B",
+   "hub_revision": "2199db8fd9e7b36588b3d1ac13072b9eb5bfd82d",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Doctrine-Abstain-1.7B",
+   "hub_revision": "9faf6af238aa664cefe604e7d9d517695c00d5bd",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent",
+   "hub_revision": "4d724506d1dcd17f71012318f508e73e21bcdd27",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent-GGUF",
+   "hub_revision": "d17491e0fbbc3a03db9a24172ee462ef3be53b62",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent-estate-sft-v1",
+   "hub_revision": "e7a1f58153f63301758c2594e8c5a25d4e04e9f5",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Khipu-1.5B",
+   "hub_revision": "b301d307cb8d2d9263c3a39a1588d5d783101903",
+   "type": "model"
+  },
+  {
    "asset": "SZLHOLDINGS/SZL-Khipu-1.5B-GGUF",
-   "hub_revision": "bc853b7b3111567aaa5ba87b89530258d69ccc3b",
+   "hub_revision": "1597727ac6541a8c2f9c8b795db39f2bf58a6ad0",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Khipu-1.5B-abstain",
+   "hub_revision": "425f8bc25fae9656ee5a216f8d66cdf9bace1598",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Khipu-1.5B-estate-sft-v1",
+   "hub_revision": "8839a74c0747048dc630112ebb0f8f37b1002986",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Khipu-1.5B-sft-v2",
+   "hub_revision": "08c964aedbf9fdf9d7a8572bb54fa2ed86e79898",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Lean-Invariants-1.7B",
+   "hub_revision": "d70068f0fa4ac627b5da236c8bef447947730100",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Math-Honesty-1.7B",
+   "hub_revision": "9e078769dd8371a2c2f840c5151d4dfd61d31a34",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Measurement-Honesty-1.7B",
+   "hub_revision": "eaac0991a9de94b6af22b4bd14261628508ac5a8",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-MiniEmbed-0.8B",
+   "hub_revision": "4ce7287e781faae284499383529087aa5392ef24",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Nemotron-Mini-4B-Doctrine-v1",
+   "hub_revision": "baca325059d8e303aa6b4e117f57d9d938d185c3",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-DPO-v1",
+   "hub_revision": "4cf74e26c953b170e19cdd905a94cec7dc28e44c",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-DPO-v2",
+   "hub_revision": "cd45a86c66d45f2fcc6c7a19cc4b8f3679632ed9",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-v1",
+   "hub_revision": "d68be15ec68a03b9d0d4c94d0a1d1f81ccf47a55",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-v3",
+   "hub_revision": "5482d018d0ea0621a0d7022c779225d8a5b2fb25",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Ouroboros-Auditor-1.7B",
+   "hub_revision": "94ad41bf8ce0085c03a231fe97731fd2fe5cbcff",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Paper-Reader-1.7B",
+   "hub_revision": "8a7cc4df233695854dbc2c03a0d9338a99ba981a",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Puzzle-Reasoner-1.7B",
+   "hub_revision": "5a0bebb0639112e814a9d659c3594332e1bf782a",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Quant-Research-1.7B",
+   "hub_revision": "7fce6d3e71120fc605fc1323f9e1062536ddbbc2",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Qwen2.5-7B-Instruct-GGUF",
+   "hub_revision": "9e4489587b403b3d10c5983601a6314130fc325d",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-ScienceQA-1.7B",
+   "hub_revision": "02e491bc5aeb0d06cc76ec428fa392080d5546e2",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/SZL-Triage-0.8B",
+   "hub_revision": "7e7985a899ed7a24d5c45461f97a198d8dd62395",
    "type": "model"
   },
   {
    "asset": "SZLHOLDINGS/SZLHOLDINGS",
-   "hub_revision": "589364cc40259c497045c30869999727d5cd7a65",
+   "hub_revision": "1d19eb3124f6ebcca633b67547c91ce96759c856",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/TinyKhipu-Nano",
+   "hub_revision": "6dc0176a41f205752b43335354a582a2a3316ac7",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/WILLAY",
+   "hub_revision": "98ff5eac862ebccf4a89f1733752d0c248e3158c",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/WILLAY-estate-sft-v1",
+   "hub_revision": "7f4d668b1e31b1ae25567130533588144e986450",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/YARQA-ATTN",
+   "hub_revision": "c3bcc99bf2cde4e06a8b639d9995a8690b5426d8",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/a11oy-code-r1-candidate",
+   "hub_revision": "3043f9c0fe514dc85f71d8652823777823ea2a47",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/a11oy-r1",
+   "hub_revision": "42611b38a4c2fc59588badc1ff8a7c2a5b086815",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/a11oy-r2",
+   "hub_revision": "d09e0f0cf1886ef7e83aab043e3b299aaaa331b1",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/a11oy-v19-substrate",
+   "hub_revision": "0cd5607c9763ed5012563f9cc693412a7300f463",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/anatomy-tutor-r1",
+   "hub_revision": "abbd8ff28e59775eb8971803448f8832001d5468",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/brain-navigator-r2",
+   "hub_revision": "601891917c9fa145b03462cac525a16bc3c5ac05",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/brain-navigator-r2-GGUF",
+   "hub_revision": "2e71f9eec524085a578c6539a8438e333ec09f68",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/chaski",
+   "hub_revision": "322ee2be3f56c981472891611eceb25e7973ca23",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/chaski-5050",
+   "hub_revision": "5aaefa98bd489f9ba38156d5f7591f686e5f6f0e",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/chaski-5050-GGUF",
+   "hub_revision": "af67067a2ad76ad6c1e747dc5c51033755f59f18",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/chaski-GGUF",
+   "hub_revision": "e1eb39de06226f0703e6e1ced50e535395185479",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/chaski-r2",
+   "hub_revision": "481ac292bca2bead2dfb1907f357a4250dca3e18",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/chaski-r2-GGUF",
+   "hub_revision": "9f599d732829f6e9567e1130dcd0f2659e8be8dd",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/chaski-r4",
+   "hub_revision": "58bfaebe53815b53de64be611bd4a350eebe47c0",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/cosmos",
+   "hub_revision": "d4f00c78b7d90efc4849232936f354f46b75f3df",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/cosmos3-nano-vlm-forge-run2",
+   "hub_revision": "3fd97403d4c95ece2bed85888a4bd4419038ea05",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/counsel-r1",
+   "hub_revision": "7e9fcdedbd9cea46925825f45d4d6442d26249ab",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/counsel-r2",
+   "hub_revision": "b436eb22044b6317ebafa70ead74632dd2d7d865",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/energy-attest-holo",
+   "hub_revision": "b82be7eeed8ced84be681128b8ee706e99e5fbe5",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/evidence-studio",
+   "hub_revision": "ebc60fe05feb06b8bcbe5426ec48c24bb3b30fca",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/finance-r1",
+   "hub_revision": "4c52cef2479a8e3f384ac5eaa25a6e7f235588c9",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/finance-r2",
+   "hub_revision": "90e1d9858d4bd18cfb15855c4fcb52d015aa68b6",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/frontier-bench",
+   "hub_revision": "24604150f2c65728ba27c6a2aaff0fe40bd554b4",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/governed-inference-meter",
+   "hub_revision": "f2c4821d61a75da8b3753d30e1ed3cb59ddda97a",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/governed-norm-holo",
+   "hub_revision": "a65609c56f1903d0ab547c151a044808e896cc1e",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/hatun-mcp",
+   "hub_revision": "78257d40416b5df184bd8dfcaf72fe20e22f2ad6",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/khipu-abstain-retrain-1.5b-r2",
+   "hub_revision": "551188638cd443e8bea27171773dcfb70d8b7733",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/khipu-abstain-retrain-1.5b-r2-GGUF",
+   "hub_revision": "4314ea7852072f0af0142d1a577353bcc1840fd7",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/khipu-lab",
+   "hub_revision": "1e05ff26dd3f83b75add44e9f2b33b13b2552838",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/khipu-r3",
+   "hub_revision": "c38ef683c32b591f974899478fa35291d3ba5d10",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/khipu-r3-GGUF",
+   "hub_revision": "f0616b87545fa3b7b7cbb54a9690eb9a26012d4f",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/killinchu-r1",
+   "hub_revision": "84d1b718cda9189761018ad0323a41b660bafb1b",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/killinchu-r2",
+   "hub_revision": "93beb5b7d41a6a83029044de477e804ccb211949",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/kimi-estate-ops",
+   "hub_revision": "67213843a3d839c18648f0f7b30be29e61320452",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/lambda-gate-holo",
+   "hub_revision": "cfc39d06e36daca222c99e2a3f7362ddc0947080",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/lyte-lattice",
+   "hub_revision": "3db0e5bb2e65e373735c115b3e94264d60c099a6",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/lyte-r1",
+   "hub_revision": "234d70eb17f671057b499297fbf16c6bc4ba21d3",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/lyte-r2",
+   "hub_revision": "0cf6c3fca86b98d93915f88be39971f2f88ac674",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/lyte-services",
+   "hub_revision": "354db5d8a80ca889787729a6c8c71c26edb74fca",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/nemotron-evolved-r1-lora",
+   "hub_revision": "24a4009bc9f0ec4a5b96472a2080f3726c392236",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/oac-ops-health-v2",
+   "hub_revision": "01928dbd94c8d79ea603b4c403425e692a66aaa9",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/oac-system-health-v1",
+   "hub_revision": "b7e9d8ba003eeb9be1fb4c288164f8cb0d5d4407",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/receipt-chain-live",
+   "hub_revision": "184b3bed9952cfe13a4b1029104ff9d644222ddd",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/retrieval-bench",
+   "hub_revision": "0a93a2815af2fb6f115446bb2381da5958f93da0",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-axiom-invariants-r2",
+   "hub_revision": "9fe8508e5becd5735ec4b9f73d7b3b2acf5ead49",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-best-khipu-r4",
+   "hub_revision": "2281f0d8222cbb8fb629cc9e11afaf4b89509932",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-chaski-frontier-4b-narrow1",
+   "hub_revision": "6430ed11263f763a4c2f6183e1c6b1bb33c9bd64",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-chaski-frontier-4b-op1",
+   "hub_revision": "214af44ff84782587b920095514d62234044050e",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-narrow1",
+   "hub_revision": "fdaccd5930f1d1c978fa955dd3bc6284d2033c23",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r19",
+   "hub_revision": "8c9be4e1d2004d46b05c742692dd82b9e4c45212",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r34",
+   "hub_revision": "def1ef82b2aa9d7420e7ec6f36fd2707ab8ad609",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r35",
+   "hub_revision": "af6f5526d50cd6060c58c1bc704f4f8689c56928",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r35cei",
+   "hub_revision": "15b2f205c7828d34c97d29d9b4e3f362b04b9279",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r36",
+   "hub_revision": "62ca49347cacd914a37521b5d7d2af2983134245",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r37opc",
+   "hub_revision": "ce8112bdf6ea04b16a466c4b799138682126766a",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r38rs",
+   "hub_revision": "535e986038caa990a300de96c9bfc1309029f793",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r39",
+   "hub_revision": "e52c139c9ab24801e23d8aaafe4185da450b2c2e",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r39dpo",
+   "hub_revision": "4eed43b71e0d6a0f02fa0b4da08b8a9c01a8825a",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r40",
+   "hub_revision": "48e03c4c9072b8536c336303d800a0809751c1df",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r9",
+   "hub_revision": "4baec4f3dfc8e1fd24bc4d3af026689761aab092",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-chaski-r4-mix1",
+   "hub_revision": "6fbbf5ad9629716e8fe4bd956c2d474e61d407ea",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-flagship54-v2",
+   "hub_revision": "82829c367c72f571978aac13a31233702e5bec19",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-flagship55-v2",
+   "hub_revision": "d7de4a99a47ad4e437a0de0ddf6278f4a56b9e96",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-frontier-9b-champion-r20shrink25-lora",
+   "hub_revision": "80e4112b22ed16a8afa780aa80111cfc85b523ba",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-frontier-r33-challenger-lora",
+   "hub_revision": "bc1695c8fae7549487ffe6194dfc6b9934ea2250",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-frontier-r37opc-challenger-lora",
+   "hub_revision": "80767a02445191d3186174af3fdcdab9b8175891",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-governed-distill-27b-qlora-r1",
+   "hub_revision": "57fbdeb28458258bb6a0dca340bc44e13b516b0b",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-khipu-scholar-4b-v2",
+   "hub_revision": "eb5b26b36331887fae06bcac3c16ef46527e7332",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-ring-serve-llama1",
+   "hub_revision": "5921378b40a9214c56842b8109d7ebcf44e638f9",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-ring-serve-mistral1",
+   "hub_revision": "6455f1fcec7d6b4f6a03c3be635b26436e68a374",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-ring-v1",
+   "hub_revision": "1654747762ef387b17aa6e9e905b3213fab10a4f",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-ring-v1b",
+   "hub_revision": "4cd9ce4bbb0062d161b540c2c99ae72ab6539bf2",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-ring-v2",
+   "hub_revision": "9cb9136cc613527868413b8e31b1c47992f3b83e",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-ring-v3",
+   "hub_revision": "ce30d04cd73c54736f5ae44188e31b2c58f7aaeb",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/salad-x402-frontier-v1",
+   "hub_revision": "a9d5b3e52e4a5e6a9db741a51b34f2c6c6d3832f",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/sda",
+   "hub_revision": "b6ce55ee2fe38344df4addb4737e282db4cb0dc1",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/sentra-r1",
+   "hub_revision": "c9459b9af475360a6137e1b1d5adce6b6666ba52",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/sentra-r2",
+   "hub_revision": "6a3d47cf3087e907462af1471833083cec7b8531",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/storage-quota-probe-retired",
+   "hub_revision": "5cf97bda02ba86cc1a4652f04dad510312d34cec",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-block-kv",
+   "hub_revision": "090fdc65c01cd72d40c6f3b6bf5aeaaef2e94618",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-blocked",
+   "hub_revision": "6e59b8a74026b6d910f97ded94240a99add19c4e",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-cram",
+   "hub_revision": "0b521d94c3a65733922cc38b896ea23c73698ecc",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-energy-attest",
+   "hub_revision": "d41f50341f517a64e8b45266ba0c457620c2910d",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-experiments",
+   "hub_revision": "f8e8b24aa82a336b3694bf5703353fe1b77deda6",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-formulas",
+   "hub_revision": "03bea298820d161de5502f737d9123cadce1f91b",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-governed-norm",
+   "hub_revision": "c2427641a1b4d34d2e975bbaa0b0e265bede3352",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-govsign",
+   "hub_revision": "95a6d2a31422844feae383613b834de2dee66658",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-infra-bins",
+   "hub_revision": "61e0f925a4d77276a5a16811ab3eadbe3a09c44b",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-invariants",
+   "hub_revision": "708fb3269f09b272d9de4366c4405933f432ef8b",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-kernels",
+   "hub_revision": "7d9b33272e134769e45d570cdbac742addfac4a1",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-kernels-live",
+   "hub_revision": "9472616014f84ed04f0f9f066e695a66d34ee0c2",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-khipu",
+   "hub_revision": "c16ce09078a43c0e71a5b0433e96b88b3eae52ee",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-khipu-kernels",
+   "hub_revision": "3cd02574b9f63d295b833d04d23ecf7dda469a25",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-lambda-gate",
+   "hub_revision": "d9ebc4dccda25a2f7b3cffcdcb8b940ba33d82f5",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-maskmod",
+   "hub_revision": "dbf80c5f51c9cede332a69f6817ebcb8df0c03b4",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-nemo",
+   "hub_revision": "d40502e24b93198e77acae4808acaa9287898512",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-ouroboros",
+   "hub_revision": "feddae344bc061dc85bb62b8be8da471551ed9d8",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-provctl",
+   "hub_revision": "898ebea3b96d544903d6a25580eef2393d8700ef",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-provctl-live",
+   "hub_revision": "49e9c606bc24d79034524c2549e7e72840baad5c",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-real-estate",
+   "hub_revision": "f2a2cb6d4bdda5e469b226ca6b0d8fdcc5fc5bcc",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-receipt-attn",
+   "hub_revision": "b5ff52d43740415700fe4f269aab52f743fd6224",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-receiptagent-qwen25-1.5b-experimental-20261104",
+   "hub_revision": "acfeca1eeddea30427eaa3a321de0bb4218e63ab",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2",
+   "hub_revision": "b87024c09815f0af2358ed78b1774c79676b7f59",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2-merged",
+   "hub_revision": "412405f1b55d42d5362ec49678a324d35bd575a2",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2-merged-GGUF",
+   "hub_revision": "d4ccf1c78880c2422c610130d558e1968811a1cb",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3",
+   "hub_revision": "a36c37fbef489a330161a8982ae93cc55bee5ad4",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-GGUF",
+   "hub_revision": "7c6e46cbc34c42fd05aecb536094828e0059548b",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate",
+   "hub_revision": "0483c5f8a25771d48ccf9da802f8e0e5e66da293",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-nemo-candidate",
+   "hub_revision": "1c8a01eb4615d8664ba9e9cd7b9546646c59dbb3",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-sovereign-os",
+   "hub_revision": "5de78b08ab349252cffb69c567e7607f37628539",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-specdecode",
+   "hub_revision": "cced396d2500ffc1afa0351c981a391d23f6de55",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-train-puzzles-7b-v1",
+   "hub_revision": "56e799f59a8f5cfb0ea5b24e8c9b254bc05ad6af",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-triage-qwen3.5-0.8b-lora",
+   "hub_revision": "29fb8fec11052568ee2b633cf0b07885ee4bb346",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-triage-qwen3.5-0.8b-lora-study5",
+   "hub_revision": "072f51c86634b73230929260d2dc35fb88770b8f",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/terra-r1",
+   "hub_revision": "c7692fc873e8d711528b4a17d55cc5472737f4d6",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/terra-r2",
+   "hub_revision": "090ff96a7d523f237358b41b825379a23d580567",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/wave-logs",
+   "hub_revision": "7ec073980d7a7d3e5e70822426f81852bd9772c9",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/willay-r1",
+   "hub_revision": "08cb607e08ead6f1308db047b8801e971e60a1b4",
+   "type": "model"
+  },
+  {
+   "asset": "SZLHOLDINGS/willay-r1-GGUF",
+   "hub_revision": "ba0130576d1eaedd89b57af029e72e9c8ef94b62",
    "type": "model"
   },
   {
    "asset": "SZLHOLDINGS/a11oy",
-   "hub_revision": "a3488d8fa5aeee2135502e49921a6f4f6255b905",
+   "hub_revision": "3eef8dff03c635d5ba86b8e7c1066ffe875c8565",
    "type": "space"
   },
   {
@@ -47,17 +1587,17 @@
   },
   {
    "asset": "SZLHOLDINGS/amaru",
-   "hub_revision": "e21eb601a3c3d31cb25b0b3609da8430ea0e0c9e",
+   "hub_revision": "f5c37974902301833e7af3d62c08a889be90f3de",
    "type": "space"
   },
   {
    "asset": "SZLHOLDINGS/anatomy",
-   "hub_revision": "3e066629bf40fca5891576392d396733a3f471b2",
+   "hub_revision": "eb68f9cd06d12e83a0c65cfcee03b9534027313f",
    "type": "space"
   },
   {
    "asset": "SZLHOLDINGS/ayllu",
-   "hub_revision": "b1866ec57fa6ba81e217b04f7135e0ce890f969b",
+   "hub_revision": "3904d5e6e08043fa4eaf65af1ce35ccecba1882c",
    "type": "space"
   },
   {
@@ -68,6 +1608,16 @@
   {
    "asset": "SZLHOLDINGS/counsel-assurance",
    "hub_revision": "1bebe401ec889419aff0f8620260776213396257",
+   "type": "space"
+  },
+  {
+   "asset": "SZLHOLDINGS/curation-atlas",
+   "hub_revision": "d0bd11fe8a1730da8435729270ced8dc2b0e1bde",
+   "type": "space"
+  },
+  {
+   "asset": "SZLHOLDINGS/estate-holo",
+   "hub_revision": "a85fbf47e686f82e09c6f8e1f537a12a7da4b245",
    "type": "space"
   },
   {
@@ -87,7 +1637,7 @@
   },
   {
    "asset": "SZLHOLDINGS/khipu-hologram",
-   "hub_revision": "923a319e747420a263f5b3d3a7dedd507bf8b566",
+   "hub_revision": "bfcf139676e892622361172cf2a692cfd75c0d10",
    "type": "space"
   },
   {
@@ -112,7 +1662,12 @@
   },
   {
    "asset": "SZLHOLDINGS/living-anatomy",
-   "hub_revision": "87e09f3c7241b987d7413273fa72e1b4d31f5b4a",
+   "hub_revision": "e4bb615b2ab544c9b679631b5bcd00037ea62405",
+   "type": "space"
+  },
+  {
+   "asset": "SZLHOLDINGS/llm-router-live",
+   "hub_revision": "0d1d8076d72ce8c6241c070d5da221d6dbcc32fb",
    "type": "space"
   },
   {
@@ -151,8 +1706,28 @@
    "type": "space"
   },
   {
+   "asset": "SZLHOLDINGS/szl-bench-suite",
+   "hub_revision": "51bf751b12d7041e2c218a876499675b8e4877b2",
+   "type": "space"
+  },
+  {
    "asset": "SZLHOLDINGS/szl-brand-campaign",
-   "hub_revision": "8bd510df48401846ded799301ab0a78c35f1c6f9",
+   "hub_revision": "9ca71d0de1a2f95754a8cb54ae16485bd58408ec",
+   "type": "space"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-command-center",
+   "hub_revision": "028f2a4f5ebf27ab778506df4d787f0a48499609",
+   "type": "space"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-command-lab",
+   "hub_revision": "04a0eb722baa4ea473bf2615c414836b4bb876a7",
+   "type": "space"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-constellation",
+   "hub_revision": "7aeec45d003b37204d0eb06c6aa35bb949941ecd",
    "type": "space"
   },
   {
@@ -161,8 +1736,23 @@
    "type": "space"
   },
   {
+   "asset": "SZLHOLDINGS/szl-energy-hologram",
+   "hub_revision": "0f044566dde28e2ac0a750ef2491868f5dd16924",
+   "type": "space"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-forge-lab",
+   "hub_revision": "7f7ab25fad51e878585c171e6e91f8b01eeedbb3",
+   "type": "space"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-foundation-confirmation",
+   "hub_revision": "de415c681c1e88291ed58e1cf4ace76ee75c4228",
+   "type": "space"
+  },
+  {
    "asset": "SZLHOLDINGS/szl-frontier",
-   "hub_revision": "d20e3249d379152496a244fe57f10adf3ca7f223",
+   "hub_revision": "4173c3f87f6f31b90772d32008b5d679926e411c",
    "type": "space"
   },
   {
@@ -172,7 +1762,7 @@
   },
   {
    "asset": "SZLHOLDINGS/szl-khipu",
-   "hub_revision": "d8f7072f07cb92fdb8e7e1a77a8a1afce7694355",
+   "hub_revision": "f5ef8142f10cbedb3d2c25be55e5a358222b1a9f",
    "type": "space"
   },
   {
@@ -182,7 +1772,12 @@
   },
   {
    "asset": "SZLHOLDINGS/szl-marketing-1-1",
-   "hub_revision": "02c54054cb69254bbed9067adb0efe33219a9e0f",
+   "hub_revision": "48f91ab0ff72d47b44737e4c8cb73c26d3479f34",
+   "type": "space"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-model-inference-lab",
+   "hub_revision": "c0f33a499b1331b078ca82d95de76f169e8eebe8",
    "type": "space"
   },
   {
@@ -193,6 +1788,26 @@
   {
    "asset": "SZLHOLDINGS/szl-provenance-pitch",
    "hub_revision": "a6a86ac89991aa2afc129a599523fcf9f7fe0829",
+   "type": "space"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-receipt-constellation",
+   "hub_revision": "5acfd0407ab1b0256edee1bceff021fb1bab7bd3",
+   "type": "space"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-router-control",
+   "hub_revision": "37b5ee492ae1c6200f161386c25b2527efd6bb54",
+   "type": "space"
+  },
+  {
+   "asset": "SZLHOLDINGS/szl-science-gate-studio",
+   "hub_revision": "047ac08b6033de2201640fb556bb63355fffbdca",
+   "type": "space"
+  },
+  {
+   "asset": "SZLHOLDINGS/szlholdings-si",
+   "hub_revision": "d6eb0c6e3ccb506cadf46eee61890e73a5e9573a",
    "type": "space"
   },
   {
@@ -211,8 +1826,23 @@
    "type": "space"
   },
   {
+   "asset": "SZLHOLDINGS/training-ledger-explorer",
+   "hub_revision": "b0f7f56e887c07cbdeb5f0dce5b27abe00fb5d7f",
+   "type": "space"
+  },
+  {
+   "asset": "SZLHOLDINGS/truth-router",
+   "hub_revision": "bbdfc5b2a6bb510cbf452ea2a9d5cb93eeb4b02c",
+   "type": "space"
+  },
+  {
    "asset": "SZLHOLDINGS/vertical-services",
-   "hub_revision": "6f7dd46e298c485e25ba382a0bcec0dda52d1db2",
+   "hub_revision": "fa1f61727c7e13c06aba17ddbd6324ff5cfc5d8c",
+   "type": "space"
+  },
+  {
+   "asset": "SZLHOLDINGS/wink-observatory",
+   "hub_revision": "2f939e956e34cfa3f5fb3f507e36ba7f359f5cc9",
    "type": "space"
   },
   {
@@ -221,30 +1851,22 @@
    "type": "space"
   }
  ],
- "captured_at": "2026-12-14T19:51:44.448493+00:00",
+ "captured_at": "2026-12-15T03:45:22.369088+00:00",
  "counts": {
-  "bound": 18,
+  "bound": 66,
   "by_type": {
-   "dataset": 5,
-   "kernel": 0,
-   "model": 2,
-   "space": 37
+   "dataset": 142,
+   "kernel": 14,
+   "model": 159,
+   "space": 55
   },
   "metadata_unavailable": 0,
-  "not_bound": 26,
+  "not_bound": 304,
   "revision_unavailable": 0,
-  "source_path_missing": 29,
-  "total": 44
+  "source_path_missing": 316,
+  "total": 370
  },
  "private_assets": [
-  {
-   "asset": "SZLHOLDINGS/SZLHOLDINGS",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/a11oy-code-sft-v1",
-   "type": "dataset"
-  },
   {
    "asset": "SZLHOLDINGS/a11oy-pricing",
    "type": "dataset"
@@ -262,143 +1884,11 @@
    "type": "dataset"
   },
   {
-   "asset": "SZLHOLDINGS/absrl-reward-squad2-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/abstention-curriculum-v2",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/abstention-doctrine-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/acoustic-governance-sft-api-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/acoustic-governance-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/ai-mindmeld-study",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/alloy-sovereign-eval-runs",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/anatomy-alive-harness",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/anatomy-brain-datasets-corpus-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/ancient-math-reasoning-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/axiom-invariant-corpus-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/axiom-invariant-corpus-v2",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/axiom-invariants-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/axiom-invariants-sft-v2",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/brain-synthesized-corpus",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/canonical-formulas-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/certified-puzzles-frontier-bank-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/clinical-abstention-corpus-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/clinical-abstention-sft-api-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/clinical-abstention-sft-api-v2",
-   "type": "dataset"
-  },
-  {
    "asset": "SZLHOLDINGS/commander-bridge",
    "type": "dataset"
   },
   {
-   "asset": "SZLHOLDINGS/cookie-dpo-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/cram-sudoku-extreme",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/cram-sudoku-extreme-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/creativity-sft-api-v2",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/creativity-sft-v1",
-   "type": "dataset"
-  },
-  {
    "asset": "SZLHOLDINGS/distill-runs",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/doctrine-abstention-dpo-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/doctrine-abstention-dpo-v2",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/doctrine-corpus-v2",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/doctrine-v10-v11",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/estate-graph",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/estate-knowledge-corpus-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/estate-receipts-index",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/estate-release-cards",
    "type": "dataset"
   },
   {
@@ -407,18 +1897,6 @@
   },
   {
    "asset": "SZLHOLDINGS/flagship55-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/formula-proving-ground",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/free-energy-reasoning-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/frontier-54-runs",
    "type": "dataset"
   },
   {
@@ -434,15 +1912,7 @@
    "type": "dataset"
   },
   {
-   "asset": "SZLHOLDINGS/frontier-mix-v6-rebalanced",
-   "type": "dataset"
-  },
-  {
    "asset": "SZLHOLDINGS/frontier-negative-results-2026-12",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/frontier-rewards",
    "type": "dataset"
   },
   {
@@ -450,59 +1920,7 @@
    "type": "dataset"
   },
   {
-   "asset": "SZLHOLDINGS/governed-distill-4b-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/governed-distill-4b-sft-v2",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/governed-distill-4b-sft-v3",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/governed-distill-4b-sft-v3-topup",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/governed-distill-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/governed-grounded-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/governed-receipts-bench",
-   "type": "dataset"
-  },
-  {
    "asset": "SZLHOLDINGS/governed-sft-mix-v2",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/high-value-systems-corpus-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/k-verify-benchmark-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/kamachikuna",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/kernel-receipt-regression-attn-maskmod-blockkv-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/khipu-heritage-eval-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/khipu-scholar-eval-v1",
    "type": "dataset"
   },
   {
@@ -518,63 +1936,7 @@
    "type": "dataset"
   },
   {
-   "asset": "SZLHOLDINGS/khipu-scholars-sft-v2",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/khipu-structure-eval-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/khipu-structure-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/khipu-structure-sft-v2",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/khipu-v2-abstention-curriculum",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/khipu-yachay-research-v0",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/killinchu-osint-sft-api-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/lean-invariants-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/lean-math-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/lean-math-sft-v2",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/lean-proof-corpus-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/lean-proofs-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/lean-theorem-tree",
-   "type": "dataset"
-  },
-  {
    "asset": "SZLHOLDINGS/legacy-archive",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/lutar-axioms-sft-v1",
    "type": "dataset"
   },
   {
@@ -582,63 +1944,7 @@
    "type": "dataset"
   },
   {
-   "asset": "SZLHOLDINGS/materials-frontier-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/measurement-honesty-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/mesh-liveness",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/model-bom",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/muhu-methodology-sft-v2",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/muhu-methodology-sft-v3",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/oac-clinical-transport-observability-synthetic",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/ouroboros-arxiv-preprint",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/papers-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/physics-bench-micro",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/physics-curriculum-train",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/physics-tutor-sft-api-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/prime-principle",
-   "type": "dataset"
-  },
-  {
    "asset": "SZLHOLDINGS/proof-surface",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/provenance-native-corpus-v1",
    "type": "dataset"
   },
   {
@@ -646,51 +1952,7 @@
    "type": "dataset"
   },
   {
-   "asset": "SZLHOLDINGS/quant-curriculum-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/rag-corpus-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/rag-corpus-v2",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/readiness-runs",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/reasoning-puzzles-sft-v1",
-   "type": "dataset"
-  },
-  {
    "asset": "SZLHOLDINGS/receipt-of-doubt-math-unanswerables-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/receipted-unsloth",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/release-assets",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/ring-curriculum-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/ring-curriculum-v2",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/ring-curriculum-v3",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/ring-ouro-curriculum-v1",
    "type": "dataset"
   },
   {
@@ -698,43 +1960,7 @@
    "type": "dataset"
   },
   {
-   "asset": "SZLHOLDINGS/sorry-discharge-challenges-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/specialized-domains-corpus-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/stack400-runs",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-1-doctrine-sft",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-agentic-reflex-v1",
-   "type": "dataset"
-  },
-  {
    "asset": "SZLHOLDINGS/szl-armor-deterministic-null-fixtures",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-artifacts",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-distill-abstention-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-distill-abstention-v1-sft",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-distill-abstention-v2-sft",
    "type": "dataset"
   },
   {
@@ -746,23 +1972,11 @@
    "type": "dataset"
   },
   {
-   "asset": "SZLHOLDINGS/szl-estate-graph",
-   "type": "dataset"
-  },
-  {
    "asset": "SZLHOLDINGS/szl-eval-harness-contamination-fixtures",
    "type": "dataset"
   },
   {
    "asset": "SZLHOLDINGS/szl-evidence-schemas",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-frontier-covenant",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-frontier-evaluation-receipts",
    "type": "dataset"
   },
   {
@@ -774,19 +1988,7 @@
    "type": "dataset"
   },
   {
-   "asset": "SZLHOLDINGS/szl-frontier-sft-mix-v2",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-frontier-sft-mix-v3",
-   "type": "dataset"
-  },
-  {
    "asset": "SZLHOLDINGS/szl-frontier-sft-mix-v4",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-marketing-factbase",
    "type": "dataset"
   },
   {
@@ -798,47 +2000,7 @@
    "type": "dataset"
   },
   {
-   "asset": "SZLHOLDINGS/szl-papers-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-quant-abstention-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-quant-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-science-forum-corpus",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-second-brain-frontier-candidates",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-second-brain-holo-card",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-second-brain-inrepo",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-skills-ci-evidence",
-   "type": "dataset"
-  },
-  {
    "asset": "SZLHOLDINGS/szl-solvability-margins",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-training-receipts",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-x402-seller-card",
    "type": "dataset"
   },
   {
@@ -846,67 +2008,7 @@
    "type": "dataset"
   },
   {
-   "asset": "SZLHOLDINGS/thesis-corpus-v18",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/thesis-formula-index",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/thesis-v18-formal-verification",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/training-ledger",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/uds-bundles-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/uds-governance-receipts",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/uds-spans-receipts",
-   "type": "dataset"
-  },
-  {
    "asset": "SZLHOLDINGS/unified-corpus-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/unified-corpus-v2",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/verticals-sft-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/vgl-repro-cd-20261116",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/vgl-repro-ga-20261116",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/vgl-sft-certified-puzzles-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/vgl-sweep-cd-20261116",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/vgl-sweep-ga-20261116",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/vgl-triang-20261116",
    "type": "dataset"
   },
   {
@@ -914,259 +2016,15 @@
    "type": "dataset"
   },
   {
-   "asset": "SZLHOLDINGS/why-we-lead",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/wink-observatory-data",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/world-science-sft-api-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/world-science-sft-v1",
-   "type": "dataset"
-  },
-  {
    "asset": "SZLHOLDINGS/x402-protocol-sft-v1",
    "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/yuyay-v3-axis-labels-v1",
-   "type": "dataset"
-  },
-  {
-   "asset": "SZLHOLDINGS/YARQA-ATTN",
-   "type": "kernel"
-  },
-  {
-   "asset": "SZLHOLDINGS/governed-inference-meter",
-   "type": "kernel"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-block-kv",
-   "type": "kernel"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-blocked",
-   "type": "kernel"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-formulas",
-   "type": "kernel"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-governed-norm",
-   "type": "kernel"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-govsign",
-   "type": "kernel"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-invariants",
-   "type": "kernel"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-kernels",
-   "type": "kernel"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-lambda-gate",
-   "type": "kernel"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-maskmod",
-   "type": "kernel"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-ouroboros",
-   "type": "kernel"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-provctl",
-   "type": "kernel"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-receipt-attn",
-   "type": "kernel"
-  },
-  {
-   "asset": "SZLHOLDINGS/A11OY-MINI",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/ChaskaLLM",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/KHIPU-R2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/KHIPU-R2-estate-sft-v1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/MiniEmbed-Nano",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/Moons-Nano",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/Nemotron-Mini-4B-Instruct-st",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/ReceiptAgent-Nano",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Acoustic-Governance-1.7B",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Creative-1.7B",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Doctrine-Abstain-1.7B",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent-GGUF",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Forge-1.5B-ReceiptAgent-estate-sft-v1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Khipu-1.5B",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Khipu-1.5B-abstain",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Khipu-1.5B-estate-sft-v1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Khipu-1.5B-sft-v2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Lean-Invariants-1.7B",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Math-Honesty-1.7B",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Measurement-Honesty-1.7B",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-MiniEmbed-0.8B",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Nemotron-Mini-4B-Doctrine-v1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-DPO-v1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-DPO-v2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-v1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-v3",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Ouroboros-Auditor-1.7B",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Paper-Reader-1.7B",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Puzzle-Reasoner-1.7B",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Quant-Research-1.7B",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Qwen2.5-7B-Instruct-GGUF",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-ScienceQA-1.7B",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/SZL-Triage-0.8B",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/TinyKhipu-Nano",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/WILLAY",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/WILLAY-estate-sft-v1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/YARQA-ATTN",
-   "type": "model"
   },
   {
    "asset": "SZLHOLDINGS/a-11-oy.github.io",
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/a11oy-code-r1-candidate",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/a11oy-net",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/a11oy-r1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/a11oy-r2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/a11oy-v19-substrate",
    "type": "model"
   },
   {
@@ -1190,67 +2048,11 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/anatomy-tutor-r1",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/ayllu-hf-space",
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/brain-navigator-r2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/brain-navigator-r2-GGUF",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/chaski",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/chaski-5050",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/chaski-5050-GGUF",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/chaski-GGUF",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/chaski-r2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/chaski-r2-GGUF",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/chaski-r4",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/ci-witness-action",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/cosmos",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/cosmos3-nano-vlm-forge-run2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/counsel-r1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/counsel-r2",
    "type": "model"
   },
   {
@@ -1262,19 +2064,11 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/energy-attest-holo",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/estate-cards",
    "type": "model"
   },
   {
    "asset": "SZLHOLDINGS/evidence-doctrine",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/evidence-studio",
    "type": "model"
   },
   {
@@ -1286,19 +2080,7 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/finance-r1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/finance-r2",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/formal-ai-underwriting",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/frontier-bench",
    "type": "model"
   },
   {
@@ -1314,27 +2096,7 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/governed-inference-meter",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/governed-norm-holo",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/governed-receipt-spec",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/hatun-mcp",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/khipu-abstain-retrain-1.5b-r2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/khipu-abstain-retrain-1.5b-r2-GGUF",
    "type": "model"
   },
   {
@@ -1342,19 +2104,7 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/khipu-lab",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/khipu-pages",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/khipu-r3",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/khipu-r3-GGUF",
    "type": "model"
   },
   {
@@ -1363,22 +2113,6 @@
   },
   {
    "asset": "SZLHOLDINGS/khipu-x1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/killinchu-r1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/killinchu-r2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/kimi-estate-ops",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/lambda-gate-holo",
    "type": "model"
   },
   {
@@ -1398,35 +2132,7 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/lyte-lattice",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/lyte-r1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/lyte-r2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/lyte-services",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/memory-covenant-spec",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/nemotron-evolved-r1-lora",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/oac-ops-health-v2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/oac-system-health-v1",
    "type": "model"
   },
   {
@@ -1454,15 +2160,7 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/receipt-chain-live",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/registry-mirror",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/retrieval-bench",
    "type": "model"
   },
   {
@@ -1470,143 +2168,7 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/salad-axiom-invariants-r2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-best-khipu-r4",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-chaski-frontier-4b-narrow1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-chaski-frontier-4b-op1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-narrow1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r19",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r34",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r35",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r35cei",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r36",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r37opc",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r38rs",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r39",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r39dpo",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r40",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-chaski-frontier-9b-op1-r9",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-chaski-r4-mix1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-flagship54-v2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-flagship55-v2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-frontier-9b-champion-r20shrink25-lora",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-frontier-r33-challenger-lora",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-frontier-r37opc-challenger-lora",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-governed-distill-27b-qlora-r1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-khipu-scholar-4b-v2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-ring-serve-llama1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-ring-serve-mistral1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-ring-v1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-ring-v1b",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-ring-v2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-ring-v3",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/salad-x402-frontier-v1",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/scientific-evidence-gate",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/sda",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/sentra-r1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/sentra-r2",
    "type": "model"
   },
   {
@@ -1619,14 +2181,6 @@
   },
   {
    "asset": "SZLHOLDINGS/szl-asset-registry",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-block-kv",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-blocked",
    "type": "model"
   },
   {
@@ -1647,10 +2201,6 @@
   },
   {
    "asset": "SZLHOLDINGS/szl-cookbook",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-cram",
    "type": "model"
   },
   {
@@ -1678,10 +2228,6 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/szl-energy-attest",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/szl-energy-mcp",
    "type": "model"
   },
@@ -1702,10 +2248,6 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/szl-experiments",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/szl-fleet-overlay",
    "type": "model"
   },
@@ -1718,23 +2260,11 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/szl-formulas",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/szl-frontier-20261213",
    "type": "model"
   },
   {
    "asset": "SZLHOLDINGS/szl-gov",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-governed-norm",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-govsign",
    "type": "model"
   },
   {
@@ -1754,31 +2284,7 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/szl-infra-bins",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-invariants",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/szl-kernel-attest",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-kernels",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-kernels-live",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-khipu",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-khipu-kernels",
    "type": "model"
   },
   {
@@ -1786,15 +2292,7 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/szl-lambda-gate",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/szl-ledger",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-maskmod",
    "type": "model"
   },
   {
@@ -1803,10 +2301,6 @@
   },
   {
    "asset": "SZLHOLDINGS/szl-microscopy-pilot",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-nemo",
    "type": "model"
   },
   {
@@ -1819,10 +2313,6 @@
   },
   {
    "asset": "SZLHOLDINGS/szl-otel-mesh",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-ouroboros",
    "type": "model"
   },
   {
@@ -1842,14 +2332,6 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/szl-provctl",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-provctl-live",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/szl-quant",
    "type": "model"
   },
@@ -1862,47 +2344,7 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/szl-real-estate",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/szl-receipt",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-receipt-attn",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-receiptagent-qwen25-1.5b-experimental-20261104",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2-merged",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v2-merged-GGUF",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-GGUF",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-candidate",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-nemo-candidate",
    "type": "model"
   },
   {
@@ -1926,31 +2368,11 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/szl-sovereign-os",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-specdecode",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/szl-substrate",
    "type": "model"
   },
   {
    "asset": "SZLHOLDINGS/szl-telemetry",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-train-puzzles-7b-v1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-triage-qwen3.5-0.8b-lora",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-triage-qwen3.5-0.8b-lora-study5",
    "type": "model"
   },
   {
@@ -1986,14 +2408,6 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/terra-r1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/terra-r2",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/uds-bundles",
    "type": "model"
   },
@@ -2010,14 +2424,6 @@
    "type": "model"
   },
   {
-   "asset": "SZLHOLDINGS/willay-r1",
-   "type": "model"
-  },
-  {
-   "asset": "SZLHOLDINGS/willay-r1-GGUF",
-   "type": "model"
-  },
-  {
    "asset": "SZLHOLDINGS/abstention-receipt-wall",
    "type": "space"
   },
@@ -2030,19 +2436,11 @@
    "type": "space"
   },
   {
-   "asset": "SZLHOLDINGS/curation-atlas",
-   "type": "space"
-  },
-  {
    "asset": "SZLHOLDINGS/david-leads",
    "type": "space"
   },
   {
    "asset": "SZLHOLDINGS/estate-gardener",
-   "type": "space"
-  },
-  {
-   "asset": "SZLHOLDINGS/estate-holo",
    "type": "space"
   },
   {
@@ -2086,10 +2484,6 @@
    "type": "space"
   },
   {
-   "asset": "SZLHOLDINGS/llm-router-live",
-   "type": "space"
-  },
-  {
    "asset": "SZLHOLDINGS/measured-honesty-census",
    "type": "space"
   },
@@ -2102,23 +2496,7 @@
    "type": "space"
   },
   {
-   "asset": "SZLHOLDINGS/szl-bench-suite",
-   "type": "space"
-  },
-  {
    "asset": "SZLHOLDINGS/szl-chief-engineer",
-   "type": "space"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-command-center",
-   "type": "space"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-command-lab",
-   "type": "space"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-constellation",
    "type": "space"
   },
   {
@@ -2138,31 +2516,11 @@
    "type": "space"
   },
   {
-   "asset": "SZLHOLDINGS/szl-energy-hologram",
-   "type": "space"
-  },
-  {
    "asset": "SZLHOLDINGS/szl-energy-ledger",
    "type": "space"
   },
   {
-   "asset": "SZLHOLDINGS/szl-forge-lab",
-   "type": "space"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-foundation-confirmation",
-   "type": "space"
-  },
-  {
    "asset": "SZLHOLDINGS/szl-infra-warden",
-   "type": "space"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-model-inference-lab",
-   "type": "space"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-receipt-constellation",
    "type": "space"
   },
   {
@@ -2171,14 +2529,6 @@
   },
   {
    "asset": "SZLHOLDINGS/szl-research-council",
-   "type": "space"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-router-control",
-   "type": "space"
-  },
-  {
-   "asset": "SZLHOLDINGS/szl-science-gate-studio",
    "type": "space"
   },
   {
@@ -2194,23 +2544,7 @@
    "type": "space"
   },
   {
-   "asset": "SZLHOLDINGS/szlholdings-si",
-   "type": "space"
-  },
-  {
    "asset": "SZLHOLDINGS/trace-receipts",
-   "type": "space"
-  },
-  {
-   "asset": "SZLHOLDINGS/training-ledger-explorer",
-   "type": "space"
-  },
-  {
-   "asset": "SZLHOLDINGS/truth-router",
-   "type": "space"
-  },
-  {
-   "asset": "SZLHOLDINGS/wink-observatory",
    "type": "space"
   }
  ],
