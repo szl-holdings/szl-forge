@@ -16,6 +16,12 @@ Demo: https://huggingface.co/SZLHOLDINGS · Verify in 60s: `git clone https://gi
 [Product](https://a-11-oy.com) · [Proof](https://a11oy.net) · [GitHub organization](https://github.com/szl-holdings)
 <!-- /szl:header -->
 
+## Offline evaluation bounds
+
+[Compute conditional PAC-Bayes bounds](forge/evaluation/PAC_BAYES.md) from
+signed Khipu or ReceiptAgent evaluations, a predeclared hypothesis prior
+and a separate IID sampling record. Archived probes alone are insufficient.
+
 ## Synthetic robot handoff review
 
 [Run the local Python dashboard and rebuild the trained model](robotics-handoff/README.md). Inspect a capture gap, compare replay evidence with a model probability, and verify the result against its input and model hashes.
@@ -143,7 +149,7 @@ listener, deterministic `ACK^R33` responses, bounded file and polling adapters,
 a loopback API, and an operator UI. It produces signed, offline FHIR R4
 candidate bundles; it does not publish those bundles into a clinical system.
 
-The separate OAC System Health v1 model (`SZLHOLDINGS/oac-system-health-v1`, access required)
+The separate OAC System Health v1 model (`SZLHOLDINGS/oac-system-health-v1`, anonymous metadata request returned HTTP 401 on 2027-01-02)
 and [synthetic operational dataset](https://huggingface.co/datasets/SZLHOLDINGS/oac-clinical-transport-observability-synthetic)
 provide a reproducible, standard-library baseline for operator-attention
 advisories. Its 1,200 generated examples are not gateway event records or
