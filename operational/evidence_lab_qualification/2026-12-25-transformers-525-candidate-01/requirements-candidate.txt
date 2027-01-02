@@ -12,7 +12,7 @@ kernels==0.19.3
 safetensors==0.8.0
 # Evidence-lab runtime deps carried from requirements-runtime.txt (unchanged).
 numpy==2.4.6
-pyarrow==25.0.0
+pyarrow==26.0.1
 fastapi==0.140.13
 uvicorn==0.51.0
 httpx==0.28.1
