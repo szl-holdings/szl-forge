@@ -36,6 +36,10 @@ vertical's live equivalent ships inside a11oy, the recipe drives the a11oy endpo
 > **not** live products or separate services. File names like `05-memory-attested-reasoning.md`
 > and example identifiers may retain the old names to avoid breaking links.
 
+## Reproducible training research
+
+- [24 - Reproducible grouped evaluation](24-grouped-evaluation.md) - SIMULATED, standard-library CPU reproduction.
+
 ## In-repo engineering recipes (runnable)
 
 - [`knot-calculus-v1/`](knot-calculus-v1/) — khipu receipt DAG + PAC-Bayes + knot-invariant tag (TypeScript).
