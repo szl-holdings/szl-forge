@@ -16,6 +16,12 @@ Demo: https://huggingface.co/SZLHOLDINGS · Verify in 60s: `git clone https://gi
 [Product](https://a-11-oy.com) · [Proof](https://a11oy.net) · [GitHub organization](https://github.com/szl-holdings)
 <!-- /szl:header -->
 
+## Offline evaluation bounds
+
+[Compute conditional PAC-Bayes bounds](forge/evaluation/PAC_BAYES.md) from
+signed Khipu or ReceiptAgent evaluations, a predeclared hypothesis prior
+and a separate IID sampling record. Archived probes alone are insufficient.
+
 ## Synthetic robot handoff review
 
 [Run the local Python dashboard and rebuild the trained model](robotics-handoff/README.md). Inspect a capture gap, compare replay evidence with a model probability, and verify the result against its input and model hashes.
