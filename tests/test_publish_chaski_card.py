@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
+import hashlib
 import json
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -81,6 +83,48 @@ def test_r2_source_binding_preserves_research_qualification() -> None:
     assert binding["qualification"]["publication_eligible"] is False
     assert binding["qualification"]["autonomy_eligible"] is False
     assert all(value is False for value in binding["authority"].values())
+
+
+def test_r4_evaluation_receipt_matches_both_byte_identities() -> None:
+    """Git hashes a framed blob. The content digest covers only the original bytes."""
+    import yaml
+
+    card = publisher.load_assets("chaski-r4")["README.md"].decode("utf-8")
+    evidence = yaml.safe_load(card.split("---", 2)[1])["szl"]["evaluation_evidence"]
+    path = "chaski_r4/evidence/canonical_rerun_20261001_140615.receipt.json"
+    assert evidence["receipt_revision"] == "e7096cbd500eaf3c358daa245955e7fe1d26c8dc"
+    assert evidence["receipt_path"] == path
+    raw = (publisher.ROOT / path).read_bytes()
+    blob = subprocess.run(
+        ["git", "hash-object", "--stdin"], input=raw, stdout=subprocess.PIPE, check=True
+    ).stdout.decode("ascii").strip()
+    assert evidence["receipt_git_blob"] == blob
+    digest = hashlib.sha256(raw).hexdigest()
+    assert evidence["receipt_sha256"] == digest
+    assert digest == "5ae3de970014726f190dfe8e4d5b35e667fd737b1be29e27205c25d143bdf403"
+    assert evidence["independent_evaluation"] is False
+    assert evidence["production_disposition"] == "HOLD"
+
+
+def test_card_verification_is_isolated_from_the_release_queue() -> None:
+    import yaml
+
+    path = publisher.ROOT / ".github/workflows/publish-chaski-card.yml"
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert workflow["concurrency"]["group"] == (
+        "${{ github.event_name == 'pull_request' && "
+        "format('verify-chaski-family-cards-pr-{0}', github.event.pull_request.number) "
+        "|| 'publish-chaski-family-cards' }}"
+    )
+    assert workflow["concurrency"]["cancel-in-progress"] is False
+    verify, publish = (workflow["jobs"][name] for name in ("verify", "publish"))
+    assert verify["if"] == "${{ github.event_name == 'pull_request' }}"
+    assert "environment" not in verify
+    assert publish["if"] == "${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
+    assert publish["environment"] == "release"
+    assert publish["concurrency"] == {
+        "group": "hf-write/model/${{ matrix.repo_id }}", "cancel-in-progress": False,
+    }
 
 
 def test_r2_is_in_candidate_and_publication_workflow() -> None:

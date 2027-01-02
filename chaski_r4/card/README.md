@@ -76,7 +76,7 @@ szl:
     evaluator_sha256: 251d966beb4ff9601de25191f12293a0d67ee2e732c9b6618a073201163998e1
     receipt_revision: e7096cbd500eaf3c358daa245955e7fe1d26c8dc
     receipt_path: chaski_r4/evidence/canonical_rerun_20261001_140615.receipt.json
-    receipt_git_blob: 27872636947106f26e0d6da4f0da0c87314d7b79
+    receipt_git_blob: 2d7208414e0ef782d1f1b3ee58fc27a35238d13c
     receipt_sha256: 5ae3de970014726f190dfe8e4d5b35e667fd737b1be29e27205c25d143bdf403
     report_sha256: f166a31b74b9da6fd9d1652578957ec382aafb1f98bad42d947cfad8a135a93b
     base_model: Qwen/Qwen3.5-0.8B

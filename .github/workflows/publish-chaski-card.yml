@@ -41,7 +41,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: publish-chaski-family-cards
+  # Read-only verification must not queue behind an unrelated release approval.
+  # Pushes retain the original family lock and per-model write serialization.
+  group: ${{ github.event_name == 'pull_request' && format('verify-chaski-family-cards-pr-{0}', github.event.pull_request.number) || 'publish-chaski-family-cards' }}
   cancel-in-progress: false
 
 jobs:
